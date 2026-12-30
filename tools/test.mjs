@@ -1,0 +1,42 @@
+// How the plan moves, which run belongs where, what a run says, and that nothing personal is here. Run: node tools/test.mjs
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const require = createRequire(import.meta.url), Plan = require("../js/plan.js");
+globalThis.Plan = Plan; globalThis.localStorage = { getItem: () => null };
+const Guide = require("../js/guide.js"), Store = require("../js/store.js");
+
+// A made-up plan of six weeks
+const plan = { race: { name: "the race", day: "2030-02-16", km: 10, goal: "0:55", paces: [340, 330, 320] }, start: "2030-01-07", days: [0, 2, 4, 5], warmup: [["2030-01-05", 2]], paces: { easy: 480, slow: 495, tempo: 400, test: 350, race: 330 }, ceiling: 140, zones: [110, 140, 155, 170], walkWeeks: 1, extra: { weekday: "fridays", from: "2030-01-21", checkpoint: "2030-01-20" }, testLine: "x",
+  normal: [[3, 3, 0, 5], [3, 3, 0, 6], [3, [4, 3], 0, 7], [3, 3, 0, 8], [3, 3, 0, 5], [3, 3, 0, 10]] };
+plan.more = plan.normal.map((w, i) => i > 1 && i < 5 ? [w[0], w[1], 2, w[3]] : w);
+const longs = (done, now, more) => Plan.days(plan, done, now, more).filter(x => ["long", "race"].includes(x.kind)).map(x => x.km).join(" ");
+assert.equal(longs({}, "2030-01-01"), "5 6 7 8 5 10");
+assert.equal(longs({ "2030-01-12": {} }, "2030-01-15"), "5 6 7 8 5 10");
+assert.equal(longs({}, "2030-01-13"), "5 6 7 8 5 10", "sunday is still in time");
+assert.equal(longs({}, "2030-01-14"), "5 5 6 7 5 10", "the missed week comes back");
+assert.equal(longs({ "2030-01-12": { km: 3.8 } }, "2030-01-14"), "5 6 7 8 5 10", "three quarters is enough");
+assert.equal(longs({ "2030-01-12": { km: 3 } }, "2030-01-14"), "5 5 6 7 5 10");
+assert.equal(longs({ "2030-01-12": {} }, "2030-01-28"), "5 6 6 5 5 10", "two empty weeks go back one more");
+assert.equal(Plan.days(plan, {}, "2030-01-01", true).filter(x => Plan.at(x.day).getDay() === 5).length, 3);
+assert.equal(Plan.days(plan, {}, "2030-01-01").find(x => x.kind === "race").day, plan.race.day);
+
+const days = Plan.days(plan, {}, "2030-01-01"), run = (id, day, km = 3) => ({ id, day, km });
+assert.equal(Plan.match(days, [run("a", "2030-01-08")]).by["2030-01-07"].id, "a", "a day late still counts");
+assert.deepEqual([...Plan.match(days, [run("a", "2029-12-01")]).used], []);
+assert.equal(Plan.match(days, [run("a", "2030-01-12", 1), run("b", "2030-01-12", 5)]).by["2030-01-12"].id, "b", "the longest of the day");
+
+const k = (...paces) => paces.map(p => [p, 135, 150, 1000]), easy = { kind: "easy", km: 4 }, read = (splits, planned) => Plan.read({ km: splits.length, splits }, { plan, planned });
+assert.match(read(k(400, 405, 450, 480)).main, /^You faded/); assert.match(read(k(420, 400, 395, 390)).main, /^You got faster/); assert.match(read(k(400, 402, 401, 400)).main, /^Steady/); assert.match(read(k(360, 440, 350, 450)).main, /^Stop and go/);
+assert.match(read(k(400, 400, 400, 400), easy).main, /^Too fast/); assert.equal(read(k(482, 485, 480, 484), easy).main, "That's what easy looks like."); assert.match(read(k(482, 485, 480, 484, 482, 483), easy).main, /^Further/); assert.match(read(k(480, 400, 480, 400), { kind: "tempo", km: 4 }).main, /^Your fastest/); assert.match(read(k(400)).main, /^Too short/);
+
+const guide = Guide(plan);
+for (const [id, g] of Object.entries(guide.kinds)) for (const x of [null, days.find(d => d.kind === id)]) { assert.ok(g.quick(x || null).rows.length && g.steps(x || null).every(s => s.length === 3), id); assert.doesNotMatch(JSON.stringify([g.quick(x || null), g.steps(x || null), g.trap, g.watch]), /undefined|NaN/, id); }
+const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, changedAt: "2" }, two = { done: { a: { on: false, at: "3" } }, more: { on: true, at: "1" }, changedAt: "3" };
+assert.deepEqual(Store.merge(one, two), Store.merge(two, one)); assert.equal(Store.merge(one, two).done.a.on, false);
+
+const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
+assert.deepEqual([...new Set(text("index.html").match(/\?v=[\d.]+/g))], [`?v=${version}`]);
+assert.equal(text("CHANGELOG.md").match(/^## (\S+) · /m)[1], version);
+for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
+console.log("All good.");

@@ -1,2 +1,25 @@
-# varv
-one run at a time
+# Varv
+
+A running plan and log that shows one run at a time. *Varv* is Swedish for a lap.
+
+Static site: plain JS, no build step. Nothing personal is in this repository. The plan, the runs, the sleep and the ticks are JSON files in a private one, `varv-log`, which the app reads with a token that opens only that.
+
+- [Vision, principles and persona](docs/vision.md)
+- [Learning log](docs/learning-log.md)
+- [Ideas parking lot](docs/ideas.md)
+- [Changelog](CHANGELOG.md)
+
+Run locally: `python3 -m http.server` and open it in a browser. The themes come from the launchpad's site (repo `ivaturi.github.io`); without it, Varv shows its built-in simple look. Test after any change: `node tools/test.mjs`.
+
+## How it's put together
+
+- `js/plan.js`: the plan as days, how it moves when a run is missed, which run belongs to which day, and what a run says. No screens, so the test can try it.
+- `js/guide.js`: the kinds of runs and the notes. Every number comes from the plan.
+- `js/store.js`: the ticks on this device, and the sync. The token is under `varv.repo.token`.
+- `js/app.js`: the screens. `js/theme.js`: the theme, the texture, the typeface and light or dark.
+- New runs and sleep are fetched from Garmin by a job in `varv-log`. "done" starts it; it also runs a few times a day.
+- For a new version, change the number in `js/app.js`, `index.html` and `CHANGELOG.md`; the test checks that they agree.
+
+A push to `main` runs the test and deploys.
+
+MIT, see [LICENSE](LICENSE). The Inter font has [its own licence](fonts/Inter-OFL.txt).
