@@ -23,6 +23,10 @@ assert.equal(Plan.days(plan, {}, "2030-01-01").find(x => x.kind === "race").day,
 
 assert.deepEqual(["2026-01-01", "2026-12-31", "2027-01-03", "2027-01-04", "2027-05-22", "2024-12-30", "2027-04-01"].map(Plan.week), [1, 53, 53, 1, 20, 1, 13]);
 
+const own = (weeks, runs = {}, done = {}, now = "2030-01-01") => Plan.days(plan, done, now, { weeks, runs }), wk = (l, n) => l.filter(x => x.week === n).map(x => "mtwtfss"[(Plan.at(x.day).getDay() + 6) % 7] + (Plan.at(x.day).getDate()) + x.kind[0] + (x.reps ? x.reps.join("x") : x.km)).join(" ");
+assert.deepEqual(own({}), Plan.days(plan, {}, "2030-01-01")); assert.equal(wk(own({ "2030-01-07": { days: [1, 3, 6] } }), 1), "t8e3 t10e3 s13l5"); assert.equal(wk(own({ "2030-01-21": { days: [0, 4, 5] } }), 3), "m21t4x3 f25e3 s26l7", "the hard run keeps away from the long one"); assert.equal(wk(own({ "2030-02-11": { days: [1, 4, 6] } }), 6), "t12e3 s16r10", "the race stays where it is, with a rest day before it");
+assert.equal(wk(own({}, { "2030-01-08": { kind: "intervals", reps: [5, 3] }, "2030-01-09": { rest: true } }), 1), "m7e3 t8i5x3 s12l5"); assert.equal(own({}, { "2030-01-12": { rest: true } }).find(x => x.day === "2030-01-19").km, 5, "without its long run, the week comes back"); assert.equal(own({}, { "2030-01-12": { rest: true }, "2030-01-11": { kind: "long", km: 5 } }).find(x => x.day === "2030-01-19").km, 6, "moved to friday, it counts"); assert.equal(own({}, { "2030-01-12": { rest: true, }, }, {}).length, own({}).length - 1);
+
 const days = Plan.days(plan, {}, "2030-01-01"), run = (id, day, km = 3) => ({ id, day, km });
 assert.equal(Plan.match(days, [run("a", "2030-01-08")]).by["2030-01-07"].id, "a", "a day late still counts");
 assert.deepEqual([...Plan.match(days, [run("a", "2029-12-01")]).used], []);

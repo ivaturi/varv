@@ -1,23 +1,25 @@
 // What you ticked, on this device always and in a private GitHub repository when a token is set. The plan, the runs and the sleep only come from there.
 //
-// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, and shoes and events, by id. The newest `at` wins, so two devices add up.
+// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, and runs, the runs you set yourself, by day. The newest `at` wins, so two devices add up.
 // "varv.saved.v1" is the last copy of the repository's files, so that the app opens without a network. runs.json, sleep.json and coach.json are written by the repository's own job.
 const Store = (() => {
   const REPO = "ivaturi/varv-log", JOB = "garmin.yml";
   const NS = "varv.", KEY = NS + "progress.v1", SAVED = NS + "saved.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced";
   const FILES = { "plan.json": "plan", "runs.json": "runs", "sleep.json": "sleep", "coach.json": "coach", "shoes.json": "shoes", "events.json": "events", "progress.json": "progress" };
   const get = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }, set = (key, v) => localStorage.setItem(key, JSON.stringify(v));
-  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
+  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, weeks: { ...p?.weeks }, runs: { ...p?.runs }, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
   const newest = (a, b) => !a ? b : !b ? a : b.at > a.at ? b : a;
   function merge(a, b) {
-    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events };
+    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events }, weeks = { ...x.weeks }, runs = { ...x.runs };
     for (const [day, d] of Object.entries(y.done)) done[day] = newest(done[day], d);
     for (const [day, d] of Object.entries(y.sleep)) sleep[day] = newest(sleep[day], d);
     for (const [id, s] of Object.entries(y.shoes)) shoes[id] = newest(shoes[id], s);
     for (const [id, s] of Object.entries(y.events)) events[id] = newest(events[id], s);
-    return { done, more: newest(x.more, y.more), sleep, shoes, events, changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
+    for (const [id, s] of Object.entries(y.weeks)) weeks[id] = newest(weeks[id], s);
+    for (const [id, s] of Object.entries(y.runs)) runs[id] = newest(runs[id], s);
+    return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
   }
-  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1))]);
+  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1))]);
   function change(fn) { const p = load(), at = new Date().toISOString(); fn(p, at); p.changedAt = at; set(KEY, p); return sync().catch(() => {}); }
 
   const token = () => localStorage.getItem(TOKEN);
@@ -74,7 +76,10 @@ const Store = (() => {
     wore: (day, shoe) => change((p, at) => { p.done[day] = { ...p.done[day], shoe, at }; }),
     shoe: (id, s) => change((p, at) => { p.shoes[id] = { ...p.shoes[id], ...s, at }; }),
     slept: (day, min) => change((p, at) => { p.sleep[day] = { min, at }; }),
-    setMore: on => change((p, at) => { p.more = { on, at }; }),
+    // What you changed in the plan. A day that is taken back is kept as { none }, so that two devices agree on it.
+    own: () => { const p = load(); return { more: !!p.more?.on, weeks: p.weeks, runs: p.runs }; },
+    setRun: (day, run) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), at }; }),
+    setWeeks: (mondays, days, free) => change((p, at) => { for (const m of mondays) p.weeks[m] = { days, at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, at }; }),
     // Asks the repository's job to look for the run now. A token without the right to start it still works: the job runs by itself a few times a day.
     fetchRun: () => gh(`/actions/workflows/${JOB}/dispatches`, { method: "POST", body: { ref: "main" } }).then(() => true, () => false),
     async connect(value) {

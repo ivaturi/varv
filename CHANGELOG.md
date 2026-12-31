@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 · Your plan (2026-12-31)
+
+What we're testing: whether a plan you can bend in two taps gets followed more often than one you can't.
+
+**What's new for you**
+- Your whole plan on one screen, a row for each week.
+- Tap a letter to run on that day in every week shown. Next week comes first, or choose some weeks, a date or an event.
+- Tap a number, or an empty day, to set that one run: easy, long, tempo, intervals or rest, with km, pace or time.
+- Varv says so, once, when a change is a bigger step than it looks. It never stops you.
+
+Known gaps: the plan is still built for one race. A new plan for another event comes next.
+
 ## 0.6.0 · Events (2026-12-31)
 
 What we're testing: whether having the next event in sight makes the small runs easier to start.

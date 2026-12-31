@@ -1,7 +1,7 @@
 // The kinds of runs and the notes. The numbers come from the plan, so nothing here is about anyone in particular.
 // quick: [how long, what, min per km, km per hour on a treadmill, hard?], or { times, rows } for a part that repeats. steps says the same in full.
 const Guide = P => {
-  const { pace, kph } = Plan, two = s => [pace(s), kph(s)], E = P.paces.easy, S = P.paces.slow, T = P.paces.tempo, X = P.paces.test, C = P.ceiling, [r1, r2, r3] = P.race.paces;
+  const { pace, kph } = Plan, two = s => [pace(s), kph(s)], E = P.paces.easy, S = P.paces.slow, T = P.paces.tempo, X = P.paces.test, I = P.paces.intervals || T - 20, C = P.ceiling, [r1, r2, r3] = P.race.paces;
   const walk = n => [n, "walk", "", "5.5"], jog = (n, s = E) => [n, "jog", ...two(s)], around = `${pace(E - 15)} to ${pace(E + 15)} per km`;
   const WALK = ["5 min", "Walk briskly", "Start your watch when you begin to jog."], COOL = ["3 min", "Walk", "Let your breathing settle."], talk = `Say a full sentence. Can't? Walk.<br>Heart rate up to ${C}.`;
   const breaks = x => x && x.week <= P.walkWeeks, reps = x => x?.reps || [4, 3];
@@ -35,9 +35,9 @@ const Guide = P => {
       quick: () => ({ out: 1, rows: [["first", "easy run", "", ""], { times: "5 times", rows: [["20 sec", "fast", "", "", 1], walk("90 sec")] }], cue: "Fast, not flat out. Loose shoulders.<br>Outside, not on a treadmill." }),
       why: "They practise quick, tidy steps without tiring you out.", steps: () => [["first", "Finish an easy run", "Do these on flat ground at the end."], ["20 sec", "Run fast but relaxed", "Speed up for 5 seconds, hold for 10, ease off for 5."], ["90 sec", "Walk", "Until you feel fresh again. Do these two 5 times."]],
       watch: "No need for it. Pick a lamp post and run to it.", trap: "Sprinting flat out. If you're clenching your jaw, it's too fast.", before: "Know your flat stretch before you set off. 60 to 80 metres is enough.", from: "Coaching practice." },
-    intervals: { line: "3 hard minutes, 3 easy ones", not: 1,
-      quick: () => ({ rows: [jog("10 min"), { times: "5 times", rows: [["3 min", "very hard", ...two(T - 20), 1], ["3 min", "easy jog", "", "6.0"]] }, jog("10 min")], cue: "9 out of 10: one word at a time.<br>Finish with one more in you." }),
-      why: "They lift your ceiling. That matters for a fast 10 km more than for a long race.", steps: () => [["10 min", "Jog slowly", "3 out of 10."], ["3 min", "Run at the pace you could race for 5 km", "9 out of 10. One word at a time."], ["3 min", "Jog very slowly, or walk", "Rest properly, or the next one is wasted. Do these two 5 times."], ["10 min", "Jog slowly", "3 out of 10."]],
+    intervals: { line: "very hard minutes, with as many easy ones between", not: 1,
+      quick: x => { const [n, m] = x?.reps || [5, 3]; return { rows: [jog("10 min"), { times: `${n} times`, rows: [[m + " min", "very hard", ...two(I), 1], [m + " min", "easy jog", "", "6.0"]] }, jog("10 min")], cue: "9 out of 10: one word at a time.<br>Finish with one more in you." }; },
+      why: "They lift your ceiling. That matters for a fast 10 km more than for a long race.", steps: x => { const [n, m] = x?.reps || [5, 3]; return [["10 min", "Jog slowly", "3 out of 10."], [m + " min", `Run very hard, about ${pace(I)} per km`, "9 out of 10. One word at a time."], [m + " min", "Jog very slowly, or walk", `Rest properly, or the next one is wasted. Do these two ${n} times.`], ["10 min", "Jog slowly", "3 out of 10."]]; },
       watch: "Build it once as a workout in Garmin Connect, like the tempo run.", trap: "Going all out on the first one.", before: "Only when you've slept well and nothing hurts. Take an easy day on either side.", from: "Coaching practice." }
   };
   for (const [id, text] of Object.entries(P.traps || {})) if (kinds[id]) kinds[id].trap = text;

@@ -12,22 +12,41 @@ const Plan = (() => {
   // Every planned run, given what's done so far: { day: { km } }, km only when it was measured.
   // The plan moves on only when the week's long run is done, at three quarters of its distance or more. Otherwise the same week comes back.
   // After two empty weeks it goes back one more. The last two weeks, taper and race, never move.
-  function days(plan, done, now, more) {
+  // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, pace } or { rest } }, a single day.
+  function days(plan, done, now, own) {
+    const { more, weeks: chosen = {}, runs: set = {} } = own && typeof own === "object" ? own : { more: !!own };
     const weeks = more ? plan.more : plan.normal, last = weeks.length - 2, out = plan.warmup.map(([day, km]) => ({ day, kind: "easy", km, week: 0 }));
+    const change = (list, from, to, week) => {
+      const kept = list.filter(x => !(set[x.day] && !set[x.day].none) || x.kind === "race");
+      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.pace && { pace: r.pace }), week, own: true });
+      return kept.sort((a, b) => a.day < b.day ? -1 : 1);
+    };
+    const before = change(out.splice(0), "0000", plus(plan.start, -1), 0); out.push(...before);
     let step = 0, empty = 0;
     weeks.forEach((_, i) => {
-      const row = weeks[i >= last ? i : Math.min(step, last - 1)], mine = [];
-      row.forEach((v, j) => {
-        if (!v) return;
-        const day = plus(plan.start, i * 7 + plan.days[j]), long = j === row.length - 1;
-        mine.push(Array.isArray(v) ? { day, kind: "tempo", reps: v, km: blockKm(v), week: i + 1 } : v === "test" ? { day, kind: "test", km: 10, week: i + 1 } : { day, kind: day === plan.race.day ? "race" : long ? "long" : "easy", km: v, week: i + 1 });
-      });
+      const at_ = i >= last ? i : Math.min(step, last - 1), monday = plus(plan.start, i * 7), row = spread(plan, weeks[at_], plan.more[at_], chosen[monday] && !chosen[monday].none && chosen[monday].days, i === weeks.length - 1 ? days_(monday, plan.race.day) : -1);
+      const mine = change(row.map(([d, v, long]) => {
+        const day = plus(monday, d);
+        return Array.isArray(v) ? { day, kind: "tempo", reps: v, km: blockKm(v), week: i + 1 } : v === "test" ? { day, kind: "test", km: 10, week: i + 1 } : { day, kind: day === plan.race.day ? "race" : long ? "long" : "easy", km: v, week: i + 1 };
+      }), monday, plus(monday, 6), i + 1);
       out.push(...mine);
-      const end = mine.at(-1), over = plus(end.day, 1) < now || now > end.day && !!done[end.day], got = done[end.day];
+      // A week counts when its long run was done, at three quarters or more. In a week you changed, a run that you put in yourself can do that too, on any day.
+      const far = weeks[at_].at(-1), goal = (far === "test" ? 10 : far) * .75, mineNow = !!(chosen[monday] && !chosen[monday].none) || Object.entries(set).some(([day, r]) => !r.none && day >= monday && day <= plus(monday, 6)), end = mine.at(-1)?.day || plus(monday, 6), over = plus(end, 1) < now || now > end && !!done[end];
+      const could = mineNow ? mine.filter(x => x.own || ["long", "test", "race"].includes(x.kind)) : mine.slice(-1);
       empty = over && !mine.some(x => done[x.day]) ? empty + 1 : 0;
-      if (!over || got && (got.km == null || got.km >= end.km * .75)) step++; else if (empty === 2) step = Math.max(0, step - 1);
+      if (over ? could.some(x => done[x.day] && (done[x.day].km ?? x.km) >= goal) : !mineNow || could.some(x => x.km >= goal)) step++; else if (over && empty === 2) step = Math.max(0, step - 1);
     });
     return out;
+  }
+  const days_ = (a, b) => Math.round((at(b) - at(a)) / 864e5);
+  // One week of the plan on the days you picked, as [weekday, value, long?]. The long run goes on Saturday, or else Sunday, or else your last day.
+  // A hard run goes as far from it as your days allow. Without a pick, the plan's own days are used.
+  function spread(plan, row, four, pick, race) {
+    if (!pick) return row.map((v, j) => [plan.days[j], v, j === row.length - 1]).filter(x => x[1]);
+    const long = race >= 0 ? race : pick.includes(5) ? 5 : pick.includes(6) ? 6 : Math.max(...pick), rest = pick.filter(d => d !== long && (race < 0 || d < race - 1)).sort((a, b) => a - b), [first, mid] = row, extra = row[2] || four?.[2] || 4, out = [[long, row.at(-1), true]];
+    if (Array.isArray(mid) && rest.length) { const apart = d => Math.min((d - long + 7) % 7, (long - d + 7) % 7), hard = [...rest].sort((a, b) => apart(b) - apart(a) || a - b)[0]; out.push([hard, mid]); rest.splice(rest.indexOf(hard), 1); rest.forEach((d, k) => out.push([d, k ? extra : first])); }
+    else rest.forEach((d, k) => out.push([d, rest.length === 1 ? mid : [first, mid][k] ?? extra]));
+    return out.sort((a, b) => a[0] - b[0]);
   }
   // Which measured run belongs to which planned day: the same day, or else the day before or after when nothing else was run that day.
   // picks: what you chose yourself, { day: a run's id, or "none" }. That always wins.
@@ -50,12 +69,12 @@ const Plan = (() => {
     const A = big.slice(0, n), B = big.slice(-n), all = mean(k, p), a = mean(A, p), b = mean(B, p), gap = b - a, jump = (sum(big.slice(1).map((x, i) => Math.abs(p(x) - p(big[i]))), x => x) - Math.abs(p(big.at(-1)) - p(big[0]))) / (big.length - 1);   // back and forth, beyond a steady rise or fall
     const h1 = mean(A, x => x[1]), h2 = mean(B, x => x[1]), s1 = mean(A, x => x[2]), s2 = mean(B, x => x[2]), end = k.at(-1), kick = end[3] < 800 && p(end) < all - 40;
     const of = l => { const km = Math.round(sum(l, x => x[3]) / 1000); return km === 1 ? "km" : km + " km"; }, ps = big.map(p), two = `first ${of(A)} averaged ${pace(a)} and the last ${of(B)} averaged ${pace(b)}`;
-    const calm = plan && ["easy", "long"].includes(planned?.kind), hot = calm && all < plan.paces.easy - 25, far = calm && run.km > planned.km * 1.15 + .3;
-    if (planned?.kind === "tempo") return { main: `Your fastest km was ${pace(Math.min(...ps))}.`, why: `The slowest was ${pace(Math.max(...ps))}, which includes the jogs between the blocks.${plan ? ` The blocks were meant to be around ${pace(plan.paces.tempo)}.` : ""}`, next: "Aim for every block at the same speed, the last like the first." };
+    const calm = plan && ["easy", "long"].includes(planned?.kind), hot = calm && all < (planned.pace || plan.paces.easy) - 25, far = calm && run.km > planned.km * 1.15 + .3;
+    if (["tempo", "intervals"].includes(planned?.kind)) return { main: `Your fastest km was ${pace(Math.min(...ps))}.`, why: `The slowest was ${pace(Math.max(...ps))}, which includes the jogs between the blocks.${plan ? ` The blocks were meant to be around ${pace(planned.pace || plan.paces.tempo - (planned.kind === "intervals" ? 20 : 0))}.` : ""}`, next: "Aim for every block at the same speed, the last like the first." };
     const shape = jump >= 25 ? `Stop and go. Your pace swung between ${pace(Math.min(...ps))} and ${pace(Math.max(...ps))}.` : gap >= 20 ? `You faded. The ${two}.` : gap <= -12 ? `You got faster. The ${two}.` : `Steady. The ${two}.`;
     const why = kick ? `You sprinted the last ${Math.round(end[3] / 10) * 10} m at ${pace(p(end))}.` : h1 && h2 - h1 >= 12 ? `Your heart rate climbed from ${Math.round(h1)} to ${Math.round(h2)}.` : s1 && s2 && s1 - s2 >= 5 ? `Your steps slowed from ${Math.round(s1)} to ${Math.round(s2)} a minute.` : h1 ? `Your heart rate held around ${Math.round(mean(k, x => x[1]))}.` : "";
-    const next = hot ? `Start at ${pace(plan.paces.easy)} and stay there.` : far ? "Stop at the plan next time. You can't bank km." : jump >= 25 ? "Keep one pace the whole way." : gap >= 20 ? `Start at ${pace(Math.round((a + 20) / 5) * 5)}. Finish with something left.` : kick && !race ? "Skip the sprint on easy days." : gap <= -12 ? "Pace it like this again." : "More of these.";
-    const main = hot ? `Too fast for an easy day: ${pace(all)}, not ${pace(plan.paces.easy)}.` : far ? `Further than planned: ${run.km} km, not ${planned.km}.` : calm && jump < 25 && gap < 20 ? "That's what easy looks like." : "";
+    const next = hot ? `Start at ${pace(planned.pace || plan.paces.easy)} and stay there.` : far ? "Stop at the plan next time. You can't bank km." : jump >= 25 ? "Keep one pace the whole way." : gap >= 20 ? `Start at ${pace(Math.round((a + 20) / 5) * 5)}. Finish with something left.` : kick && !race ? "Skip the sprint on easy days." : gap <= -12 ? "Pace it like this again." : "More of these.";
+    const main = hot ? `Too fast for an easy day: ${pace(all)}, not ${pace(planned.pace || plan.paces.easy)}.` : far ? `Further than planned: ${run.km} km, not ${planned.km}.` : calm && jump < 25 && gap < 20 ? "That's what easy looks like." : "";
     return main ? { main, verdict: true, why: shape + (kick ? " " + why : ""), next } : { main: shape, why, next };
   }
   // On a treadmill the watch guesses the distance. entry.km is what the treadmill said, and everything measured in metres follows it.
@@ -100,7 +119,7 @@ const Plan = (() => {
     if (l.length < 3) return out;
     const p = x => Math.min(900, x[1] / x[0] * 1000), mean = (k, f) => { const ok = k.filter(x => f(x) > 0), w = ok.reduce((a, x) => a + x[1], 0); return w ? ok.reduce((a, x) => a + f(x) * x[1], 0) / w : 0; };
     const n = Math.max(1, Math.round(l.length / 4)), start = l.slice(0, n), end = l.slice(-n), order = [...l].sort((a, b) => p(a) - p(b)), fast = order.slice(0, n), slow = order.slice(-n), wide = mean(slow, p) - mean(fast, p), drift = mean(end, p) - mean(start, p);
-    if (kind !== "tempo") out.pace = wide < 25 ? "You own this pace." : drift >= 20 && drift > wide * .6 ? "You started faster than you could hold. Start slower and you'll finish faster." : drift <= -20 && -drift > wide * .6 ? "You had something left. That's the right way round." : "Every surge costs more than the slow part gives back. One pace would have felt easier.";
+    if (!["tempo", "intervals"].includes(kind)) out.pace = wide < 25 ? "You own this pace." : drift >= 20 && drift > wide * .6 ? "You started faster than you could hold. Start slower and you'll finish faster." : drift <= -20 && -drift > wide * .6 ? "You had something left. That's the right way round." : "Every surge costs more than the slow part gives back. One pace would have felt easier.";
     const timed = l.filter(x => x[2] > 0), sec = k => k.reduce((a, x) => a + x[1], 0), over = sec(timed.filter(x => x[2] > plan.ceiling)) / (sec(timed) || 1);
     if (timed.length && ["easy", "long"].includes(kind)) out.heart = over > .4 ? "Your body will count this as a hard day. Give it an easy one next." : over < .05 ? "This is where the engine gets built." : mean(end, x => x[2]) - mean(l.slice(n, 2 * n), x => x[2]) >= 8 && drift > -20 ? "The same speed cost more and more. Easy km fix that, hard ones don't." : "Close to the edge. A little slower does the same good for less.";
     if (wide >= 25 && mean(fast, x => x[3]) - mean(slow, x => x[3]) >= 8) out.steps = "You slow down by losing the rhythm. Keep your feet quick and take smaller steps. It's kinder to your knees.";
