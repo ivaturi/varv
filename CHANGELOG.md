@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 · The colon comes by itself (2026-12-31)
+
+What we're testing: nothing new, this puts something right.
+
+**What's new for you**
+- Type a pace or a time with digits only. 630 becomes 6:30, and 15500 becomes 1:55:00. It works for events and in the plan.
+
 ## 0.7.0 · Your plan, and a shorter timeline (2026-12-31)
 
 What we're testing: whether a plan you can bend in two taps gets followed more often than one you can't.

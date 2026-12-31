@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a strip of bars for each month), a month, a year, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.7.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.7.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -65,7 +65,7 @@
   let draft = null;
   function sheet(day, x, d) {
     if (draft?.day !== day) draft = { day, kind: x?.kind || "easy", km: x && !x.reps ? x.km : 4, reps: x?.reps || [4, 3], pace: x ? aim(x, d.plan) : d.plan.paces.easy, was: !!x };
-    const k = draft, blocks = ["tempo", "intervals"].includes(k.kind), field = (id, v, l) => `<label><input id="${id}" inputmode="${id === "pl-pace" ? "numeric" : "decimal"}" autocomplete="off" value="${v}">${l}</label>`, minutes = Math.round(k.km * k.pace / 60);
+    const k = draft, blocks = ["tempo", "intervals"].includes(k.kind), field = (id, v, l) => `<label><input id="${id}" ${id === "pl-pace" ? "data-clock " : ""}inputmode="${id === "pl-pace" ? "numeric" : "decimal"}" autocomplete="off" value="${v}">${l}</label>`, minutes = Math.round(k.km * k.pace / 60);
     const own = d.own.runs[day] && !d.own.runs[day].none;
     return `<div class="shade" data-shut></div><form id="plan-form" class="sheet ${k.kind === "rest" ? "k-easy" : tone(k)}" role="dialog" aria-label="${wd(day)} ${dm(day)}"><div class="sheet-top"><span>${wd(day)} ${dm(day)}</span>${own ? `<button type="button" data-back-to="${day}">as planned</button>` : ""}</div>
       <div class="kinds">${(k.kind === "test" ? ["test", ...KINDS] : KINDS).map(v => `<button type="button" data-kind="${v}" aria-pressed="${k.kind === v}">${v}</button>`).join("")}</div>
@@ -92,7 +92,7 @@
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">events</h1>${part("signed up", next.filter(e => e.status === "in"))}${part("interested", next.filter(e => e.status !== "in"))}<a class="out" href="#event-new">add an event</a>${part("done", l.filter(e => e.day < now).reverse())}`;
   }
   const form = (e, fixed) => `<form id="event-form" data-id="${esc(e.id || "")}">${fixed ? "" : `<label>name<input id="ev-name" maxlength="60" autocomplete="off" required value="${esc(e.name || "")}"></label><div class="two"><label>date<input id="ev-day" type="date" required value="${esc(e.day || "")}"></label><label>km<input id="ev-km" inputmode="decimal" autocomplete="off" required value="${e.km || ""}"></label></div>
-      <div class="two"><label>target pace<input id="ev-pace" inputmode="numeric" autocomplete="off" placeholder="6:30" value="${e.pace ? pace(e.pace) : ""}"></label><label>or time<input id="ev-time" autocomplete="off" placeholder="1:50" value="${target(e)}"></label></div>`}
+      <div class="two"><label>target pace<input id="ev-pace" data-clock inputmode="numeric" autocomplete="off" placeholder="6:30" value="${e.pace ? pace(e.pace) : ""}"></label><label>or time<input id="ev-time" data-clock inputmode="numeric" autocomplete="off" placeholder="1:50" value="${target(e)}"></label></div>`}
       <label>link<input id="ev-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="the event's page" value="${esc(e.link || "")}"></label><label>sign-up details<textarea id="ev-details" rows="4" maxlength="3000" placeholder="start number, start group, where to pick it up…">${esc(e.details || "")}</textarea></label><p class="message" role="status"></p><button class="do k-easy"><span>save</span></button></form>`;
   function eventScreen(id) {
     const plan = Store.plan();
@@ -496,10 +496,21 @@
     else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
   });
   const num = v => parseFloat(String(v).replace(",", "."));
+  // A pace or a time is typed as digits, 630, and the colon comes by itself: 6:30. It runs before the fields that follow each other.
+  const colon = (v, done) => { const n = v.replace(/\D/g, "").slice(0, 6); return n.length > 4 ? `${n.slice(0, -4)}:${n.slice(-4, -2)}:${n.slice(-2)}` : n.length > 2 ? `${n.slice(0, -2)}:${n.slice(-2)}` : done && +n > 0 ? n + ":00" : n; };
+  addEventListener("input", e => {
+    const f = e.target;
+    if (!f.matches?.("[data-clock]")) return;
+    const after = f.value.slice(f.selectionEnd).replace(/\D/g, "").length, v = colon(f.value);
+    if (v === f.value) return;
+    let i = v.length; for (let n = after; n > 0 && i > 0;) if (/\d/.test(v[--i])) n--;
+    f.value = v; f.setSelectionRange(i, i);
+  }, true);
+  addEventListener("focusout", e => { const f = e.target; if (f.matches?.("[data-clock]") && /^\d{1,2}$/.test(f.value)) { f.value = colon(f.value, true); f.dispatchEvent(new Event("input", { bubbles: true })); } });
   // In the plan: km and pace make the time, and the time makes the km
   addEventListener("input", e => {
     if (!/^pl-/.test(e.target.id) || !draft) return;
-    const v = num(e.target.value), m = e.target.value.match(/^(\d+)[:.](\d\d)$/), k = draft;
+    const v = num(e.target.value), m = e.target.value.match(/^(\d+)[:.]([0-5]\d)$/), k = draft;
     if (e.target.id === "pl-km") k.km = v > 0 ? Math.round(v * 10) / 10 : 0;
     if (e.target.id === "pl-pace") { if (!m) return; k.pace = m[1] * 60 + Number(m[2]); }
     if (e.target.id === "pl-n") k.reps = [Math.round(v) || 0, k.reps[1]];
@@ -511,7 +522,7 @@
   addEventListener("keydown", e => { if (e.key === "Escape" && editing) { editing = draft = null; route(true); } });
   // Pace and time follow each other
   addEventListener("input", e => {
-    const km = num($("#ev-km")?.value), p = $("#ev-pace"), t = $("#ev-time"), m = p?.value.match(/^(\d+)[:.](\d\d)$/);
+    const km = num($("#ev-km")?.value), p = $("#ev-pace"), t = $("#ev-time"), m = p?.value.match(/^(\d+)[:.]([0-5]\d)$/);
     if (!(km > 0) || !/^ev-(pace|time|km)$/.test(e.target.id)) return;
     if (e.target === t) { const s = Plan.duration(t.value, km); if (s) p.value = pace(s / km); } else if (m) t.value = time((m[1] * 60 + Number(m[2])) * km);
   });
@@ -532,8 +543,8 @@
       if ($("#ev-name")) {
         const km = num(v("#ev-km"));
         if (!v("#ev-name") || !v("#ev-day") || !(km > 0)) return oops("It needs a name, a date and a distance.");
-        const p = v("#ev-pace").match(/^(\d+)[:.](\d\d)$/);
-        if (v("#ev-pace") && !p) return oops("Write the pace like 6:30.");
+        const p = v("#ev-pace").match(/^(\d+)[:.]([0-5]\d)$/);
+        if (v("#ev-pace") && !p) return oops("That pace doesn't add up. Seconds go up to 59.");
         Object.assign(out, { name: v("#ev-name"), day: v("#ev-day"), km, pace: p ? p[1] * 60 + Number(p[2]) : 0 });
         const t = Plan.duration(v("#ev-time"), km); if (t && !(out.pace && v("#ev-time") === time(out.pace * km))) out.pace = t / km;   // a time shown for the pace you typed is rounded, so the pace counts
       }
