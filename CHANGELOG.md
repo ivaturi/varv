@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0 · Distance and time together (2026-12-31)
+
+What we're testing: whether seeing both at once says more about a year than switching between them.
+
+**What's new for you**
+- The year shows distance and time together: distance grows up, time grows down.
+- Both numbers follow your finger, and the year's two totals are at the top.
+- Months and weeks sit at the top right corner of the bars.
+
+Known gaps: distance and time each have their own scale, so compare the shapes, not the heights. Runs without a measured time show only their distance. Hours still to come follow your plan's paces. The month keeps its switch.
+
 ## 0.13.0 · Disconnect clears the device (2026-12-31)
 
 What we're testing: whether disconnecting now does what you expect it to.
