@@ -26,7 +26,7 @@
   const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${x.reps[0]} × ${x.reps[1]} min tempo` : `${x.kind} ${x.km} km`;
   const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.week <= plan.walkWeeks && x.kind === "easy" ? "Jog 5, walk 1. Slow enough to talk." : "Slow enough to talk.";
   // What the coach said to do on this run, after the one before
-  const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.next || "");
+  const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
   const heat = (h, plan) => !h ? "k-easy" : h > plan.zones[2] ? "k-hard" : h > plan.ceiling + 4 ? "k-long" : "k-easy";
 
   function home() {
@@ -70,7 +70,7 @@
       if (w === 1 || day.endsWith("-01")) h += `<p class="week">week ${Plan.week(day)}</p>`;
       const said = w === 0 && d.coach.weeks[plus(day, -6)];
       h += runs.length ? runs.map(line).join("") : line(null, 0);
-      if (said) h += `<div class="mark coach"><b>${esc(said.head)}</b> ${esc(said.why)} ${esc(said.next)}</div>`;
+      if (said) h += `<a class="mark coach" href="#week-${plus(day, -6)}">${esc(said.head)} &nbsp;→</a>`;
       if (day === plan.extra.checkpoint) {
         const upTo = days.filter(y => y.week > 0 && y.day <= day), n = upTo.filter(y => done[y.day]).length;
         h += `<p class="mark">${more ? `${plan.extra.weekday} are open.` : n === upTo.length ? `All ${n} done, kept easy, nothing hurting?<br><button data-more="1">open ${plan.extra.weekday}</button>` : `${n ? `${n} of ${upTo.length} done. ` : ""}Do all ${upTo.length} and ${plan.extra.weekday} open.`}</p>`;
@@ -96,15 +96,22 @@
   const deep = (kind, x, guide) => { const k = guide.kinds[kind], p = (t, s) => `<h3>${t}</h3><p>${s}</p>`; return `<div class="more">${p("why", k.why)}${k.steps(x).map(([a, b, c]) => p(`${a}: ${b[0].toLowerCase() + b.slice(1)}`, c)).join("")}${p("on your watch", k.watch)}${p("the trap", k.trap)}${p("before you go", k.before)}<p class="src">${k.from}</p></div>`; };
   const back = () => `<header class="top"><a href="#${from}">‹ ${from === "home" ? "home" : "timeline"}</a></header>`;
 
+  // What the coach wrote, in full
+  const analysis = c => `<div class="essay">${c.sections.map(x => `<h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>`).join("")}<h3>next time</h3><p>${esc(c.next)}</p><p class="src">from your coach, Claude</p></div>`;
+  function weekScreen(monday) {
+    const c = Store.coach().weeks[monday];
+    if (!c) return location.replace("#timeline");
+    app.innerHTML = `${back()}<h1 class="big">week ${Plan.week(monday)}</h1><p class="sub">${dm(monday)} to ${dm(plus(monday, 6))}</p><p class="says">${esc(c.head)}</p>${analysis(c)}`;
+  }
   // A run that was measured: the numbers, what they say, its shape.
   function measured(run, d, x) {
-    const coach = d.coach.runs[run.id], said = coach ? { main: esc(coach.head), why: esc(coach.why), next: esc(coach.next) } : Plan.read(run, { planned: x, plan: d.plan }), k = run.splits || [], night = d.sleep[run.day], top = d.plan.zones[2], best = Math.min(...k.filter(x => x[3] >= 100).map(x => x[0] / x[3] * 1000));
+    const coach = d.coach.runs[run.id], said = Plan.read(run, { planned: x, plan: d.plan }), k = run.splits || [], night = d.sleep[run.day], top = d.plan.zones[2], best = Math.min(...k.filter(x => x[3] >= 100).map(x => x[0] / x[3] * 1000));
     const stat = (v, l) => v ? `<div><b>${v}</b><span>${l}</span></div>` : "";
     return `<div class="stats">${stat(clock(run.s), "time")}${stat(pace(run.s / run.km), kph(run.s / run.km) + " kph")}${stat(run.hr, "heart rate")}${stat(night && slept(night.min), "slept")}</div>
       ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
-      <p class="says">${said.main}</p>${said.why ? `<p>${said.why}</p>` : ""}
+      ${coach ? `<p class="says">${esc(coach.head)}</p>` : `<p class="says">${said.main}</p>${said.why ? `<p>${said.why}</p>` : ""}`}
       ${k.length ? `<div class="kms" role="img" aria-label="speed through the run">${k.map(([s, h, , m]) => `<i class="${h > top ? "hot" : ""}" style="flex:${m};height:${Math.max(20, Math.min(100, 100 - (s / m * 1000 - best) / 3))}%"></i>`).join("")}</div><p class="ends"><span>start</span><span>taller is faster, coral is heart rate over ${top}</span><span>end</span></p>` : ""}
-      ${said.next ? `<h3>${coach ? "next time" : "try this"}</h3><p>${said.next}</p>` : ""}${coach ? `<p class="src">from your coach, Claude</p>` : ""}
+      ${coach ? analysis(coach) : said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
       ${run.stride || run.spm ? `<h3>your form</h3><div class="stats" style="margin-top:.4rem">${stat(run.spm, "steps a minute")}${stat(run.stride && run.stride + " m", "stride")}${stat(run.bounce && run.bounce + " cm", "bounce")}${stat(run.ground && run.ground + " ms", "on the ground")}</div>` : ""}
       ${run.words ? `<p class="says" style="font-size:1.125rem">“${esc(run.words)}”</p><p class="src" style="margin-top:.2rem">your words</p>` : ""}`;
   }
@@ -181,10 +188,10 @@
   }
 
   function route(keep) {
-    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|month|year)-(.+)$/) || [], y = scrollY;
+    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, month: monthScreen, year: yearScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     if (keep === true) scrollTo(0, y); else if (hash === "timeline" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
   }
   const toToday = smooth => { const e = $(".r.now"); if (e) scrollTo({ top: e.getBoundingClientRect().top + scrollY - innerHeight * .4, behavior: smooth ? "smooth" : "auto" }); };

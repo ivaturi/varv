@@ -2,12 +2,12 @@
 
 ## 0.3.0 · The coach (2026-12-31)
 
-What we're testing: whether one honest line after a run, and one thing to do next time, makes you look forward to the next one.
+What we're testing: whether an honest read of each run makes you look forward to the next one.
 
 **What's new for you**
-- After each run the coach says what mattered, why, and one thing for next time.
-- That one thing waits on the main page when the next run comes up.
-- When a week is over, the coach looks at the pattern. It is on the timeline, under Sunday.
+- After each run the coach writes a proper analysis: how it unfolded, what it cost, how it compares, what holds you back and what it means for the goal. The verdict is on the main page; tap it to read the rest.
+- Its advice waits on the main page when the next run comes up.
+- When a week is over, the coach does the same for the week. It is on the timeline, under Sunday.
 - Say how hard the run felt right after "done", and tell the coach anything else in your own words.
 - When Garmin says you slept very little, Varv asks if that's right.
 
