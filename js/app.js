@@ -166,7 +166,8 @@
     const l = every(d).map(y => y.day.slice(0, 4)), y = d.now.slice(0, 4);
     yearScreen(y < l[0] ? l[0] : y > l.at(-1) ? l.at(-1) : y);
   }
-  // Distance or time, kept for the month and the year together, is yearOf below.
+  // The small words at the top right of the graph. Distance or time holds for the month and the year alike.
+  const switches = l => `<div class="switches">${l.map(k => `<div class="lens">${k.map(w => `<button data-by="${w}" aria-pressed="${w === yearBy || w === yearOf}">${w}</button>`).join("")}</div>`).join("")}</div>`;
   // A month is two graphs over the same days: how far with how fast on top of it, and how it adds up next to the month before. A finger reads both, and a tap opens the run.
   let slider = null, slid = null, days_ = [], dayOn = { key: "", i: 0 };
   function monthScreen(m) {
@@ -200,11 +201,11 @@
     const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, got = add(did, of_), left = add(mine.filter(y => !y.ok), of_), sum_ = !timed ? total(mine) && total(mine) + " km" : got ? left ? `${hours(got)} of ${hours(got + left)}` : hours(got) : left ? hours(left) : "";
     app.innerHTML = `<header class="top"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a></header><div class="head"><h1 class="month">${month(m + "-15")}</h1><nav>${to(before, "‹ " + sh(before))}${to(next(m, 1), sh(next(m, 1)) + " ›")}</nav><small>${sum_ ? sum_ + (did.length ? "" : " planned") : "no runs"}${m <= now.slice(0, 7) ? `<a href="#add-${m === now.slice(0, 7) ? now : m + "-01"}">add a run</a>` : ""}</small></div>${word}
       ${four.length ? `<div class="four${did.length ? "" : " soft"}">${four.map(([v, w]) => `<div><b>${v}</b><span>${w}</span></div>`).join("")}</div>` : ""}
-      <section class="days chart" aria-label="${month(m + "-15")}, day by day"><div class="slide">
-        <div class="told" data-of="km"><b></b><span></span></div><div class="both"><div class="bars">${days_.map(x => `${x.href ? `<a href="${x.href}" draggable="false" aria-label="${esc(`${wd(x.day)} ${x.n}, ${x.much ? words(x.much) : ""} ${x.name}`)}"` : "<span"} class="${x.tone}">${x.much ? `<i class="${x.ok ? "" : "ahead"}" style="height:${Math.max(4, x.much / top * 100)}%"></i>` : x.event ? "<u></u>" : `<i class="rest"></i>`}${x.href ? "</a>" : "</span>"}`).join("")}</div>${paced.length ? `<div class="points" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${paced.map((x, i) => `${i ? "L" : "M"}${X(x).toFixed(2)} ${P(x.pace).toFixed(2)}`).join("")}"/></svg>${paced.map(x => `<u data-n="${x.n}" style="left:${X(x)}%;top:${P(x.pace).toFixed(1)}%"></u>`).join("")}</div>` : ""}</div>
+      <section class="days chart" aria-label="${month(m + "-15")}, day by day">${mine.length ? switches([["distance", "time"]]) : ""}<div class="slide">
+        <div class="told first" data-of="km"><b></b><span></span></div><div class="both"><div class="bars">${days_.map(x => `${x.href ? `<a href="${x.href}" draggable="false" aria-label="${esc(`${wd(x.day)} ${x.n}, ${x.much ? words(x.much) : ""} ${x.name}`)}"` : "<span"} class="${x.tone}">${x.much ? `<i class="${x.ok ? "" : "ahead"}" style="height:${Math.max(4, x.much / top * 100)}%"></i>` : x.event ? "<u></u>" : `<i class="rest"></i>`}${x.href ? "</a>" : "</span>"}`).join("")}</div>${paced.length ? `<div class="points" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${paced.map((x, i) => `${i ? "L" : "M"}${X(x).toFixed(2)} ${P(x.pace).toFixed(2)}`).join("")}"/></svg>${paced.map(x => `<u data-n="${x.n}" style="left:${X(x)}%;top:${P(x.pace).toFixed(1)}%"></u>`).join("")}</div>` : ""}</div>
         <div class="dates" aria-hidden="true">${dated.map(x => `<span class="${x.tone}${x.ok || x.event ? "" : " soft"}${x.day === now ? " now" : ""}" data-n="${x.n}" style="left:${X(x)}%">${x.n}</span>`).join("")}</div>
         ${mine.length ? `<div class="told" data-of="up"><b></b><span></span></div><div class="sums"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${oldAll ? `<path class="past" d="${line(old_)}"/>` : ""}${ahead.length ? `<path class="ahead" d="${line(ahead.map(x => [x.n, x.up]))}"/>` : ""}${so.length ? `<path d="${line(so.map(x => [x.n, x.up]))}"/>` : ""}</svg><u></u></div>` : ""}
-      </div>${mine.length ? `<div class="switches"><div class="lens">${["distance", "time"].map(w => `<button data-by="${w}" aria-pressed="${w === yearOf}">${w}</button>`).join("")}</div></div>` : ""}</section>${foot()}`;
+      </div></section>${foot()}`;
     slider = { n, read: readDay, on: () => dayOn.i, open: () => days_[dayOn.i].href };
     monthScale = { X, U, before: month(before + "-15"), any: !!oldAll, upTo: so.at(-1)?.day || "", words, whole, timed };
     readDay(dayOn.i);
@@ -215,7 +216,7 @@
     if (!x || !box) return;
     dayOn.i = i;
     const { words, whole, timed } = monthScale, diff = timed ? Math.round((x.up - x.past) / 60) : Math.round(x.up) - Math.round(x.past);
-    tell("km", x.much ? `${words(x.much)}${x.pace ? `<em${x.ok ? "" : ' class="soft"'}>${pace(x.pace)}${x.name ? "" : "<i> per km</i>"}</em>` : ""}` : x.ok ? "done" : x.event ? "event" : "rest", `${short(x.day)}${x.name ? ", " + x.name : x.plan ? ", " + x.plan : x.much && !x.ok ? ", planned" : x.missed ? ", not run" : ""}`);
+    tell("km", x.much ? `${words(x.much)}${x.pace ? `<em${x.ok ? "" : ' class="soft"'}>${pace(x.pace)}${x.name ? "" : "<i> per km</i>"}</em>` : ""}` : x.ok ? "done" : x.missed ? "not run" : x.event ? "event" : "rest", `${short(x.day)}${x.name ? ", " + x.name : x.plan ? ", " + x.plan : x.much && !x.ok ? ", planned" : ""}`);
     tell("up", whole(x.up), x.day > monthScale.upTo ? `planned${monthScale.any ? `, gray is ${monthScale.before}` : ""}` : !monthScale.any ? "added up" : diff ? `${timed ? hours(Math.abs(diff) * 60) : Math.abs(diff)} ${diff > 0 ? "more" : "less"} than ${monthScale.before} by then` : `the same as ${monthScale.before} by then`);
     box.querySelectorAll(".bars > *").forEach((e, k) => e.classList.toggle("on", k === i));
     box.querySelectorAll("[data-n]").forEach(e => e.classList.toggle("on", Number(e.dataset.n) === x.n));
@@ -269,8 +270,7 @@
     if (yearOn.key !== key) yearOn = { key, i: today_ >= 0 ? today_ : Math.max(0, some) };
     const top = Math.max(1, ...yearBars.map(b => b.got + b.left)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, all_ = [add(mine.filter(x => x.ok), ran), add(mine.filter(x => !x.ok && x.day >= now), ahead)], said = all_[0] ? all_[1] ? `${timed ? hours(all_[0]) : all_[0]} of ${words(all_[0] + all_[1])}` : words(all_[0]) : all_[1] ? words(all_[1]) + " planned" : "no runs";
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav><small>${said}</small></div>${opener(y, now)}
-      <section class="span chart k-easy ${yearBy}"><div class="read" aria-live="polite"></div><div class="bars slide">${yearBars.map(b => `<a href="#month-${b.month}" draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}">${b.left ? `<i class="ahead" style="height:${b.left / top * 100}%"></i>` : ""}${b.got ? `<i style="height:${b.got / top * 100}%"></i>` : ""}${b.got + b.left ? "" : "<i class=\"rest\"></i>"}</a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>
-      <div class="switches">${[["distance", "time"], ["months", "weeks"]].map(l => `<div class="lens">${l.map(w => `<button data-by="${w}" aria-pressed="${w === yearBy || w === yearOf}">${w}</button>`).join("")}</div>`).join("")}</div></section>${y === now.slice(0, 4) ? foot().replace('<a href="#timeline">timeline</a>', "") : foot()}`;
+      <section class="span chart k-easy ${yearBy}">${switches([["distance", "time"], ["months", "weeks"]])}<div class="read" aria-live="polite"></div><div class="bars slide">${yearBars.map(b => `<a href="#month-${b.month}" draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}">${b.left ? `<i class="ahead" style="height:${b.left / top * 100}%"></i>` : ""}${b.got ? `<i style="height:${b.got / top * 100}%"></i>` : ""}${b.got + b.left ? "" : "<i class=\"rest\"></i>"}</a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div></section>${y === now.slice(0, 4) ? foot().replace('<a href="#timeline">timeline</a>', "") : foot()}`;
     slider = { n: yearBars.length, read: readBar, on: () => yearOn.i, open: () => "#month-" + yearBars[yearOn.i].month };
     readBar(yearOn.i);
   }
