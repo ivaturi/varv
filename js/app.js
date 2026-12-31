@@ -5,7 +5,7 @@
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
   const today = () => iso(new Date()), slept = min => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}`;
-  let from = "home", mill = false, show = "km", secs = 0, kmh = 0, km = 10, came = true, spots = {}, looking = "", last = "", wrap = { key: "", i: 0 };
+  let from = "home", mill = false, secs = 0, kmh = 0, km = 10, spots = {}, looking = "", last = "", wrap = { key: "", i: 0 };
 
   // The plan, with paces from your own runs when it started from a guess
   const thePlan = () => { const t = Store.done(); return Plan.tune(Store.plan(), Store.runs(), r => (t[r.id] || t[r.day])?.feel || 0); };
@@ -32,7 +32,6 @@
   const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
   // What the coach said to do on this run, after the one before
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
-  const heat = (h, plan) => !h || !plan.zones ? "k-easy" : h > plan.zones[2] ? "k-hard" : h > plan.ceiling + 4 ? "k-long" : "k-easy";
 
   // ---- Plan: a row for each week. A letter is that day in every week shown, a number is one day. ----
   let reach = { how: "next", n: 4, date: "" }, reachOpen = false, editing = null;
@@ -153,21 +152,13 @@
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">${on ? "Three questions, and your first run is waiting." : "Your plan and your runs live in a private GitHub repo of your own. Nobody else can see them."}</p><a class="do" href="${on ? "#new" : "#sync"}"><span>${on ? "make my plan" : "connect"}</span></a>${on ? "" : `<a class="sub twice" href="#new">start now, connect later</a>`}</section>`;
   }
 
-  // A month has a row for each day, run or not. A year is one graph. The timeline has a strip for each month.
+  // A month is three graphs over its days. A year is one graph. The timeline has a strip for each month.
   const thisMonth = () => today().slice(0, 7), next = (m, n) => { const d = at(m + "-15"); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
   const every = d => [...d.extra.map(run => ({ day: run.day, run, ok: true })), ...d.days.map(x => ({ day: x.day, x, run: d.done[x.day]?.run, ok: !!d.done[x.day] }))].sort((a, b) => a.day < b.day ? -1 : 1);
   const kmOf = y => y.run ? y.run.km : y.ok ? y.x.km : 0, sum = (l, f) => Math.round(l.reduce((a, y) => a + f(y), 0));
   const gotOf = (got, all) => all > got ? got ? `${got} of ${all}` : all : got;
   const total = l => gotOf(sum(l, kmOf), sum(l, y => y.ok ? kmOf(y) : y.day < today() ? 0 : y.x.km));
-  // Distance, hours and average pace of what was run, or of what's planned when nothing has been yet
   const hours = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}`; };
-  function totals(l, plan) {
-    const ran = l.filter(y => y.run), ok = l.filter(y => y.ok), todo = l.filter(y => !y.ok && y.day >= today()), add = (k, f) => k.reduce((a, y) => a + f(y), 0), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`;
-    if (ok.length) { const s = add(ran, y => y.run.s), km = add(ran, y => y.run.km); return `<div class="stats sum">${box(sum(ok, kmOf), todo.length ? `of ${sum(ok, kmOf) + sum(todo, y => y.x.km)} km` : "km")}${s ? box(hours(s), "running") + box(pace(s / km), "per km") : ""}</div>`; }
-    if (!todo.length) return `<p class="sub">no runs</p>`;
-    if (plan.guess) return `<div class="stats sum ahead">${box(sum(todo, y => y.x.km), "km planned")}</div>`;
-    const s = add(todo, y => y.x.km * aim(y.x, plan)); return `<div class="stats sum ahead">${box(sum(todo, y => y.x.km), "km planned")}${box(hours(s), "running")}${box(pace(s / add(todo, y => y.x.km)), "per km")}</div>`;
-  }
   // The timeline: this month first, then back to your first run. A bar for each day, all months on one scale. What's ahead is in the plan.
   function timeline() {
     const d = all();
@@ -188,34 +179,59 @@
     }
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header>${h}${foot().replace('<a href="#timeline">timeline</a>', "")}`;
   }
+  // A month is three graphs over the same days: how far, how fast, and how it adds up next to the month before. A finger reads all three, and a tap opens the run.
+  let slider = null, slid = null, days_ = [], dayOn = { key: "", i: 0 };
   function monthScreen(m) {
     const d = all();
     if (!d) return start();
-    const { plan, now, days, done, sleep } = d, items = every(d), first = items[0].day.slice(0, 7), last = items.at(-1).day.slice(0, 7), mine = items.filter(y => y.day.startsWith(m));
     if (!/^\d{4}-\d\d$/.test(m)) return location.replace("#timeline");
-    const label = ({ x, run, ok }) => show === "heart" ? run ? run.hr || "–" : ok ? "done" : !plan.zones ? "" : { tempo: plan.zones[2] + 1 + "+", intervals: plan.zones[3] + 1 + "+", test: "", race: "" }[x.kind] ?? "≤" + plan.ceiling
-      : show === "pace" ? run ? pace(run.s / run.km) : ok ? "done" : plan.guess ? "" : pace(aim(x, plan)) : run ? +run.km.toFixed(1) : x.reps && !ok ? x.reps.join("×") + "′" : x.km;
-    let h = "";
+    const { plan, now, days, done } = d, items = every(d), first = items[0].day.slice(0, 7), last = items.at(-1).day.slice(0, 7), mine = items.filter(y => y.day.startsWith(m)), kmAt = y => y.ok ? kmOf(y) : y.day < now ? 0 : y.x.km, sh = k => month(k + "-15").slice(0, 3), before = next(m, -1);
+    const secs = y => y.ok ? y.run?.s || 0 : y.day < now || plan.guess ? 0 : y.x.km * aim(y.x, plan), add = (l, f) => l.reduce((a, y) => a + f(y), 0), events = Store.events().filter(e => e.day.startsWith(m));
+    let up = 0; const old = items.filter(y => y.day.startsWith(before)), upTo = n => add(old.filter(y => Number(y.day.slice(8)) <= n), kmAt), oldAll = add(old, kmAt);
+    days_ = [];
     for (let day = m + "-01"; day.startsWith(m); day = plus(day, 1)) {
-      const w = at(day).getDay(), cls = `r${day === now ? " now" : ""}`, date = `<span><s>${"smtwtfs"[w]}</s><b>${at(day).getDate()}</b></span>`, runs = mine.filter(y => y.day === day), night = sleep[day];
-      const line = (y, i) => { const km = y && (y.ok ? kmOf(y) : y.x.km), name = y?.run?.name || (y?.x && ["race", "test"].includes(y.x.kind) ? nameOf(y.x, plan) : "");
-        const bar = show === "sleep" ? night ? `<i style="width:${Math.min(100, night.min / 6)}%"></i>` : "<i class=\"rest\"></i>" : !y ? "<i class=\"rest\"></i>" : `<i class="${y.ok && show === "heart" ? heat(y.run?.hr, plan) : y.x ? tone(y.x) : y.run.name ? "k-hard" : y.run.km >= 13 ? "k-long" : "k-easy"}${y.ok ? "" : day < now ? " miss" : " ahead"}" style="width:${Math.min(100, km / 22 * 100)}%"></i>`;
-        const inside = `${i ? "<span></span>" : date}<span>${bar}</span><em>${show === "sleep" ? night && !i ? slept(night.min) : "" : y ? label(y) : ""}</em>`;
-        return `${y ? `<a class="${cls}${y.ok ? " ok" : ""}" href="${y.x ? "#run-" + day : "#log-" + y.run.id}">${inside}</a>` : `<div class="${cls}">${inside}</div>`}${name && show !== "sleep" ? `<p class="named">${esc(name)}</p>` : ""}`; };
-      if (w === 1 || day.endsWith("-01")) h += `<p class="week">week ${Plan.week(day)}</p>`;
-      const said = w === 0 && d.coach.weeks[plus(day, -6)];
-      h += runs.length ? runs.map(line).join("") : line(null, 0);
-      if (said) h += `<a class="mark coach" href="#week-${plus(day, -6)}">${esc(said.head)} &nbsp;→</a>`;
-      if (day === plan.extra?.checkpoint) {
-        const upTo = days.filter(y => y.week > 0 && y.day <= day), n = upTo.filter(y => done[y.day]).length;
-        if (n < upTo.length) h += `<p class="mark">${n ? `${n} of ${upTo.length} done. ` : ""}Do all ${upTo.length}, and a fourth day is a good idea.</p>`; else h += `<a class="mark" href="#plan">All ${n} done, kept easy, nothing hurting? Then add a fourth day &nbsp;→</a>`;
-      }
-      for (const e of Store.events()) if (e.day === day && !Plan.runOf(e, Store.runs()) && show !== "sleep" && !runs.some(y => y.x?.kind === "race")) h += `<a class="named" href="#event-${esc(e.id)}">${esc(e.name)}${e.status === "in" ? "" : ", interested"}</a>`;
-      if (runs.some(y => y.x?.kind === "test")) h += `<p class="mark">${esc(plan.testLine)}</p>`;
+      const all_ = mine.filter(y => y.day === day), l = all_.some(y => y.ok) ? all_.filter(y => y.ok) : all_, big = [...l].sort((a, b) => kmAt(b) - kmAt(a))[0], km = add(l, kmAt), s = add(l, secs), ok = !!big?.ok, e = events.find(e => e.day === day), missed = !!big && !ok && day < now, timed = add(l.filter(secs), y => ok ? kmOf(y) : y.x.km);
+      const name = big?.run?.name || e?.name || (big?.x && !missed && ["race", "test"].includes(big.x.kind) ? nameOf(big.x, plan) : "");
+      up += km;
+      days_.push({ day, n: Number(day.slice(8)), km, ok, missed, up, past: upTo(Number(day.slice(8))), pace: s && timed ? s / timed : 0, name, href: big ? big.x ? "#run-" + day : "#log-" + big.run.id : e ? "#event-" + e.id : "", event: !big && !!e, plan: big?.x && !ok && day >= now && hard(big.x.kind) && !name ? nameOf(big.x, plan) : "",
+        tone: big ? big.x ? tone(big.x) : big.run.name ? "k-hard" : big.run.km >= 13 ? "k-long" : "k-easy" : "k-hard" });
     }
-    const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sh = k => month(k + "-15").slice(0, 3);
-    app.innerHTML = `<header class="top"><a href="#timeline">‹ timeline</a></header><div class="steps"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a><span>${to(next(m, -1), "‹ " + sh(next(m, -1)))}${to(next(m, 1), sh(next(m, 1)) + " ›")}</span></div>
-      <h1 class="month">${month(m + "-15")}</h1>${totals(mine, plan)}${opener(m, now)}<div class="days">${h}</div>${m <= now.slice(0, 7) ? `<a class="out" href="#add-${m === now.slice(0, 7) ? now : m + "-01"}">add a run</a>` : ""}<nav class="foot"><div>${{ heart: plan.zones && `<p class="key">green to ${plan.ceiling + 4}, yellow to ${plan.zones[2]}, coral above</p>`, sleep: `<p class="key">the night before each day</p>` }[show] || ""}<button data-today>today</button><span class="lens">${(Store.watch() ? ["km", "pace", "heart", "sleep"] : ["km", "pace"]).map(w => `<button data-show="${w}" aria-pressed="${w === show}">${w}</button>`).join("")}</span></div></nav>`;
+    const key = m, today_ = days_.findIndex(x => x.day === now), ran = days_.filter(x => x.ok), lead = ran.length ? days_.indexOf(ran.at(-1)) : Math.max(0, days_.findIndex(x => x.km));
+    if (dayOn.key !== key) dayOn = { key, i: today_ >= 0 && days_[today_].ok ? today_ : lead };
+    const n = days_.length, X = x => (x.n - .5) / n * 100, top = Math.max(5, ...days_.map(x => x.km)), paced = days_.filter(x => x.pace), lo = Math.min(...paced.map(x => x.pace)), hi = Math.max(...paced.map(x => x.pace)), span = Math.max(40, hi - lo), mid = (hi + lo) / 2, P = v => 50 + (v - mid) / span * 84;
+    const peak = Math.max(1, days_.at(-1).up, oldAll), U = v => 97 - v / peak * 94, line = l => l.map(([x, v], i) => `${i ? "L" : "M"}${X({ n: x }).toFixed(2)} ${U(v).toFixed(2)}`).join(""), so = days_.filter(x => x.day < now || x.day === now && (x.ok || !x.km)), ahead = days_.filter(x => x.day >= (so.at(-1)?.day || "")), old_ = days_.filter(x => plus(before + "-01", x.n - 1).startsWith(before)).map(x => [x.n, x.past]);
+    // Two dates side by side don't fit, so of two days in a row only the longer run has its date
+    const dated = []; for (const x of days_.filter(x => x.km || x.event).sort((a, b) => b.km - a.km || a.n - b.n)) if (!dated.some(y => Math.abs(y.n - x.n) === 1)) dated.push(x);
+    // The four numbers: of what was run, or of what's planned when nothing has been yet
+    const did = mine.filter(y => y.ok), of = did.length ? did : mine.filter(y => y.day >= now), t = add(of, secs), measured = add(of.filter(secs), y => did.length ? kmOf(y) : y.x.km), four = of.length ? [[of.length, of.length === 1 ? "run" : "runs"], ...(t ? [[hours(t), "running"], [pace(t / measured), "per km"]] : []), [+Math.max(...of.map(y => did.length ? kmOf(y) : y.x.km)).toFixed(1) + " km", "longest"]] : [];
+    // One line from elsewhere at most: the wrapped, the coach on the latest week, or the checkpoint
+    const said = Object.keys(d.coach.weeks).filter(w => plus(w, 6).startsWith(m)).sort().at(-1), check = plan.extra?.checkpoint?.startsWith(m) && (l => l.length && l.filter(y => done[y.day]).length)(days.filter(y => y.week > 0 && y.day <= plan.extra.checkpoint)), due = check !== false && check !== undefined && days.filter(y => y.week > 0 && y.day <= plan.extra.checkpoint).length;
+    const word = opener(m, now) || (said ? `<a class="aside" href="#week-${said}">${esc(d.coach.weeks[said].head)} &nbsp;→</a>` : due ? check < due ? `<p class="aside">${check ? `${check} of ${due} done. ` : ""}Do all ${due}, and a fourth day is a good idea.</p>` : `<a class="aside" href="#plan">All ${due} done, kept easy, nothing hurting? Then add a fourth day &nbsp;→</a>` : "");
+    const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sum_ = total(mine);
+    app.innerHTML = `<header class="top"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a></header><div class="head"><h1 class="month">${month(m + "-15")}</h1><nav>${to(before, "‹ " + sh(before))}${to(next(m, 1), sh(next(m, 1)) + " ›")}</nav><small>${sum_ ? sum_ + " km" + (did.length ? "" : " planned") : "no runs"}${m <= now.slice(0, 7) ? `<a href="#add-${m === now.slice(0, 7) ? now : m + "-01"}">add a run</a>` : ""}</small></div>${word}
+      ${four.length ? `<div class="four${did.length ? "" : " soft"}">${four.map(([v, w]) => `<div><b>${v}</b><span>${w}</span></div>`).join("")}</div>` : ""}
+      <section class="days chart" aria-label="${month(m + "-15")}, day by day"><div class="slide">
+        <div class="told" data-of="km"><b></b><span></span></div><div class="bars">${days_.map(x => `${x.href ? `<a href="${x.href}" draggable="false" aria-label="${esc(`${wd(x.day)} ${x.n}, ${x.km ? +x.km.toFixed(1) + " km" : ""} ${x.name}`)}"` : "<span"} class="${x.tone}">${x.km ? `<i class="${x.ok ? "" : "ahead"}" style="height:${Math.max(4, x.km / top * 100)}%"></i>` : x.event ? "<u></u>" : `<i class="rest"></i>`}${x.href ? "</a>" : "</span>"}`).join("")}</div>
+        <div class="dates" aria-hidden="true">${dated.map(x => `<span class="${x.tone}${x.ok || x.event ? "" : " soft"}${x.day === now ? " now" : ""}" data-n="${x.n}" style="left:${X(x)}%">${x.n}</span>`).join("")}</div>
+        ${paced.length ? `<div class="told" data-of="pace"><b></b><span>pace, higher is faster</span></div><div class="points">${paced.map(x => `<u class="${x.tone}${x.ok ? "" : " ahead"}" data-n="${x.n}" style="left:${X(x)}%;top:${P(x.pace).toFixed(1)}%"></u>`).join("")}</div>` : ""}
+        ${mine.length ? `<div class="told" data-of="up"><b></b><span></span></div><div class="sums"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${oldAll ? `<path class="past" d="${line(old_)}"/>` : ""}${ahead.length ? `<path class="ahead" d="${line(ahead.map(x => [x.n, x.up]))}"/>` : ""}${so.length ? `<path d="${line(so.map(x => [x.n, x.up]))}"/>` : ""}</svg><u></u></div>` : ""}
+      </div></section>${foot()}`;
+    slider = { n, read: readDay, on: () => dayOn.i, open: () => days_[dayOn.i].href };
+    monthScale = { X, U, before: month(before + "-15"), any: !!oldAll, upTo: so.at(-1)?.day || "" };
+    readDay(dayOn.i);
+  }
+  let monthScale = null;
+  function readDay(i) {
+    const x = days_[i], box = $(".days"), tell = (k, a, b) => { const e = box.querySelector(`[data-of=${k}]`); if (e) { e.querySelector("b").textContent = a; if (b != null) e.querySelector("span").textContent = b; } };
+    if (!x || !box) return;
+    dayOn.i = i;
+    const diff = Math.round(x.up) - Math.round(x.past);
+    tell("km", x.km ? +x.km.toFixed(1) + " km" : x.event ? "event" : "rest", `${wd(x.day)} ${x.n}${x.name ? ", " + x.name : x.plan ? ", " + x.plan : x.km && !x.ok ? ", planned" : x.missed ? ", not run" : ""}`);
+    tell("pace", x.pace ? pace(x.pace) : "–");
+    tell("up", Math.round(x.up) + " km", x.day > monthScale.upTo ? `planned${monthScale.any ? `, gray is ${monthScale.before}` : ""}` : !monthScale.any ? "added up" : diff ? `${Math.abs(diff)} ${diff > 0 ? "more" : "less"} than ${monthScale.before} by then` : `the same as ${monthScale.before} by then`);
+    box.querySelectorAll(".bars > *").forEach((e, k) => e.classList.toggle("on", k === i));
+    box.querySelectorAll("[data-n]").forEach(e => e.classList.toggle("on", Number(e.dataset.n) === x.n));
+    const dot = box.querySelector(".sums u"); if (dot) dot.style.cssText = `left:${monthScale.X(x)}%;top:${monthScale.U(x.up)}%`;
   }
   // ---- Wrapped ----
   const opener = (key, now) => Wrapped.ready(key, now) && Store.runs().some(r => r.day.startsWith(key)) ? `<a class="open-wrap" href="#wrapped-${key}">${key.length === 4 ? key : month(key + "-15")} wrapped &nbsp;→</a>` : "";
@@ -244,7 +260,7 @@
   }
   // A year is one graph, with a bar for each month or each week. A finger along it reads one bar in large, and a tap opens its month.
   const YEAR = "varv.year";
-  let [yearBy, yearOf] = (() => { try { const l = (localStorage.getItem(YEAR) || "").split(" "); return [l.includes("weeks") ? "weeks" : "months", l.includes("time") ? "time" : "distance"]; } catch (e) { return ["months", "distance"]; } })(), yearOn = { key: "", i: 0 }, yearBars = [], slid = null;
+  let [yearBy, yearOf] = (() => { try { const l = (localStorage.getItem(YEAR) || "").split(" "); return [l.includes("weeks") ? "weeks" : "months", l.includes("time") ? "time" : "distance"]; } catch (e) { return ["months", "distance"]; } })(), yearOn = { key: "", i: 0 }, yearBars = [];
   function yearScreen(y) {
     const d = all();
     if (!d) return start();
@@ -265,8 +281,9 @@
     if (yearOn.key !== key) yearOn = { key, i: today_ >= 0 ? today_ : Math.max(0, some) };
     const top = Math.max(1, ...yearBars.map(b => b.got + b.left)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, all_ = [add(mine.filter(x => x.ok), ran), add(mine.filter(x => !x.ok && x.day >= now), ahead)], said = all_[0] ? all_[1] ? `${timed ? hours(all_[0]) : all_[0]} of ${words(all_[0] + all_[1])}` : words(all_[0]) : all_[1] ? words(all_[1]) + " planned" : "no runs";
     app.innerHTML = `<header class="top"><a href="#timeline">‹ timeline</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav><small>${said}</small></div>${opener(y, now)}
-      <section class="span chart k-easy ${yearBy}"><div class="read" aria-live="polite"></div><div class="bars">${yearBars.map(b => `<a href="#month-${b.month}" draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}">${b.left ? `<i class="ahead" style="height:${b.left / top * 100}%"></i>` : ""}${b.got ? `<i style="height:${b.got / top * 100}%"></i>` : ""}${b.got + b.left ? "" : "<i class=\"rest\"></i>"}</a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>
+      <section class="span chart k-easy ${yearBy}"><div class="read" aria-live="polite"></div><div class="bars slide">${yearBars.map(b => `<a href="#month-${b.month}" draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}">${b.left ? `<i class="ahead" style="height:${b.left / top * 100}%"></i>` : ""}${b.got ? `<i style="height:${b.got / top * 100}%"></i>` : ""}${b.got + b.left ? "" : "<i class=\"rest\"></i>"}</a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>
       <div class="switches">${[["distance", "time"], ["months", "weeks"]].map(l => `<div class="lens">${l.map(w => `<button data-by="${w}" aria-pressed="${w === yearBy || w === yearOf}">${w}</button>`).join("")}</div>`).join("")}</div></section>${foot()}`;
+    slider = { n: yearBars.length, read: readBar, on: () => yearOn.i, open: () => "#month-" + yearBars[yearOn.i].month };
     readBar(yearOn.i);
   }
   function readBar(i) {
@@ -277,21 +294,21 @@
     box.querySelectorAll(".bars a").forEach((a, k) => a.classList.toggle("on", k === i));
     box.querySelectorAll(".names span").forEach((s, k) => s.classList.toggle("on", k === Number(b.month.slice(5)) - 1));
   }
-  const barAt = (bars, x) => { const r = bars.getBoundingClientRect(); return Math.max(0, Math.min(yearBars.length - 1, Math.floor((x - r.left) / r.width * yearBars.length))); };
-  app.addEventListener("pointerdown", e => { const bars = e.target.closest(".span .bars"); slid = bars && { bars, x: e.clientX, t: e.timeStamp, moved: false }; if (bars) readBar(barAt(bars, e.clientX)); });
+  // Sliding a finger over a graph of days, weeks or months. A short tap opens what is read. After a slide or a long look nothing opens.
+  const barAt = (box, x) => { const r = box.getBoundingClientRect(); return Math.max(0, Math.min(slider.n - 1, Math.floor((x - r.left) / r.width * slider.n))); };
+  app.addEventListener("pointerdown", e => { const box = e.target.closest(".slide"); slid = box && { box, x: e.clientX, t: e.timeStamp, moved: false }; if (box) slider.read(barAt(box, e.clientX)); });
   addEventListener("pointermove", e => {
-    const bars = slid?.bars || e.target.closest?.(".span .bars");
-    if (!bars?.isConnected) return;
+    const box = slid?.box || e.target.closest?.(".slide");
+    if (!box?.isConnected) return;
     if (slid && Math.abs(e.clientX - slid.x) > 8) slid.moved = true;
-    const i = barAt(bars, e.clientX); if (i !== yearOn.i) readBar(i);
+    const i = barAt(box, e.clientX); if (i !== slider.on()) slider.read(i);
   });
-  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, e => { if (slid?.bars) { const over = slid = { read: slid.moved || e.timeStamp - slid.t > 400 }; setTimeout(() => { if (slid === over) slid = null; }, 400); } });
-  app.addEventListener("focusin", e => { const a = e.target.closest(".span .bars a"); if (a && !slid) readBar([...a.parentElement.children].indexOf(a)); });
-  // A short tap opens the month of the bar that is read. After a slide or a long look nothing opens.
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, e => { if (slid?.box) { const over = slid = { read: slid.moved || e.timeStamp - slid.t > 400 }; setTimeout(() => { if (slid === over) slid = null; }, 400); } });
+  app.addEventListener("focusin", e => { const a = e.target.closest(".slide .bars a"); if (a && !slid) slider.read([...a.parentElement.children].indexOf(a)); });
   app.addEventListener("click", e => {
-    if (!e.target.closest(".span .bars")) return;
+    if (!e.target.closest(".slide")) return;
     e.preventDefault(); const read = slid?.read; slid = null;
-    if (!read) location.hash = "#month-" + yearBars[yearOn.i].month;
+    if (!read && slider.open()) location.hash = slider.open();
   });
 
   // The guide with the pace you set for this run
@@ -603,9 +620,8 @@
     app.className = "";
     if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: graphScreen })[kind](id); else ({ timeline, lookup, trends, shoes, events, new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
-    if (keep === true) scrollTo(0, y); else if (kind === "month" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
+    if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] || 0);
   }
-  const toToday = smooth => { const e = $(".r.now"); if (e) scrollTo({ top: e.getBoundingClientRect().top + scrollY - innerHeight * .4, behavior: smooth ? "smooth" : "auto" }); };
   // After "done": GitHub's job asks Garmin, which takes a minute or two.
   let round = 0;
   async function look(day) {
@@ -661,9 +677,7 @@
     else if (s.retire) { Store.shoe(s.retire, { gone: true, since: "" }); route(true); }
     else if (s.slept) { Store.slept(s.day, Number(s.slept)); route(true); }
     else if ("flip" in s) { mill = !mill; route(true); }
-    else if (s.show) { show = s.show; route(true); }
     else if (s.by) { if (/distance|time/.test(s.by)) yearOf = s.by; else yearBy = s.by; try { localStorage.setItem(YEAR, `${yearBy} ${yearOf}`); } catch (e) {} route(true); $(`[data-by=${s.by}]`).focus({ preventScroll: true }); }
-    else if ("today" in s) { if ($(".r.now")) toToday(true); else { came = false; location.hash = "#month-" + thisMonth(); } }
     else if (s.step) { wrap.i += Number(s.step); wrapped(wrap.key); app.querySelector(`[data-step="${s.step}"]:not(:disabled), .wrap-nav a`)?.focus({ preventScroll: true }); }
     else if (s.sec) { secs = Math.max(150, Math.min(1200, secs + Number(s.sec))); kmh = 3600 / secs; route(true); }
     else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
