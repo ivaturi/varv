@@ -53,11 +53,11 @@ a { color: inherit; text-decoration: none; }
 .steps { display: flex; justify-content: space-between; font-size: .9375rem; line-height: 44px; color: var(--soft); } .steps span { display: flex; gap: 1.6rem; } .steps + .month { margin: .2rem 0 1rem; }
 .r { display: grid; grid-template-columns: 2.7rem minmax(0, 1fr) 5.6rem; align-items: center; gap: .5rem; min-height: 25px; font-size: .8125rem; color: var(--soft); }
 .r.mon { margin-top: .8rem; } .r.long { min-height: 40px; grid-template-columns: 2.7rem minmax(0, 1fr) 4.6rem; font-size: .9375rem; }
-.r > span:first-child b { display: inline-block; width: 1.6rem; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; } .r > :first-child { white-space: nowrap; }
+.r > span:first-child s { display: inline-block; width: .9rem; text-decoration: none; } .r > span:first-child b { display: inline-block; width: 1.3rem; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; } .r > :first-child { white-space: nowrap; }
 .r > :nth-child(2) { display: flex; gap: 3px; align-items: center; }
 .r em { text-align: right; white-space: nowrap; font: 500 .9375rem var(--title); font-variant-numeric: tabular-nums; }
 .r i { flex: none; height: 8px; border-radius: 4px; background: var(--c, var(--easy)); }
-.r .ahead, .r .miss { background: color-mix(in srgb, var(--easy) var(--dim), var(--paper)); } .r .miss { height: 2px; } .r .rest { width: 4px; height: 4px; background: color-mix(in srgb, var(--ink) 24%, var(--paper)); }
+.r .ahead, .r .miss { background: color-mix(in srgb, var(--c, var(--easy)) var(--dim), var(--paper)); } .r .miss { height: 2px; } .r .rest { width: 4px; height: 4px; background: color-mix(in srgb, var(--ink) 24%, var(--paper)); }
 .r.ok { color: var(--ink); } .r.now > :first-child { color: var(--ink); font-weight: 600; } .r.now b { font-weight: 600; }
 .named { margin: 0 0 .3rem 3.2rem; font: 500 .9375rem var(--title); }
 .mark { margin: .5rem 0 .6rem 3.2rem; font-size: .875rem; color: var(--soft); } .mark button { min-height: 44px; font-weight: 600; color: var(--hard); }

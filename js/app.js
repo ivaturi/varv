@@ -59,9 +59,9 @@
       : ok && !run ? "done" : `${x?.reps ? x.reps.join("×") + "′" : run ? +run.km.toFixed(1) : x.km} @ ${pace(run ? run.s / run.km : aim(x, plan))}`;
     let h = "";
     for (let day = m + "-01"; day.startsWith(m); day = plus(day, 1)) {
-      const w = at(day).getDay(), cls = `r${w === 1 && !day.endsWith("-01") ? " mon" : ""}${day === now ? " now" : ""}`, date = `<span>${"smtwtfs"[w]}<b>${at(day).getDate()}</b></span>`, runs = mine.filter(y => y.day === day), night = sleep[day];
+      const w = at(day).getDay(), cls = `r${w === 1 && !day.endsWith("-01") ? " mon" : ""}${day === now ? " now" : ""}`, date = `<span><s>${"smtwtfs"[w]}</s><b>${at(day).getDate()}</b></span>`, runs = mine.filter(y => y.day === day), night = sleep[day];
       const line = (y, i) => { const km = y && (y.ok ? kmOf(y) : y.x.km), name = y?.run?.name || (y?.x && ["race", "test"].includes(y.x.kind) ? nameOf(y.x, plan) : "");
-        const bar = show === "sleep" ? night ? `<i style="width:${Math.min(100, night.min / 6)}%"></i>` : "<i class=\"rest\"></i>" : !y ? "<i class=\"rest\"></i>" : `<i class="${y.ok ? show === "heart" ? heat(y.run?.hr, plan) : "" : day < now ? "miss" : "ahead"}" style="width:${Math.min(100, km / 22 * 100)}%"></i>`;
+        const bar = show === "sleep" ? night ? `<i style="width:${Math.min(100, night.min / 6)}%"></i>` : "<i class=\"rest\"></i>" : !y ? "<i class=\"rest\"></i>" : `<i class="${y.ok && show === "heart" ? heat(y.run?.hr, plan) : y.x ? tone(y.x) : y.run.name ? "k-hard" : y.run.km >= 13 ? "k-long" : "k-easy"}${y.ok ? "" : day < now ? " miss" : " ahead"}" style="width:${Math.min(100, km / 22 * 100)}%"></i>`;
         const inside = `${i ? "<span></span>" : date}<span>${bar}</span><em>${show === "sleep" ? night && !i ? slept(night.min) : "" : y ? label(y) : ""}</em>`;
         return `${y ? `<a class="${cls}${y.ok ? " ok" : ""}" href="${y.x ? "#run-" + day : "#log-" + y.run.id}">${inside}</a>` : `<div class="${cls}">${inside}</div>`}${name && show !== "sleep" ? `<p class="named">${esc(name)}</p>` : ""}`; };
       h += runs.length ? runs.map(line).join("") : line(null, 0);
