@@ -5,7 +5,7 @@
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
   const today = () => iso(new Date()), slept = min => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}`;
-  let from = "home", mill = false, show = "pace", secs = 0, kmh = 0, km = 10, came = false, spots = {}, looking = "";
+  let from = "home", mill = false, show = "km", secs = 0, kmh = 0, km = 10, came = false, spots = {}, looking = "";
 
   // Everything the screens need: the plan's days, each with the run that belongs to it, and the runs that belong to none.
   function all() {
@@ -42,7 +42,7 @@
         : `<p class="at">${at2(aim(x, plan))}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? `<button class="do" data-done="${x.day}"><span>done</span></button>` : ""}`}</section>${foot()}`;
   }
   const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
-  const foot = () => `<nav class="foot"><div><a href="#timeline">timeline</a><a href="#lookup">look up</a></div></nav>`;
+  const foot = () => `<nav class="foot"><div><a href="#timeline">timeline</a><a href="#trends">trends</a><a href="#lookup">look up</a></div></nav>`;
   function start() {
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">Your plan and your runs are in your private repo on GitHub. Connect it once on this device.</p><a class="do" href="#sync" style="line-height:64px"><span>connect</span></a></section>`;
   }
@@ -53,13 +53,21 @@
   const kmOf = y => y.run ? y.run.km : y.ok ? y.x.km : 0, sum = (l, f) => Math.round(l.reduce((a, y) => a + f(y), 0));
   const gotOf = (got, all) => all > got ? got ? `${got} of ${all}` : all : got;
   const total = l => gotOf(sum(l, kmOf), sum(l, y => y.ok ? kmOf(y) : y.day < today() ? 0 : y.x.km));
+  // Distance, hours and average pace of what was run, or of what's planned when nothing has been yet
+  const hours = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}`; };
+  function totals(l, plan) {
+    const ran = l.filter(y => y.run), ok = l.filter(y => y.ok), todo = l.filter(y => !y.ok && y.day >= today()), add = (k, f) => k.reduce((a, y) => a + f(y), 0), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`;
+    if (ok.length) { const s = add(ran, y => y.run.s), km = add(ran, y => y.run.km); return `<div class="stats sum">${box(sum(ok, kmOf), todo.length ? `of ${sum(ok, kmOf) + sum(todo, y => y.x.km)} km` : "km")}${s ? box(hours(s), "running") + box(pace(s / km), "per km") : ""}</div>`; }
+    if (!todo.length) return `<p class="sub">no runs</p>`;
+    const s = add(todo, y => y.x.km * aim(y.x, plan)); return `<div class="stats sum ahead">${box(sum(todo, y => y.x.km), "km planned")}${box(hours(s), "running")}${box(pace(s / add(todo, y => y.x.km)), "per km")}</div>`;
+  }
   function monthScreen(m = thisMonth()) {
     const d = all();
     if (!d) return start();
     const { plan, now, days, done, sleep, more } = d, items = every(d), first = items[0].day.slice(0, 7), last = items.at(-1).day.slice(0, 7), mine = items.filter(y => y.day.startsWith(m));
     if (!/^\d{4}-\d\d$/.test(m)) return location.replace("#timeline");
     const label = ({ x, run, ok }) => show === "heart" ? run ? run.hr || "–" : ok ? "done" : { tempo: plan.zones[2] + 1 + "+", test: "", race: "" }[x.kind] ?? "≤" + plan.ceiling
-      : ok && !run ? "done" : `${x?.reps ? x.reps.join("×") + "′" : run ? +run.km.toFixed(1) : x.km} @ ${pace(run ? run.s / run.km : aim(x, plan))}`;
+      : show === "pace" ? run ? pace(run.s / run.km) : ok ? "done" : pace(aim(x, plan)) : run ? +run.km.toFixed(1) : x.reps && !ok ? x.reps.join("×") + "′" : x.km;
     let h = "";
     for (let day = m + "-01"; day.startsWith(m); day = plus(day, 1)) {
       const w = at(day).getDay(), cls = `r${day === now ? " now" : ""}`, date = `<span><s>${"smtwtfs"[w]}</s><b>${at(day).getDate()}</b></span>`, runs = mine.filter(y => y.day === day), night = sleep[day];
@@ -77,9 +85,9 @@
       }
       if (runs.some(y => y.x?.kind === "test")) h += `<p class="mark">${esc(plan.testLine)}</p>`;
     }
-    const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sh = k => month(k + "-15").slice(0, 3), km = total(mine);
+    const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sh = k => month(k + "-15").slice(0, 3);
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="steps"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a><span>${to(next(m, -1), "‹ " + sh(next(m, -1)))}${to(next(m, 1), sh(next(m, 1)) + " ›")}</span></div>
-      <h1 class="month">${month(m + "-15")}<small>${km ? km + " km" : "no runs"}</small></h1>${h}<nav class="foot"><div>${{ heart: `<p class="key">green to ${plan.ceiling + 4}, yellow to ${plan.zones[2]}, coral above</p>`, sleep: `<p class="key">the night before each day</p>` }[show] || ""}<button data-today>today</button><span class="lens">${["pace", "heart", "sleep"].map(w => `<button data-show="${w}" aria-pressed="${w === show}">${w}</button>`).join("")}</span></div></nav>`;
+      <h1 class="month">${month(m + "-15")}</h1>${totals(mine, plan)}<div class="days">${h}</div><nav class="foot"><div>${{ heart: `<p class="key">green to ${plan.ceiling + 4}, yellow to ${plan.zones[2]}, coral above</p>`, sleep: `<p class="key">the night before each day</p>` }[show] || ""}<button data-today>today</button><span class="lens">${["km", "pace", "heart", "sleep"].map(w => `<button data-show="${w}" aria-pressed="${w === show}">${w}</button>`).join("")}</span></div></nav>`;
   }
   function yearScreen(y) {
     const d = all();
@@ -88,7 +96,7 @@
     if (!(y >= first && y <= last)) return location.replace("#timeline");
     const got = k => sum(of(k), kmOf), left = k => sum(of(k), x => x.ok || x.day < d.now ? 0 : x.x.km), top = Math.max(100, ...months.map(k => got(k) + left(k))), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`;
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="steps"><span></span><span>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</span></div>
-      <h1 class="month">${y}<small>${total(of(y)) || 0} km</small></h1>${months.map(k => `<a class="r long${k === thisMonth() ? " now" : ""}${got(k) ? " ok" : ""}" href="#month-${k}"><span>${month(k + "-15").slice(0, 3)}</span><span>${got(k) ? `<i style="width:${got(k) / top * 100}%"></i>` : ""}${left(k) ? `<i class="ahead" style="width:${left(k) / top * 100}%"></i>` : ""}${got(k) + left(k) ? "" : "<i class=\"rest\"></i>"}</span><em>${total(of(k)) || ""}</em></a>`).join("")}${foot().replace("<a href=\"#timeline\">timeline</a>", "<a href=\"#timeline\">this month</a>")}`;
+      <h1 class="month">${y}</h1>${totals(of(y), d.plan)}${months.map(k => `<a class="r long${k === thisMonth() ? " now" : ""}${got(k) ? " ok" : ""}" href="#month-${k}"><span>${month(k + "-15").slice(0, 3)}</span><span>${got(k) ? `<i style="width:${got(k) / top * 100}%"></i>` : ""}${left(k) ? `<i class="ahead" style="width:${left(k) / top * 100}%"></i>` : ""}${got(k) + left(k) ? "" : "<i class=\"rest\"></i>"}</span><em>${total(of(k)) || ""}</em></a>`).join("")}${foot().replace("<a href=\"#timeline\">timeline</a>", "<a href=\"#timeline\">this month</a>")}`;
   }
 
   const card = (kind, x, guide) => { const q = guide.kinds[kind].quick(x), row = ([a, b, o, m, h]) => `<div class="q${h ? " hard" : ""}"><b>${a}</b><span>${b}</span><em>${mill && !q.out ? m : o}</em></div>`;
@@ -96,23 +104,53 @@
   const deep = (kind, x, guide) => { const k = guide.kinds[kind], p = (t, s) => `<h3>${t}</h3><p>${s}</p>`; return `<div class="more">${p("why", k.why)}${k.steps(x).map(([a, b, c]) => p(`${a}: ${b[0].toLowerCase() + b.slice(1)}`, c)).join("")}${p("on your watch", k.watch)}${p("the trap", k.trap)}${p("before you go", k.before)}<p class="src">${k.from}</p></div>`; };
   const back = () => `<header class="top"><a href="#${from}">‹ ${from === "home" ? "home" : "timeline"}</a></header>`;
 
+  // The run's own graphs. A run from before the watch's finer data has a point for each km.
+  function graphs(run, plan) {
+    const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
+    let gone = 0;
+    const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n;
+    return `<div class="charts">${Chart.draw(id("pace"), { title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, value: pace(run.s / run.km), sub: "average, up is faster" })}
+      ${Chart.draw(id("heart"), { title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, line: plan.ceiling, lineNote: `The dashed line is ${plan.ceiling}, your ceiling on easy runs.`, value: run.hr, sub: "average" })}
+      ${Chart.draw(id("steps"), { title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, value: run.spm, sub: "average" })}
+      ${fine ? Chart.draw(id("bounce"), { title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, value: run.bounce + " cm", sub: "average, lower wastes less" }) + Chart.draw(id("ground"), { title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, value: run.ground + " ms", sub: "each step, shorter is springier" }) : ""}</div>`;
+  }
+  function trends() {
+    const d = all();
+    if (!d) return start();
+    const runs = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : 1), t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, own = runs.filter(r => r.from === "garmin"), date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4));
+    if (runs.length < 2) { app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">trends</h1><p class="sub">They start after a few runs.</p>`; return; }
+    const moved = (l, f, fmt) => l.length >= 8 ? `Last four runs ${fmt(mean(l.slice(-4).map(f)))}, the four before ${fmt(mean(l.slice(-8, -4).map(f)))}.` : "", per = (l, f) => l.map(r => ({ x: t(r.day), y: f(r), at: date(r.day) }));
+    let km = 0; const up = runs.map(r => ({ x: t(r.day), y: km += r.km, at: date(r.day) })); up.push({ x: t(d.now), y: km, at: "today" });
+    const monday = day => plus(day, -((at(day).getDay() + 6) % 7)), last = monday(d.now), weeks = Array.from({ length: 26 }, (_, i) => plus(last, -7 * (25 - i))).filter(w => w >= monday(runs[0].day)), inWeek = (w, day) => day >= w && day < plus(w, 7);
+    const wk = weeks.map(w => ({ x: t(w), y: runs.filter(r => inWeek(w, r.day)).reduce((a, r) => a + r.km, 0), at: `week ${Plan.week(w)}, from ${dm(w)}` })), nights = weeks.map(w => { const l = Object.entries(d.sleep).filter(([day]) => inWeek(w, day)).map(([, n]) => n.min); return { x: t(w), y: l.length > 3 ? mean(l) : 0, at: `week ${Plan.week(w)}, from ${dm(w)}` }; });
+    const secs = runs.reduce((a, r) => a + r.s, 0), beat = r => r.km * 1000 / (r.s / 60) / r.hr, withHr = own.filter(r => r.hr), steps = own.filter(r => r.spm), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`, m2 = v => v.toFixed(2) + " m";
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">trends</h1><p class="sub">since ${date(runs[0].day)}. touch a graph</p>
+      <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div><div class="charts">
+      ${Chart.draw("t-km", { title: "distance, added up", points: up, fmt: v => Math.round(v) + " km", sub: `${runs.length} runs` })}
+      ${Chart.draw("t-week", { title: "km each week", points: wk, fmt: v => Math.round(v) + " km", bars: true, sub: "this week" })}
+      ${Chart.draw("t-pace", { gap: 21, title: "pace", points: per(runs, r => r.s / r.km), fmt: pace, down: true, span: 60, note: `Up is faster. ${moved(runs, r => r.s / r.km, pace)} On easy days, slower is fine.` })}
+      ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(withHr, beat), fmt: m2, span: .3, note: `How far one heartbeat carries you. If it rises over weeks, you're getting fitter. ${moved(withHr, beat, m2)}` })}
+      ${Chart.draw("t-heart", { gap: 21, title: "heart rate", points: per(withHr, r => r.hr), fmt: Math.round, span: 30, line: d.plan.ceiling, lineNote: `The dashed line is ${d.plan.ceiling}, your ceiling on easy runs.` })}
+      ${Chart.draw("t-steps", { gap: 21, title: "steps a minute", points: per(steps, r => r.spm), fmt: Math.round, span: 20, note: moved(steps, r => r.spm, Math.round) })}
+      ${Chart.draw("t-sleep", { title: "sleep a night, by week", points: nights, fmt: v => slept(Math.round(v)), span: 120, note: "The watch sometimes misses part of a night, so the real number may be higher." })}</div>${foot().replace('<a href="#trends">trends</a>', "")}`;
+  }
+
   // What the coach wrote, in full
-  const analysis = c => `<div class="essay">${c.sections.map(x => `<h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>`).join("")}<h3>next time</h3><p>${esc(c.next)}</p><p class="src">from your coach, Claude</p></div>`;
+  const analysis = c => `<h3>next time</h3><p>${esc(c.cue)}</p><details class="essay"><summary>the full analysis</summary>${c.sections.map(x => `<h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>`).join("")}<h3>next time</h3><p>${esc(c.next)}</p></details><p class="src">from your coach, Claude</p>`;
   function weekScreen(monday) {
     const c = Store.coach().weeks[monday];
     if (!c) return location.replace("#timeline");
-    app.innerHTML = `${back()}<h1 class="big">week ${Plan.week(monday)}</h1><p class="sub">${dm(monday)} to ${dm(plus(monday, 6))}</p><p class="says">${esc(c.head)}</p>${analysis(c)}`;
+    app.innerHTML = `${back()}<h1 class="big">week ${Plan.week(monday)}</h1><p class="sub">${dm(monday)} to ${dm(plus(monday, 6))}</p><p class="says">${esc(c.head)}</p><p>${esc(c.brief)}</p>${analysis(c)}`;
   }
   // A run that was measured: the numbers, what they say, its shape.
   function measured(run, d, x) {
-    const coach = d.coach.runs[run.id], said = Plan.read(run, { planned: x, plan: d.plan }), k = run.splits || [], night = d.sleep[run.day], top = d.plan.zones[2], best = Math.min(...k.filter(x => x[3] >= 100).map(x => x[0] / x[3] * 1000));
+    const coach = d.coach.runs[run.id], said = Plan.read(run, { planned: x, plan: d.plan }), night = d.sleep[run.day];
     const stat = (v, l) => v ? `<div><b>${v}</b><span>${l}</span></div>` : "";
     return `<div class="stats">${stat(clock(run.s), "time")}${stat(pace(run.s / run.km), kph(run.s / run.km) + " kph")}${stat(run.hr, "heart rate")}${stat(night && slept(night.min), "slept")}</div>
       ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
-      ${coach ? `<p class="says">${esc(coach.head)}</p>` : `<p class="says">${said.main}</p>${said.why ? `<p>${said.why}</p>` : ""}`}
-      ${k.length ? `<div class="kms" role="img" aria-label="speed through the run">${k.map(([s, h, , m]) => `<i class="${h > top ? "hot" : ""}" style="flex:${m};height:${Math.max(20, Math.min(100, 100 - (s / m * 1000 - best) / 3))}%"></i>`).join("")}</div><p class="ends"><span>start</span><span>taller is faster, coral is heart rate over ${top}</span><span>end</span></p>` : ""}
+      ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : `<p class="says">${said.main}</p>${said.why ? `<p>${said.why}</p>` : ""}`}
       ${coach ? analysis(coach) : said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
-      ${run.stride || run.spm ? `<h3>your form</h3><div class="stats" style="margin-top:.4rem">${stat(run.spm, "steps a minute")}${stat(run.stride && run.stride + " m", "stride")}${stat(run.bounce && run.bounce + " cm", "bounce")}${stat(run.ground && run.ground + " ms", "on the ground")}</div>` : ""}
+      ${graphs(run, d.plan)}
       ${run.words ? `<p class="says" style="font-size:1.125rem">“${esc(run.words)}”</p><p class="src" style="margin-top:.2rem">your words</p>` : ""}`;
   }
   const link = run => /^https:\/\//.test(run.link || "") ? `<a class="out" href="${esc(run.link)}" target="_blank" rel="noopener">open on ${run.link.includes("strava") ? "strava" : "garmin"} ↗</a>` : "";
@@ -191,7 +229,7 @@
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, trends, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     if (keep === true) scrollTo(0, y); else if (hash === "timeline" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
   }
   const toToday = smooth => { const e = $(".r.now"); if (e) scrollTo({ top: e.getBoundingClientRect().top + scrollY - innerHeight * .4, behavior: smooth ? "smooth" : "auto" }); };
@@ -206,7 +244,7 @@
     looking = ""; quietly();
   }
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (document.activeElement?.id !== "tell" && /^(home|timeline|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (document.activeElement?.id !== "tell" && /^(home|timeline|trends|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|month-)/.test(location.hash)) spots[location.hash.slice(1)] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });

@@ -1,11 +1,13 @@
 # Changelog
 
-## 0.3.0 · The coach (2026-12-31)
+## 0.3.0 · The coach and the graphs (2026-12-31)
 
 What we're testing: whether an honest read of each run makes you look forward to the next one.
 
 **What's new for you**
-- After each run the coach writes a proper analysis: how it unfolded, what it cost, how it compares, what holds you back and what it means for the goal. The verdict is on the main page; tap it to read the rest.
+- After each run the coach gives you a short read, with graphs of your pace, heart rate, steps, bounce and time on the ground. Tap "the full analysis" for the long one.
+- Trends are a screen of their own: distance added up, km each week, pace, metres per heartbeat, heart rate, steps and sleep. Touch a graph to read it.
+- The timeline is calmer, with one number for each day, and each month and year adds up distance, hours and average pace.
 - Its advice waits on the main page when the next run comes up.
 - When a week is over, the coach does the same for the week. It is on the timeline, under Sunday.
 - Say how hard the run felt right after "done", and tell the coach anything else in your own words.
