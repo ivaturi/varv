@@ -246,7 +246,7 @@
     wrap.i = Math.max(0, Math.min(list.length - 1, wrap.i));
     const c = list[wrap.i], n = c.big.length, last = wrap.i === list.length - 1, home = key.length === 4 ? "year-" + key : "month-" + key;
     app.innerHTML = `<header class="top"><a href="#${home}">‹ ${key.length === 4 ? key : month(key + "-15")}</a></header><div class="ticks" aria-hidden="true">${list.map((_, i) => `<i${i <= wrap.i ? ' class="on"' : ""}></i>`).join("")}</div>
-      <section class="wrap k-${c.tone}" aria-live="polite"><small>${esc(c.top)}</small>${c.rows ? monthRows(c.rows) : `<p class="wrap-big" style="font-size:${n > 60 ? 1.7 : n > 40 ? 2.1 : n > 22 ? 2.6 : n > 13 ? 3 : n > 8 ? 3.7 : 5}rem">${esc(c.big)}</p><p class="wrap-text">${esc(c.text)}</p>`}</section>
+      <section class="wrap k-${c.tone}" aria-live="polite"><small>${esc(c.top)}</small>${c.rows ? monthRows(c.rows) : `<p class="wrap-big${/^\d/.test(c.big) ? " num" : ""}" style="font-size:${n > 60 ? 1.7 : n > 40 ? 2.1 : n > 22 ? 2.6 : n > 13 ? 3 : n > 8 ? 3.7 : 5}rem">${esc(c.big)}</p><p class="wrap-text">${esc(c.text)}</p>`}</section>
       <div class="wrap-nav"><button data-step="-1"${wrap.i ? "" : " disabled"}>back</button>${last ? `<a href="#${home}">done</a>` : `<button data-step="1">next</button>`}</div>`;
   }
   // A year is one graph, with a bar for each month or each week. A finger along it reads one bar in large, and a tap opens its month.
