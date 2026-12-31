@@ -62,7 +62,7 @@ const Plan = (() => {
   function adjust(run, entry) {
     if (!(entry?.km > 0) || !run.km) return run;
     const f = entry.km / run.km, m = v => Math.round(v * f);
-    return { ...run, km: entry.km, fixed: true, watchKm: run.km, splits: (run.splits || []).map(([s, h, c, d]) => [s, h, c, m(d)]), ...(run.track && { track: run.track.map(([d, ...rest]) => [m(d), ...rest]) }), ...(run.stride && { stride: Math.round(run.stride * f * 100) / 100 }) };
+    return { ...run, km: entry.km, fixed: true, watchKm: run.km, splits: (run.splits || []).map(([s, h, c, d]) => [s, h, c, m(d)]), ...(run.laps && { laps: run.laps.map(([s, h, c, d]) => [s, h, c, m(d)]) }), ...(run.track && { track: run.track.map(([d, ...rest]) => [m(d), ...rest]) }), ...(run.stride && { stride: Math.round(run.stride * f * 100) / 100 }) };
   }
   // "1:50", "52:30" or "1:05:00" for a distance, as seconds. Two numbers are hours and minutes when that gives a pace someone could run, or else minutes and seconds.
   function duration(text, km) {

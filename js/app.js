@@ -162,6 +162,14 @@
 
   // Words in a note that say the pace was meant to change
   const WORKOUT = /on.?offs?|\breps?\b|repeat|ladder|stair|progression|tempo|up.?downs?|variation|\bhill|interval|benchmark|kickstart/i;
+  // A row for each lap of the watch: how far, how fast and at what heart rate. Longer is faster, and the fastest full lap stands out.
+  // On a treadmill the watch doesn't know the speed, so there the bar is the heart rate.
+  function laps(run) {
+    const l = (run.laps?.length ? run.laps : run.splits || []).filter(x => x[3] >= 50 && x[0] >= 10);
+    if (l.length < 2) return "";
+    const p = x => x[0] / x[3] * 1000, beat = run.tread, of = l.map(x => beat ? x[1] : -Math.min(900, p(x))), hi = Math.max(...of), lo = Math.min(...of), big = l.map((x, i) => x[3] >= 400 ? of[i] : -Infinity), top = beat ? -1 : big.indexOf(Math.max(...big)), long = x => x[3] >= 950 && x[3] <= 1050;
+    return `<div class="laps"><h3>laps</h3>${l.map((x, i) => `<div class="lap${i === top ? " on" : ""}"><span>${l.every((y, j) => long(y) || j === l.length - 1) && long(x) ? i + 1 : (x[3] / 1000).toFixed(x[3] < 995 || x[3] > 1005 ? 2 : 0) + " km"}</span><span><i style="width:${(30 + (hi > lo ? (of[i] - lo) / (hi - lo) : 1) * 70).toFixed(0)}%"></i></span><b>${beat ? clock(x[0]) : pace(p(x))}</b><em>${x[1] || ""}</em></div>`).join("")}<p class="lap-key"><span></span><span></span><span>${beat ? "time" : "per km"}</span><span>heart</span></p></div>`;
+  }
   // The run's own graphs. A run from before the watch's finer data has a point for each km.
   function graphs(run, plan, kind) {
     const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
@@ -237,6 +245,7 @@
       ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
       ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : said.verdict ? `<p class="says">${said.main}</p>` : ""}
       ${coach ? analysis(coach) : run.splits?.length && said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
+      ${laps(run)}
       ${graphs(run, d.plan, run.name ? "race" : x?.kind || (WORKOUT.test(d.ticks[d.key(run)]?.note ?? run.words ?? "") ? "tempo" : "easy"))}`;
   }
   // Where else the run is. Garmin comes first, and Strava only for a run that was brought over from there.
