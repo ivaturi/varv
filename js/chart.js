@@ -1,6 +1,8 @@
 // Small graphs: one measurement each, one color, and the value under your finger. No numbers are made up between the points.
 const Chart = (() => {
   const store = {}, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  // The color of lap i of n: from green through yellow to coral, so that they come in order
+  const tint = (i, n) => { const t = n > 1 ? i / (n - 1) * 2 : 0; return t <= 1 ? `color-mix(in oklab, var(--long) ${Math.round(t * 100)}%, var(--easy))` : `color-mix(in oklab, var(--hard) ${Math.round((t - 1) * 100)}%, var(--long))`; };
   const slopes = p => { const d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1e-6)); return p.map((_, i) => i === 0 ? d[0] : i === p.length - 1 ? d.at(-1) : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])); };
   // How high that curve is at x
   function height(p, x) {
@@ -16,7 +18,7 @@ const Chart = (() => {
   // Each value averaged with its neighbours, for measurements that come in coarse steps.
   const soften = l => l.map((q, i) => { let s = 0, w = 0; for (let k = -2; k <= 2; k++) { const n = l[i + k], f = 3 - Math.abs(k); if (n?.y > 0) { s += n.y * f; w += f; } } return q.y > 0 ? { ...q, y: s / w } : q; });
   // points: [{ x, y, at }], where `at` says when or where. span is the smallest range shown, so that a small wobble doesn't look like a cliff.
-  // marks: where to put a muted dot on the line, such as the end of a lap.
+  // marks: where a lap ended. A thin upright line stands there, and each lap of the curve has a color of its own.
   // gap: the points are runs. Each gets a faint dot, and the line is the average of the last four. It breaks where two runs are further apart than this.
   function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft, marks = [] }) {
     const p = (soft ? soften(points) : points).filter(q => q.y != null && isFinite(q.y) && (bars || q.y > 0));
@@ -27,7 +29,10 @@ const Chart = (() => {
     const xy = p.map((q, i) => ({ ...q, px: X(q, i), py: Y(q.y) })), shown = value ?? fmt(p.at(-1).y), under = sub ?? p.at(-1).at;
     // The runs in stretches without a long break, each with its running average
     const parts = []; xy.forEach((q, i) => { if (!i || gap && q.x - xy[i - 1].x > gap) parts.push([]); parts.at(-1).push(q); });
-    const line2 = bars ? "" : gap ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/>` + parts.filter(l => l.length > 4).map(l => `<path d="${curve(l.map((q, i) => { const k = l.slice(Math.max(0, i - 3), i + 1); return [q.px, k.reduce((a, z) => a + z.py, 0) / k.length]; }))}"/>`).join("") : (l => { const on = l.length < 3 ? [] : marks.map(k => (k - x0) / (x1 - x0) * 100).filter(k => k > 0 && k < 100); return `<path d="${curve(l)}"/>${on.length ? `<path class="lap-dots" d="${on.map(k => `M${k.toFixed(2)} ${height(l, k).toFixed(2)}h0`).join("")}"/>` : ""}`; })(xy.map(q => [q.px, q.py]));
+    const line2 = bars ? "" : gap ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/>` + parts.filter(l => l.length > 4).map(l => `<path d="${curve(l.map((q, i) => { const k = l.slice(Math.max(0, i - 3), i + 1); return [q.px, k.reduce((a, z) => a + z.py, 0) / k.length]; }))}"/>`).join("") : !marks.length || xy.length < 3 ? `<path d="${curve(xy.map(q => [q.px, q.py]))}"/>` : (l => {
+      const ends = [0, ...marks.map(k => (k - x0) / (x1 - x0) * 100).filter(k => k > 0 && k < 100), 100], n = marks.length + 1;
+      return ends.slice(1, -1).map(k => `<path class="mark-line" d="M${k.toFixed(2)} 0V100"/>`).join("") + ends.slice(1).map((b, i) => { const a = ends[i], steps = Math.max(2, Math.ceil((b - a) * 2)); return `<path class="lap-line" style="stroke:${tint(i, n)}" d="${Array.from({ length: steps + 1 }, (_, k) => { const x = a + (b - a) * k / steps; return (k ? "L" : "M") + x.toFixed(2) + " " + height(l, x).toFixed(2); }).join("")}"/>`; }).join("");
+    })(xy.map(q => [q.px, q.py]));
     store[id] = { xy, fmt, shown, under, average: value != null };
     const ends = bars ? "" : `<span class="hi">${fmt(down ? lo : hi)}</span><span class="lo">${fmt(down ? hi : lo)}</span>`, ref = line != null && line > lo && line < hi;
     return `<figure class="chart" data-chart="${id}"><figcaption><span>${esc(title)}</span><b>${esc(shown)}</b><small>${esc(under)}</small></figcaption>
@@ -53,5 +58,5 @@ const Chart = (() => {
   addEventListener("selectstart", e => { if ((e.target.closest ? e.target : e.target.parentElement)?.closest(".chart")) e.preventDefault(); });
   addEventListener("pointerdown", touch); addEventListener("pointermove", touch);
   document.addEventListener("pointerout", e => { const plot = e.target.closest?.(".plot"); if (plot && !plot.contains(e.relatedTarget)) leave(e); });
-  return { draw, curve };
+  return { draw, curve, tint };
 })();
