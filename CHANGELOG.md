@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 · A year in one graph (2026-12-31)
+
+What we're testing: whether one graph shows how your year grew better than twelve rows did.
+
+**What's new for you**
+- A year is now one graph. Slide a finger along it to read a month in large, and tap to open that month.
+- Switch between months and weeks, and between distance and time. Varv remembers what you picked.
+- What's still planned stands faintly on top of what you ran.
+
+Known gaps: the year's average pace is no longer on this screen. A run ticked off without a measured time counts in distance, not in time. Hours still to come follow your plan's paces.
+
 ## 0.10.0 · One graph (2026-12-31)
 
 What we're testing: whether seeing pace over the hills explains a run better than separate graphs do.
