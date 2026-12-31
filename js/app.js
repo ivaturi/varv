@@ -261,7 +261,7 @@
 
   // Words in a note that say the pace was meant to change
   const WORKOUT = /on.?offs?|\breps?\b|repeat|ladder|stair|progression|tempo|up.?downs?|variation|\bhill|interval|benchmark|kickstart/i;
-  // A row for each lap of the watch: how far, how fast and at what heart rate. Longer is faster, and the fastest full lap is in bold. The colors are those of the graphs.
+  // A row for each lap of the watch: how far, how fast and at what heart rate. Longer is faster, and the fastest full lap is in bold.
   // On a treadmill the watch doesn't know the speed, so there the bar is the heart rate.
   const lapsOf = run => (run.laps?.length ? run.laps : run.splits || []).filter(x => x[3] >= 50 && x[0] >= 10);
   function laps(run) {
@@ -272,19 +272,31 @@
   }
   // Heights along the way, for a run or a course
   const hills = (c, more) => ({ any: true, title: "hills", span: 30, points: c.h.map((y, i, l) => ({ x: i * c.km * 1000 / (l.length - 1), y, at: `at ${(i * c.km / (l.length - 1)).toFixed(1)} km` })), fmt: v => Math.round(v) + " m", value: c.up + " m", sub: "up in all", ...more });
-  // The run's own graphs. A run from before the watch's finer data has a point for each km.
+  // The lines you last picked for a run's graph. Kept on this device only.
+  const LINES = "varv.lines";
+  let picked = (() => { try { const l = JSON.parse(localStorage.getItem(LINES)); return Array.isArray(l) && l.length ? l : 0; } catch (e) { return 0; } })() || ["hills", "pace"];
+  // The run's own graph, over its length. A run from before the watch's finer data has a point for each km.
   function graphs(run, plan, kind) {
     const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
     let gone = 0, lap = 0;
     // Where each lap ended, on the same metres as the graphs
     const round = lapsOf(run), full = l.reduce((a, x) => a + x[0], 0), scale = full / (round.reduce((a, x) => a + x[3], 0) || 1), marks = round.length > 1 ? round.map(x => lap += x[3] * scale).slice(0, -1) : [];
-    const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `${marks.length ? `lap ${marks.filter(m => m <= at).length + 1}, ` : ""}at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
+    const where = at => `${marks.length ? `lap ${marks.filter(m => m <= at).length + 1}, ` : ""}at ${(at / 1000).toFixed(1)} km`, pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: where(at), v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
     if (run.tread) delete say.pace;
-    return `<div class="charts">${run.tread ? "" : Chart.draw(id("pace"), { soft: true, marks, title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
-      ${run.hills && !run.tread ? Chart.draw(id("hills"), hills(run.hills, { marks })) : ""}
-      ${Chart.draw(id("heart"), { soft: true, marks, title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
-      ${Chart.draw(id("steps"), { soft: true, marks, title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
-      ${fine ? Chart.draw(id("bounce"), { soft: true, marks, title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average" }) + Chart.draw(id("ground"), { soft: true, marks, title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "average, each step" }) : ""}</div>`;
+    const line = (key, title, f, fmt, span, value, more) => ({ key, title, points: of(f), fmt, span, value, sub: "average", soft: true, note: say[key], ...more }), h = run.hills && hills(run.hills);
+    const lines = [
+      !run.tread && line("pace", "pace", x => Math.min(900, x[1] / x[0] * 1000), pace, 60, pace(run.s / run.km), { down: true }),
+      // The heights are spread over the same metres, since the watch's two lengths can differ a little
+      !run.tread && h && { ...h, key: "hills", value: "↑ " + h.value, points: h.points.map((p, i, a) => ({ ...p, x: i * full / (a.length - 1), at: where(i * full / (a.length - 1)) })) },
+      line("heart", "heart", x => x[2], v => String(Math.round(v)), 30, run.hr, { line: plan.ceiling, sub: `average, easy up to ${plan.ceiling}` }),
+      line("steps", "steps", x => x[3], v => String(Math.round(v)), 20, run.spm, { sub: "a minute, on average" }),
+      // How far each step carries you, worked out from pace and steps. Indoors the distance is only a guess, so this would be too.
+      !run.tread && line("stride", "stride", x => x[3] > 0 ? x[0] / (x[1] / 60 * x[3]) : 0, v => v.toFixed(2) + " m", .15, (run.stride || run.km * 1000 / (run.s / 60 * run.spm)).toFixed(2) + " m", { sub: "each step, on average" }),
+      fine && line("bounce", "bounce", x => x[4], v => v.toFixed(1) + " cm", 2, run.bounce + " cm"),
+      fine && line("ground", "ground", x => x[5], v => Math.round(v) + " ms", 40, run.ground + " ms", { sub: "time on the ground each step, on average" })].filter(Boolean);
+    // A pick on a run without some of the lines leaves those as they were for the next run
+    const pick = on => { picked = [...picked.filter(k => !lines.some(l => l.key === k)), ...on]; try { localStorage.setItem(LINES, JSON.stringify(picked)); } catch (e) {} };
+    return `<div class="charts">${Chart.many("run", { lines, on: picked, to: full, marks, pick })}</div>`;
   }
   // How far back trends look. Kept on this device only.
   const RANGE = "varv.trends";
