@@ -31,6 +31,10 @@ assert.equal(Plan.match(days, [run("a", "2030-01-12", 1), run("b", "2030-01-12",
 const indoors = { id: "t", day: "2030-01-07", km: 5, s: 2000, stride: 1, splits: [[400, 120, 150, 1000]], track: [[500, 200, 120, 150, 9, 300]] }, real = Plan.adjust(indoors, { km: 4 });
 assert.deepEqual([real.km, real.stride, real.splits[0][3], real.track[0][0], real.watchKm], [4, .8, 800, 400, 5]); assert.equal(Plan.adjust(indoors, { feel: 3 }), indoors);
 
+assert.deepEqual([["1:50", 21.1], ["52:30", 10], ["1:05", 10], ["1:05:30", 10], ["25:00", 5], ["", 5], ["abc", 5]].map(([t, km]) => Plan.duration(t, km)), [6600, 3150, 3900, 3930, 1500, 0, 0]);
+const onDay = [run("a", "2030-01-12", 1), run("b", "2030-01-12", 5)];
+assert.equal(Plan.runOf({ day: "2030-01-12" }, onDay).id, "b"); assert.equal(Plan.runOf({ day: "2030-01-12", run: "a" }, onDay).id, "a"); assert.equal(Plan.runOf({ day: "2030-01-12", run: "none" }, onDay), undefined);
+
 const twice = [run("a", "2030-01-12", 1), run("b", "2030-01-12", 5), run("c", "2030-01-13", 4)];
 assert.equal(Plan.match(days, twice, { "2030-01-12": "a" }).by["2030-01-12"].id, "a", "your pick wins"); assert.equal(Plan.match(days, twice, { "2030-01-12": "c" }).by["2030-01-12"].id, "c"); assert.equal(Plan.match(days, twice, { "2030-01-12": "none" }).by["2030-01-12"], undefined); assert.equal(Plan.match(days, twice, { "2030-01-12": "gone" }).by["2030-01-12"].id, "b", "a pick that no longer exists is ignored");
 

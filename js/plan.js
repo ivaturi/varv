@@ -64,6 +64,15 @@ const Plan = (() => {
     const f = entry.km / run.km, m = v => Math.round(v * f);
     return { ...run, km: entry.km, fixed: true, watchKm: run.km, splits: (run.splits || []).map(([s, h, c, d]) => [s, h, c, m(d)]), ...(run.track && { track: run.track.map(([d, ...rest]) => [m(d), ...rest]) }), ...(run.stride && { stride: Math.round(run.stride * f * 100) / 100 }) };
   }
+  // "1:50", "52:30" or "1:05:00" for a distance, as seconds. Two numbers are hours and minutes when that gives a pace someone could run, or else minutes and seconds.
+  function duration(text, km) {
+    const n = String(text).trim().split(/[:.]/).map(Number);
+    if (!text || n.some(x => !(x >= 0)) || n.length < 2 || n.length > 3) return 0;
+    if (n.length === 3) return n[0] * 3600 + n[1] * 60 + n[2];
+    const long = n[0] * 3600 + n[1] * 60; return long / km >= 150 && long / km <= 900 ? long : n[0] * 60 + n[1];
+  }
+  // The run of an event: the one you connected, or else the longest on its day.
+  const runOf = (event, runs) => event.run === "none" ? undefined : event.run ? runs.find(r => r.id === event.run) : runs.filter(r => r.day === event.day).sort((a, b) => b.km - a.km)[0];
   // Shoes: { id: { name, base, since, limit, gone } }. base is what was on them before the log. A run is in the pair picked for it, or else in the pair worn since the latest day.
   const shoeOf = (run, entry, shoes) => entry?.shoe ?? run.shoe ?? Object.entries(shoes).filter(([, s]) => s.since && s.since <= run.day).sort(([, a], [, b]) => a.since < b.since ? 1 : a.since > b.since ? -1 : a.at < b.at ? 1 : -1)[0]?.[0];
   function shoeKm(runs, entryOf, shoes) {
@@ -86,6 +95,6 @@ const Plan = (() => {
     if (usual.ground && mean(l, x => x[5]) - usual.ground >= 15) out.ground = "Heavier feet than usual. That can be tiredness.";
     return out;
   }
-  return { at, iso, plus, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
+  return { at, iso, plus, duration, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

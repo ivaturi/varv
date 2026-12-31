@@ -1,22 +1,23 @@
 // What you ticked, on this device always and in a private GitHub repository when a token is set. The plan, the runs and the sleep only come from there.
 //
-// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, and shoes, by id. The newest `at` wins, so two devices add up.
+// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, and shoes and events, by id. The newest `at` wins, so two devices add up.
 // "varv.saved.v1" is the last copy of the repository's files, so that the app opens without a network. runs.json, sleep.json and coach.json are written by the repository's own job.
 const Store = (() => {
   const REPO = "ivaturi/varv-log", JOB = "garmin.yml";
   const NS = "varv.", KEY = NS + "progress.v1", SAVED = NS + "saved.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced";
-  const FILES = { "plan.json": "plan", "runs.json": "runs", "sleep.json": "sleep", "coach.json": "coach", "shoes.json": "shoes", "progress.json": "progress" };
+  const FILES = { "plan.json": "plan", "runs.json": "runs", "sleep.json": "sleep", "coach.json": "coach", "shoes.json": "shoes", "events.json": "events", "progress.json": "progress" };
   const get = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }, set = (key, v) => localStorage.setItem(key, JSON.stringify(v));
-  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
+  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
   const newest = (a, b) => !a ? b : !b ? a : b.at > a.at ? b : a;
   function merge(a, b) {
-    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes };
+    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events };
     for (const [day, d] of Object.entries(y.done)) done[day] = newest(done[day], d);
     for (const [day, d] of Object.entries(y.sleep)) sleep[day] = newest(sleep[day], d);
     for (const [id, s] of Object.entries(y.shoes)) shoes[id] = newest(shoes[id], s);
-    return { done, more: newest(x.more, y.more), sleep, shoes, changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
+    for (const [id, s] of Object.entries(y.events)) events[id] = newest(events[id], s);
+    return { done, more: newest(x.more, y.more), sleep, shoes, events, changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
   }
-  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), Object.entries(p.shoes).sort(([a], [b]) => a < b ? -1 : 1)]);
+  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1))]);
   function change(fn) { const p = load(), at = new Date().toISOString(); fn(p, at); p.changedAt = at; set(KEY, p); return sync().catch(() => {}); }
 
   const token = () => localStorage.getItem(TOKEN);
@@ -43,12 +44,25 @@ const Store = (() => {
     set(SAVED, { ...saved, shas });
     localStorage.setItem(SYNCED, new Date().toISOString());
   }
+  // The plan's race is the first event. The rest are those in events.json, with what was changed in the app on top.
+  function events() {
+    const { plan, events: old } = get(SAVED), out = { ...old }, r = plan?.race;
+    if (r) out.plan = { name: r.name, day: r.day, km: r.km, pace: Plan.duration(r.goal, r.km) / r.km, status: "in" };
+    for (const [id, e] of Object.entries(load().events)) out[id] = { ...out[id], ...e };
+    return Object.entries(out).filter(([, e]) => e.day && !e.gone).map(([id, e]) => ({ id, ...e })).sort((a, b) => a.day < b.day ? -1 : 1);
+  }
+  // A run gets the real distance of the treadmill, and the name of the event it was.
+  function runs() {
+    const { done } = load(), list = (get(SAVED).runs?.runs || []).map(r => Plan.adjust(r, done[r.id])), names = {};
+    for (const e of events()) { const r = Plan.runOf(e, list); if (r) names[r.id] = e.name; }
+    return list.map(({ name, ...r }) => names[r.id] ? { ...r, name: names[r.id] } : r);
+  }
   let last = Promise.resolve();
   const sync = () => last = last.catch(() => {}).then(() => token() ? run() : undefined);
 
   return {
     REPO, merge, sync, hasToken: () => !!token(), lastSync: () => localStorage.getItem(SYNCED),
-    plan: () => get(SAVED).plan, runs: () => { const { done } = load(); return (get(SAVED).runs?.runs || []).map(r => Plan.adjust(r, done[r.id])); }, sleep: () => ({ ...get(SAVED).sleep, ...load().sleep }), coach: () => ({ runs: {}, weeks: {}, ...get(SAVED).coach }),
+    plan: () => get(SAVED).plan, runs, events, event: (id, e) => change((p, at) => { p.events[id] = { ...p.events[id], ...e, at }; }), sleep: () => ({ ...get(SAVED).sleep, ...load().sleep }), coach: () => ({ runs: {}, weeks: {}, ...get(SAVED).coach }),
     // The pairs from shoes.json, with what was changed in the app on top
     shoes: () => { const out = { ...get(SAVED).shoes }; for (const [id, s] of Object.entries(load().shoes)) out[id] = { ...out[id], ...s }; return out; },
     done: () => Object.fromEntries(Object.entries(load().done).filter(([, d]) => d.on || d.feel || d.note != null || d.shoe || d.run || d.km)), more: () => !!load().more?.on,

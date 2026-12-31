@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a month or a year), a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.5.2", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.6.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -30,11 +30,40 @@
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
   const heat = (h, plan) => !h ? "k-easy" : h > plan.zones[2] ? "k-hard" : h > plan.ceiling + 4 ? "k-long" : "k-easy";
 
+  // ---- Events ----
+  const time = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` : clock(s); }, target = e => e.pace ? time(e.pace * e.km) : "";
+  const until = day => { const n = Math.round((at(day) - at(today())) / 864e5); return n > 1 ? n + " days" : n === 1 ? "tomorrow" : n ? "" : "today"; };
+  function events() {
+    if (!Store.plan()) return start();
+    const l = Store.events(), runs = Store.runs(), now = today(), item = e => { const run = e.day <= now && Plan.runOf(e, runs); return `<a class="ev" href="#event-${esc(e.id)}"><b>${esc(e.name)}</b><em>${run ? clock(run.s) : e.day >= now ? until(e.day) : ""}</em><small>${dm(e.day)} ${e.day.slice(0, 4)}, ${e.km} km${target(e) ? `, aiming for ${target(e)}` : ""}</small></a>`; };
+    const part = (title, k) => k.length ? `<h2 class="month">${title}</h2>${k.map(item).join("")}` : "", next = l.filter(e => e.day >= now);
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">events</h1>${part("signed up", next.filter(e => e.status === "in"))}${part("interested", next.filter(e => e.status !== "in"))}<a class="out" href="#event-new">add an event</a>${part("done", l.filter(e => e.day < now).reverse())}`;
+  }
+  const form = (e, fixed) => `<form id="event-form" data-id="${esc(e.id || "")}">${fixed ? "" : `<label>name<input id="ev-name" maxlength="60" autocomplete="off" required value="${esc(e.name || "")}"></label><div class="two"><label>date<input id="ev-day" type="date" required value="${esc(e.day || "")}"></label><label>km<input id="ev-km" inputmode="decimal" autocomplete="off" required value="${e.km || ""}"></label></div>
+      <div class="two"><label>target pace<input id="ev-pace" inputmode="numeric" autocomplete="off" placeholder="6:30" value="${e.pace ? pace(e.pace) : ""}"></label><label>or time<input id="ev-time" autocomplete="off" placeholder="1:50" value="${target(e)}"></label></div>`}
+      <label>link<input id="ev-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="the event's page" value="${esc(e.link || "")}"></label><label>sign-up details<textarea id="ev-details" rows="4" maxlength="3000" placeholder="start number, start group, where to pick it up…">${esc(e.details || "")}</textarea></label><p class="message" role="status"></p><button class="do k-easy"><span>save</span></button></form>`;
+  function eventScreen(id) {
+    const plan = Store.plan();
+    if (!plan) return start();
+    const top = `<header class="top"><a href="#events">‹ events</a></header>`;
+    if (id === "new") { app.innerHTML = `${top}<h1 class="big">new event</h1>${form({})}`; return; }
+    const e = Store.events().find(x => x.id === id), now = today(), runs = Store.runs();
+    if (!e) return location.replace("#events");
+    const run = e.day <= now && Plan.runOf(e, runs), near = runs.filter(r => r.id === run?.id || r.day >= plus(e.day, -3) && r.day <= plus(e.day, 3)), mine = id === "plan", won = run && e.pace && run.s / e.km <= e.pace;
+    app.innerHTML = `${top}<h1 class="big">${esc(e.name)}</h1><p class="sub">${wd(e.day)} ${dm(e.day)} ${e.day.slice(0, 4)}${e.day >= now ? ", " + until(e.day) : ""}</p>
+      <div class="stats"><div><b>${e.km}</b><span>km</span></div>${run ? `<div><b>${clock(run.s)}</b><span>your time</span></div><div><b>${pace(run.s / run.km)}</b><span>per km</span></div>` : e.pace ? `<div><b>${target(e)}</b><span>target</span></div><div><b>${pace(e.pace)}</b><span>${kph(e.pace)} kph</span></div>` : ""}</div>${run && e.pace ? `<p class="says">${won ? "You made it." : `The target was ${target(e)}.`}</p>` : ""}
+      ${e.day >= now ? `<div class="chips k-easy">${[["interested", "interested"], ["in", "signed up"]].map(([v, t]) => `<button data-status="${v}" data-event="${esc(id)}" aria-pressed="${(e.status || "interested") === v}">${t}</button>`).join("")}</div>` : ""}
+      ${e.details ? `<h3>sign-up details</h3><p class="lines">${esc(e.details)}</p>` : ""}
+      <div class="outs">${/^https?:\/\//.test(e.link || "") ? `<a class="out" href="${esc(e.link)}" target="_blank" rel="noopener">event page ↗</a>` : ""}${mine && !run ? `<a class="out" href="#run-${e.day}">how to run it</a>` : ""}${run ? `<a class="out" href="#log-${esc(run.id)}">the run</a>` : ""}</div>
+      ${e.day <= now && near.length ? `<details class="map k-easy"${run || e.run === "none" ? "" : " open"}><summary>${run ? `your run on ${dm(run.day)}` : "connect a run"}</summary><div class="chips">${near.map(r => `<button data-evrun="${esc(r.id)}" data-event="${esc(id)}" aria-pressed="${r.id === run?.id}">${dm(r.day)}, ${+r.km.toFixed(1)} km</button>`).join("")}<button data-evrun="none" data-event="${esc(id)}" aria-pressed="${e.run === "none"}">none of these</button></div></details>` : ""}
+      <details class="edit"><summary>edit</summary>${mine ? `<p class="src">Your plan is built for this one, so its date, distance and target stay as they are.</p>` : ""}${form(e, mine)}${mine ? "" : `<button class="quiet" data-drop="${esc(id)}">remove this event</button>`}</details>`;
+  }
+
   function home() {
     const d = all();
     if (!d) return start();
     const { plan, now, days, done } = d, i = days.findIndex(x => x.day >= now && !done[x.day]), next = days[i], did = days.find(x => x.day === now && done[now]), x = did || next, left = Math.round((at(plan.race.day) - at(now)) / 864e5);
-    const goal = `<a class="goal" href="#run-${plan.race.day}"><span><b>${esc(plan.race.goal)}</b>${esc(plan.race.name)}</span><span>${left > 0 ? left + (left === 1 ? " day" : " days") : left ? "" : "today"}</span></a>`;
+    const ahead = Store.events().filter(e => e.status === "in" && e.day >= now)[0], goal = `<a class="goal" href="#${ahead ? "event-" + ahead.id : "events"}">${ahead ? `<span><b>${target(ahead) || ahead.km + " km"}</b>${esc(ahead.name)}</span><span>${until(ahead.day)}</span>` : "<span>find your next event</span><span>→</span>"}</a>`;
     if (!x) { app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}<section class="now-run"><p class="tell">The plan is done. Look how far you came.</p></section>${foot()}`; return; }
     const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, ran = got?.run, big = ran ? +ran.km.toFixed(1) : x.reps ? x.reps.join("×") : x.km;
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
@@ -84,6 +113,7 @@
         const upTo = days.filter(y => y.week > 0 && y.day <= day), n = upTo.filter(y => done[y.day]).length;
         h += `<p class="mark">${more ? `${plan.extra.weekday} are open.` : n === upTo.length ? `All ${n} done, kept easy, nothing hurting?<br><button data-more="1">open ${plan.extra.weekday}</button>` : `${n ? `${n} of ${upTo.length} done. ` : ""}Do all ${upTo.length} and ${plan.extra.weekday} open.`}</p>`;
       }
+      for (const e of Store.events()) if (e.day === day && !Plan.runOf(e, Store.runs()) && show !== "sleep" && !runs.some(y => y.x?.kind === "race")) h += `<a class="named" href="#event-${esc(e.id)}">${esc(e.name)}${e.status === "in" ? "" : ", interested"}</a>`;
       if (runs.some(y => y.x?.kind === "test")) h += `<p class="mark">${esc(plan.testLine)}</p>`;
     }
     const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sh = k => month(k + "-15").slice(0, 3);
@@ -197,6 +227,7 @@
   function yours(d, key, run, cls) {
     const e = d.ticks[key] || {}, on = run && Plan.shoeOf(run, e, d.shoes), pairs = Object.entries(d.shoes).filter(([id, x]) => !x.gone || id === on), worn = d.shoeKm[on], s = d.shoes[on];
     return `<div class="${cls}"><h3>how hard did it feel?</h3>${feels(key, e)}<h3><label for="tell">notes</label></h3><form id="tell-form" data-day="${esc(key)}"><textarea id="tell" rows="2" maxlength="4000" placeholder="how it went, for you and your coach">${esc(e.note ?? run?.words ?? "")}</textarea><button hidden>save</button></form>
+      ${run ? eventPick(run) : ""}
       ${run && pairs.length ? `<h3>shoes</h3><div class="chips">${pairs.map(([id, x]) => `<button data-shoe="${esc(id)}" data-day="${esc(key)}" aria-pressed="${id === on}">${esc(x.name)}</button>`).join("")}</div>${s && worn > s.limit ? `<p class="src">${Math.round(worn)} km on these. Time to look for a new pair.</p>` : ""}` : ""}</div>`;
   }
   // The runs that could be this planned one: what it has now, and those from up to `reach` days away that belong to no other.
@@ -208,6 +239,11 @@
     if (!l.length) return "";
     const chips = `<div class="chips">${l.map(r => `<button data-pick="${esc(r.id)}" data-day="${day}" aria-pressed="${r.id === run?.id}">${when(r)}</button>`).join("")}<button data-pick="none" data-day="${day}" aria-pressed="${none}">none of these</button></div>`;
     return couldBe(d, day).length > 1 && !d.ticks[day]?.run ? `<h3>which run was this?</h3>${chips}` : `<details class="map"><summary>${run ? `matched with ${when(run)}` : "match a run"}</summary>${chips}</details>`;
+  }
+  // Which event a run was: those from the days around it
+  function eventPick(run) {
+    const runs = Store.runs(), l = Store.events().filter(e => e.day >= plus(run.day, -3) && e.day <= plus(run.day, 3)), on = l.find(e => Plan.runOf(e, runs)?.id === run.id);
+    return `<h3>event</h3><div class="chips">${l.map(e => `<button data-evrun="${e === on ? "none" : esc(run.id)}" data-event="${esc(e.id)}" aria-pressed="${e === on}">${esc(e.name)}</button>`).join("")}<a href="#event-new">${l.length ? "another" : "add an event"}</a></div>`;
   }
   function runScreen(day) {
     const d = all(), x = d?.days.find(y => y.day === day);
@@ -250,6 +286,7 @@
       ${VarvTheme.available ? `<div class="s-group">${row("#customize", "customize", Looks.name(VarvTheme))}</div>` : ""}
       <div class="s-group">${row("#sync", "github sync", Store.hasToken() ? "connected" : "not connected")}${row("/", "launchpad", "your other apps")}</div>
       ${plan ? `<p class="s-label">your plan</p><button class="s-row" type="button" data-more="${Store.more() ? "" : 1}"><span>${plan.extra.weekday}<small>an extra easy run each week, from ${dm(plan.extra.from)}</small></span><span class="s-note">${Store.more() ? "open" : "closed"}</span></button>` : ""}
+      ${plan ? row("#events", "events", (n => n ? n + " ahead" : "")(Store.events().filter(e => e.day >= today()).length)) : ""}
       ${plan ? row("#shoes", "shoes", esc(Store.shoes()[Plan.shoeOf({ day: today() }, null, Store.shoes())]?.name || "none yet")) : ""}
       <div class="s-group">${row("#versions", `varv ${VERSION}`, "release notes")}${row("#sources", "sources")}</div></div>`;
   }
@@ -292,10 +329,10 @@
 
   function route(keep) {
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
-    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped)-(.+)$/) || [], y = scrollY;
+    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped })[kind](id); else ({ timeline: () => monthScreen(), lookup, trends, shoes, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, trends, shoes, events, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else if (hash === "timeline" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
   }
@@ -311,7 +348,7 @@
     looking = ""; quietly();
   }
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (!/^(tell|shoe-|tread-)/.test(document.activeElement?.id || "") && /^(home|timeline|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (!/^(tell|shoe-|tread-|ev-)/.test(document.activeElement?.id || "") && /^(home|timeline|trends|shoes|events|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|month-)/.test(location.hash)) spots[location.hash.slice(1)] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
@@ -322,6 +359,9 @@
     if (s.done) { b.disabled = true; b.classList.add("on"); b.firstElementChild.textContent = "✓"; setTimeout(() => { Store.tick(s.done, true); if (location.hash.startsWith("#run-") && s.done === today()) location.hash = "#home"; else route(true); if (s.done >= plus(today(), -1)) look(s.done); }, 800); }
     else if (s.undo) { Store.tick(s.undo, false); route(true); }
     else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => lately(s.day) && look(s.day)); route(true); }
+    else if (s.status) { Store.event(s.event, { status: s.status }); route(true); }
+    else if (s.evrun) { Store.event(s.event, { run: s.evrun }); route(true); }
+    else if (s.drop) { if (b.dataset.sure) { Store.event(s.drop, { gone: true }); location.hash = "#events"; } else { b.dataset.sure = "1"; b.textContent = "tap again to remove it"; } }
     else if (s.pick) { Store.pick(s.day, s.pick).then(() => lately(s.day) && look(s.day)); route(true); }
     else if (s.shoe) { Store.wore(s.day, s.shoe); route(true); }
     else if (s.wear) { Store.shoe(s.wear, { since: today(), gone: false }); route(true); }
@@ -336,11 +376,31 @@
     else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
   });
   const num = v => parseFloat(String(v).replace(",", "."));
+  // Pace and time follow each other
+  addEventListener("input", e => {
+    const km = num($("#ev-km")?.value), p = $("#ev-pace"), t = $("#ev-time"), m = p?.value.match(/^(\d+)[:.](\d\d)$/);
+    if (!(km > 0) || !/^ev-(pace|time|km)$/.test(e.target.id)) return;
+    if (e.target === t) { const s = Plan.duration(t.value, km); if (s) p.value = pace(s / km); } else if (m) t.value = time((m[1] * 60 + Number(m[2])) * km);
+  });
   addEventListener("input", e => { const v = num(e.target.value), s = Number(e.target.form?.dataset.s); if (e.target.id === "tread-km") $("#tread-kph").value = v > 0 ? (v / s * 3600).toFixed(1) : ""; if (e.target.id === "tread-kph") $("#tread-km").value = v > 0 ? +(v * s / 3600).toFixed(2) : ""; });
   const lately = key => /^\d{4}-/.test(key) && key >= plus(today(), -3);
   app.addEventListener("submit", e => {
     if (e.target.id === "tell-form") { e.preventDefault(); const { day } = e.target.dataset, text = $("#tell").value.trim(); $("#tell").blur(); $("#tell-form button").textContent = "saved"; Store.note(day, text).then(() => lately(day) && look(day)); }
     if (e.target.id === "tread") { e.preventDefault(); const km = num($("#tread-km").value); if (!(km > .2 && km < 100)) return $("#tread-km").focus(); const { id } = e.target.dataset; Store.distance(id, Math.round(km * 100) / 100).then(() => { const d = all(), key = d && d.key({ id }); if (key && lately(key)) look(key); }); document.activeElement?.blur(); route(true); }
+    if (e.target.id === "event-form") {
+      e.preventDefault();
+      const id = e.target.dataset.id, v = q => $(q)?.value.trim() || "", link = v("#ev-link"), out = { link: link && !/^https?:\/\//i.test(link) ? "https://" + link : link, details: v("#ev-details") }, oops = t => { $("#event-form .message").textContent = t; };
+      if ($("#ev-name")) {
+        const km = num(v("#ev-km"));
+        if (!v("#ev-name") || !v("#ev-day") || !(km > 0)) return oops("It needs a name, a date and a distance.");
+        const p = v("#ev-pace").match(/^(\d+)[:.](\d\d)$/);
+        if (v("#ev-pace") && !p) return oops("Write the pace like 6:30.");
+        Object.assign(out, { name: v("#ev-name"), day: v("#ev-day"), km, pace: p ? p[1] * 60 + Number(p[2]) : 0 });
+        const t = Plan.duration(v("#ev-time"), km); if (t && !(out.pace && v("#ev-time") === time(out.pace * km))) out.pace = t / km;   // a time shown for the pace you typed is rounded, so the pace counts
+      }
+      const to = id || "e" + Date.now(); if (!id) out.status = "interested";
+      Store.event(to, out); document.activeElement?.blur(); if (id) { route(); scrollTo(0, 0); } else location.replace("#event-" + to);
+    }
     if (e.target.id === "new-shoe") { e.preventDefault(); const name = $("#shoe-name").value.trim(), km = parseFloat($("#shoe-km").value.replace(",", ".")) || 0; if (!name) return $("#shoe-name").focus(); Store.shoe("s" + Date.now(), { name, base: Math.max(0, km), since: today(), limit: 700 }); route(true); }
   });
   addEventListener("input", e => { if (e.target.id === "tell") { const b = $("#tell-form button"); b.hidden = false; b.textContent = "save"; e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; } });

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 · Events (2026-12-31)
+
+What we're testing: whether having the next event in sight makes the small runs easier to start.
+
+**What's new for you**
+- Add the events you're interested in or signed up for, with distance, target pace or time, a link and your sign-up details.
+- The next one that you're signed up for is at the top of the home screen. Tap it to see it, and all the others.
+- Connect a run to an event, from either side. A run on the day of an event is connected by itself.
+- Events show in the timeline.
+
+Known gaps: a new event doesn't change the plan, which is still built for one race.
+
 ## 0.5.2 · The treadmill (2026-12-31)
 
 What we're testing: whether indoor runs can be trusted once you correct them.
