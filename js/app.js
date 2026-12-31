@@ -122,12 +122,16 @@
   }
   // ---- Wrapped ----
   const opener = (key, now) => Wrapped.ready(key, now) && Store.runs().some(r => r.day.startsWith(key)) ? `<a class="open-wrap" href="#wrapped-${key}">${key.length === 4 ? key : month(key + "-15")} wrapped &nbsp;→</a>` : "";
-  // The latest year and month that are ready
-  const latest = now => { const l = [...new Set(Store.runs().flatMap(r => [r.day.slice(0, 4), r.day.slice(0, 7)]))].filter(k => Wrapped.ready(k, now)).sort(); return [l.filter(k => k.length === 4).at(-1), l.filter(k => k.length === 7).at(-1)].filter(Boolean); };
-  // Bars for what adds up. Pace doesn't, so it gets dots, and higher is faster.
+  // The latest one that is ready. A year's stays in front through January.
+  const latest = now => { const l = [...new Set(Store.runs().flatMap(r => [r.day.slice(0, 4), r.day.slice(0, 7)]))].filter(k => Wrapped.ready(k, now)).sort(); const y = l.filter(k => k.length === 4).at(-1), m = l.filter(k => k.length === 7).at(-1); return [y && Wrapped.ready(y, now) && now < Number(y) + 1 + "-01-31" ? y : m].filter(Boolean); };
+  // Bars for what adds up. Pace doesn't, so it gets a line, and higher is faster.
   const monthRows = rows => rows.map(({ label, values, at: best, text }) => {
     const have = values.filter(v => v > 0), hi = Math.max(...have), lo = Math.min(...have), dots = label === "pace";
-    return `<figure class="best"><figcaption><span>${label}</span><b>${esc(text)}</b></figcaption><div class="${dots ? "dots" : "cols"}" role="img" aria-label="${label} for each month, best in ${esc(text)}">${values.map((v, i) => `<i${i === best ? ' class="on"' : ""} style="--y:${!v ? 0 : dots ? 10 + (hi > lo ? (hi - v) / (hi - lo) : 1) * 80 : Math.max(3, v / hi * 100)}%"${v ? "" : " hidden"}></i>`).map(c => `<span>${c}</span>`).join("")}</div></figure>`;
+    if (dots) {
+      const pts = values.map((v, i) => v ? [(i + .5) / 12 * 100, 10 + (hi > lo ? (v - lo) / (hi - lo) : 0) * 80] : null).filter(Boolean), on = pts[values.slice(0, best).filter(Boolean).length];
+      return `<figure class="best"><figcaption><span>${label}</span><b>${esc(text)}</b></figcaption><div class="curve plot" role="img" aria-label="${label} for each month, best in ${esc(text)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${Chart.curve(pts)}"/></svg><u style="left:${on[0]}%;top:${on[1]}%"></u></div></figure>`;
+    }
+    return `<figure class="best"><figcaption><span>${label}</span><b>${esc(text)}</b></figcaption><div class="cols" role="img" aria-label="${label} for each month, best in ${esc(text)}">${values.map((v, i) => `<span><i${i === best ? ' class="on"' : ""} style="--y:${v ? Math.max(3, v / hi * 100) : 0}%"${v ? "" : " hidden"}></i></span>`).join("")}</div></figure>`;
   }).join("") + `<div class="best-names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>`;
   function wrapped(key) {
     const d = all();
@@ -164,41 +168,51 @@
     let gone = 0;
     const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
     if (run.tread) delete say.pace;
-    return `<div class="charts">${Chart.draw(id("pace"), { title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
-      ${Chart.draw(id("heart"), { title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
-      ${Chart.draw(id("steps"), { title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
-      ${fine ? Chart.draw(id("bounce"), { title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average" }) + Chart.draw(id("ground"), { title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "average, each step" }) : ""}</div>`;
+    return `<div class="charts">${run.tread ? "" : Chart.draw(id("pace"), { soft: true, title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
+      ${Chart.draw(id("heart"), { soft: true, title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
+      ${Chart.draw(id("steps"), { soft: true, title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
+      ${fine ? Chart.draw(id("bounce"), { soft: true, title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average" }) + Chart.draw(id("ground"), { soft: true, title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "average, each step" }) : ""}</div>`;
+  }
+  // How far back trends look. Kept on this device only.
+  const RANGE = "varv.trends";
+  let range = (() => { try { return JSON.parse(localStorage.getItem(RANGE)) || {}; } catch (e) { return {}; } })(), rangeOpen = false;
+  if (!["month", "year", "months", "years"].includes(range.kind)) range = { kind: "months", n: 12 };
+  const rangeName = ({ kind, n }) => kind === "month" ? "this month" : kind === "year" ? "this year" : n === 1 ? `the last ${kind.slice(0, -1)}` : `the last ${n} ${kind}`;
+  function ranges() {
+    const pick = (kind, text) => `<button data-range="${kind}" aria-pressed="${range.kind === kind}">${text}</button>`, count = kind => { const n = range.kind === kind ? range.n : kind === "years" ? 2 : 3; return `<div class="${range.kind === kind ? "on" : ""}"><button data-range="${kind}" data-n="${n}" aria-pressed="${range.kind === kind}">the last ${n} ${n === 1 ? kind.slice(0, -1) : kind}</button><span><button data-range="${kind}" data-n="${Math.max(1, n - 1)}" aria-label="fewer ${kind}">−</button><button data-range="${kind}" data-n="${Math.min(kind === "years" ? 10 : 24, n + 1)}" aria-label="more ${kind}">+</button></span></div>`; };
+    return `<button class="far" data-ranges aria-expanded="${rangeOpen}">${rangeName(range)} <em>${rangeOpen ? "–" : "+"}</em></button>${rangeOpen ? `<div class="ranges">${pick("month", "this month")}${pick("year", "this year")}${count("months")}${count("years")}</div>` : ""}`;
   }
   function trends() {
     const d = all();
     if (!d) return start();
-    const runs = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : 1), t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, own = runs.filter(r => r.from === "garmin"), date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4));
-    if (runs.length < 2) { app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">trends</h1><p class="sub">They start after a few runs.</p>`; return; }
+    const t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4)), top = `<header class="top"><a href="#home">‹ home</a></header><div class="titled"><h1 class="big">trends</h1>${latest(d.now).slice(0, 1).map(k => `<a href="#wrapped-${k}">${k.length === 4 ? k : month(k + "-15")} wrapped</a>`).join("")}</div>${ranges()}`, bottom = foot().replace('<a href="#trends">trends</a>', "");
+    const every = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : 1), start0 = Plan.since(range, d.now), from = every[0]?.day > start0 && range.kind.endsWith("s") ? every[0].day : start0, runs = every.filter(r => r.day >= from), own = runs.filter(r => r.from === "garmin");
+    if (runs.length < 2) { app.innerHTML = `${top}<p class="sub">${runs.length ? "One run so far." : "No runs yet."} Graphs start at two.</p>${bottom}`; return; }
     const per = (l, f) => l.map(r => ({ x: t(r.day), y: f(r), at: date(r.day) }));
-    let km = 0; const up = runs.map(r => ({ x: t(r.day), y: km += r.km, at: date(r.day) })); up.push({ x: t(d.now), y: km, at: "today" });
-    const monday = day => plus(day, -((at(day).getDay() + 6) % 7)), last = monday(d.now), weeks = Array.from({ length: 26 }, (_, i) => plus(last, -7 * (25 - i))).filter(w => w >= monday(runs[0].day)), inWeek = (w, day) => day >= w && day < plus(w, 7);
-    const wk = weeks.map(w => ({ x: t(w), y: runs.filter(r => inWeek(w, r.day)).reduce((a, r) => a + r.km, 0), at: `week ${Plan.week(w)}, from ${dm(w)}` })), nights = weeks.map(w => { const l = Object.entries(d.sleep).filter(([day]) => inWeek(w, day)).map(([, n]) => n.min); return { x: t(w), y: l.length > 3 ? mean(l) : 0, at: `week ${Plan.week(w)}, from ${dm(w)}` }; });
+    let km = 0; const up = [{ x: t(from), y: 0, at: date(from) }, ...runs.map(r => ({ x: t(r.day), y: km += r.km, at: date(r.day) }))]; up.push({ x: t(d.now), y: km, at: "today" });
+    const parts = Plan.pieces(from, d.now), unit = parts[0].unit, inside = (w, day) => day >= w.from && day <= w.to, named = w => unit === "day" ? date(w.from) : unit === "week" ? `week ${Plan.week(w.from)}, from ${dm(w.from)}` : `${month(w.from)} ${w.from.slice(0, 4)}`;
+    const wk = parts.map(w => ({ x: t(w.from), y: runs.filter(r => inside(w, r.day)).reduce((a, r) => a + r.km, 0), at: named(w) })), nights = parts.map(w => { const l = Object.entries(d.sleep).filter(([day]) => inside(w, day)).map(([, n]) => n.min); return { x: t(w.from), y: l.length > (unit === "day" ? 0 : 3) ? mean(l) : 0, at: named(w) }; });
     const secs = runs.reduce((a, r) => a + r.s, 0), beat = r => r.km * 1000 / (r.s / 60) / r.hr, sure = r => !r.tread || r.fixed, paced = runs.filter(sure), withHr = own.filter(r => r.hr), beats = withHr.filter(sure), steps = own.filter(r => r.spm), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`, m2 = v => v.toFixed(2) + " m";
     // What to make of each graph, from the last four runs or weeks against the four before
     const turn = (l, f) => l.length < 8 ? 0 : mean(l.slice(-4).map(f)) / mean(l.slice(-8, -4).map(f)) - 1, away = Math.round(t(d.now) - t(runs.at(-1).day)), often = wk.filter(w => w.y).length / wk.length, b4 = turn(beats, beat), s4 = turn(steps, r => r.spm), high = withHr.slice(-8).filter(r => r.hr > d.plan.ceiling).length, rest = nights.filter(n => n.y).slice(-4);
     const says = {
       km: away > 10 ? "The next run matters more than any run on this graph." : "",
-      week: often < .6 ? "You've had the big weeks. What's missing is the small ones in between." : "This is what fitness is made of.",
-      pace: mean(paced.slice(-4).map(r => r.s / r.km)) < d.plan.paces.easy - 40 ? "You only have a fast gear. The easy runs should pull this down, and that's progress." : "Slow on purpose. Keep it that way on easy days.",
+      week: unit !== "week" || wk.length < 8 ? "" : often < .6 ? "You've had the big weeks. What's missing is the small ones in between." : "This is what fitness is made of.",
+      pace: paced.length < 4 ? "" : mean(paced.slice(-4).map(r => r.s / r.km)) < d.plan.paces.easy - 40 ? "You only have a fast gear. The easy runs should pull this down, and that's progress." : "Slow on purpose. Keep it that way on easy days.",
       beat: `How far one heartbeat carries you. ${b4 > .03 ? "Your engine is growing." : b4 < -.03 ? "A dip can be heat, tiredness or short nights. Give it a few weeks." : "This is the one to watch as the easy km add up."}`,
-      heart: high > 2 ? "Too many runs turn into hard ones. Break that habit first." : "Your easy days are easy. Good.",
-      steps: s4 > .02 ? "Quicker steps, less load on your knees. Keep that." : "Quicker, shorter steps would take load off your knees.",
+      heart: withHr.length < 4 ? "" : high > 2 ? "Too many runs turn into hard ones. Break that habit first." : "Your easy days are easy. Good.",
+      steps: steps.length < 4 ? "" : s4 > .02 ? "Quicker steps, less load on your knees. Keep that." : "Quicker, shorter steps would take load off your knees.",
       sleep: rest.length && mean(rest.map(n => n.y)) < 390 ? "Probably your cheapest way to get fitter, even if the watch misses a few hours." : "" };
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">trends</h1><p class="sub">since ${date(runs[0].day)}. touch a graph</p>
-      <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div>${latest(d.now).map(k => opener(k, d.now)).join("")}<div class="charts">
+    app.innerHTML = `${top}
+      <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div><div class="charts">
       ${Chart.draw("t-km", { title: "distance, added up", points: up, fmt: v => Math.round(v) + " km", sub: `${runs.length} runs`, note: says.km })}
-      ${Chart.draw("t-week", { title: "km each week", points: wk, fmt: v => Math.round(v) + " km", bars: true, sub: "this week", note: says.week })}
-      ${Chart.draw("t-pace", { gap: 21, title: "pace", points: per(paced, r => r.s / r.km), fmt: pace, down: true, span: 60, note: says.pace })}
+      ${Chart.draw("t-week", { title: `km each ${unit}`, points: wk, fmt: v => Math.round(v) + " km", bars: true, sub: unit === "day" ? "today" : "this " + unit, note: says.week })}
+      ${Chart.draw("t-pace", { gap: 21, title: "pace", sub: "each dot is a run, the line is their average", points: per(paced, r => r.s / r.km), fmt: pace, down: true, span: 60, note: says.pace })}
       ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(beats, beat), fmt: m2, span: .3, note: says.beat })}
       ${Chart.draw("t-heart", { gap: 21, title: "heart rate", points: per(withHr, r => r.hr), fmt: Math.round, span: 30, note: says.heart, line: d.plan.ceiling })}
       ${Chart.draw("t-steps", { gap: 21, title: "steps a minute", points: per(steps, r => r.spm), fmt: Math.round, span: 20, note: says.steps })}
       ${Chart.draw("t-feel", { gap: 21, title: "how hard it felt", points: runs.map(r => ({ x: t(r.day), y: d.ticks[d.key(r)]?.feel || 0, at: date(r.day) })), fmt: v => Math.round(v) + " of 10", span: 6 })}
-      ${Chart.draw("t-sleep", { title: "sleep a night, by week", points: nights, fmt: v => slept(Math.round(v)), span: 120, note: says.sleep })}</div>${foot().replace('<a href="#trends">trends</a>', "")}`;
+      ${Chart.draw("t-sleep", { title: unit === "day" ? "sleep" : `sleep a night, by ${unit}`, points: nights, fmt: v => slept(Math.round(v)), span: 120, note: says.sleep })}</div>${bottom}`;
   }
 
   // What the coach wrote, in full
@@ -366,6 +380,8 @@
     if (s.done) { b.disabled = true; b.classList.add("on"); b.firstElementChild.textContent = "✓"; setTimeout(() => { Store.tick(s.done, true); if (location.hash.startsWith("#run-") && s.done === today()) location.hash = "#home"; else route(true); if (s.done >= plus(today(), -1)) look(s.done); }, 800); }
     else if (s.undo) { Store.tick(s.undo, false); route(true); }
     else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => lately(s.day) && look(s.day)); route(true); }
+    else if ("ranges" in s) { rangeOpen = !rangeOpen; route(true); }
+    else if (s.range) { range = { kind: s.range, ...(s.n && { n: Number(s.n) }) }; try { localStorage.setItem(RANGE, JSON.stringify(range)); } catch (e) {} if (!s.n) rangeOpen = false; route(true); }
     else if (s.status) { Store.event(s.event, { status: s.status }); route(true); }
     else if (s.evrun) { Store.event(s.event, { run: s.evrun }); route(true); }
     else if (s.drop) { if (b.dataset.sure) { Store.event(s.drop, { gone: true }); location.hash = "#events"; } else { b.dataset.sure = "1"; b.textContent = "tap again to remove it"; } }

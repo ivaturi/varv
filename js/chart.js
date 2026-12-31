@@ -1,20 +1,31 @@
 // Small graphs: one measurement each, one color, and the value under your finger. No numbers are made up between the points.
 const Chart = (() => {
   const store = {}, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  // A soft curve through the points that never swings past them.
+  function curve(p) {
+    if (p.length < 3) return p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(2) + " " + q[1].toFixed(2)).join("");
+    const d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1e-6)), m = p.map((_, i) => i === 0 ? d[0] : i === p.length - 1 ? d.at(-1) : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+    return `M${p[0][0].toFixed(2)} ${p[0][1].toFixed(2)}` + p.slice(1).map((q, i) => { const a = p[i], h = (q[0] - a[0]) / 3; return `C${(a[0] + h).toFixed(2)} ${(a[1] + m[i] * h).toFixed(2)} ${(q[0] - h).toFixed(2)} ${(q[1] - m[i + 1] * h).toFixed(2)} ${q[0].toFixed(2)} ${q[1].toFixed(2)}`; }).join("");
+  }
+  // Each value averaged with its neighbours, for measurements that come in coarse steps.
+  const soften = l => l.map((q, i) => { let s = 0, w = 0; for (let k = -2; k <= 2; k++) { const n = l[i + k], f = 3 - Math.abs(k); if (n?.y > 0) { s += n.y * f; w += f; } } return q.y > 0 ? { ...q, y: s / w } : q; });
   // points: [{ x, y, at }], where `at` says when or where. span is the smallest range shown, so that a small wobble doesn't look like a cliff.
-  // gap: each point gets a dot, and the line breaks where two are further apart than this, since nothing was measured there.
-  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap }) {
-    const p = points.filter(q => q.y != null && isFinite(q.y) && (bars || q.y > 0));
+  // gap: the points are runs. Each gets a faint dot, and the line is the average of the last four. It breaks where two runs are further apart than this.
+  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft }) {
+    const p = (soft ? soften(points) : points).filter(q => q.y != null && isFinite(q.y) && (bars || q.y > 0));
     if (p.length < 2) return "";
     let lo = bars ? 0 : Math.min(...p.map(q => q.y)), hi = Math.max(...p.map(q => q.y), bars ? 1 : -Infinity);
     if (hi - lo < span) { const mid = (hi + lo) / 2; lo = mid - span / 2; hi = mid + span / 2; }
     const x0 = p[0].x, x1 = p.at(-1).x, w = bars ? 100 / p.length : 0, X = (q, i) => bars ? (i + .5) * w : x1 > x0 ? (q.x - x0) / (x1 - x0) * 100 : 50, Y = y => { const f = (y - lo) / (hi - lo || 1); return bars ? 100 - f * 100 : 4 + (down ? f : 1 - f) * 92; };
     const xy = p.map((q, i) => ({ ...q, px: X(q, i), py: Y(q.y) })), shown = value ?? fmt(p.at(-1).y), under = sub ?? p.at(-1).at;
+    // The runs in stretches without a long break, each with its running average
+    const parts = []; xy.forEach((q, i) => { if (!i || gap && q.x - xy[i - 1].x > gap) parts.push([]); parts.at(-1).push(q); });
+    const line2 = bars ? "" : gap ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/>` + parts.filter(l => l.length > 4).map(l => `<path d="${curve(l.map((q, i) => { const k = l.slice(Math.max(0, i - 3), i + 1); return [q.px, k.reduce((a, z) => a + z.py, 0) / k.length]; }))}"/>`).join("") : `<path d="${curve(xy.map(q => [q.px, q.py]))}"/>`;
     store[id] = { xy, fmt, shown, under, average: value != null };
     const ends = bars ? "" : `<span class="hi">${fmt(down ? lo : hi)}</span><span class="lo">${fmt(down ? hi : lo)}</span>`, ref = line != null && line > lo && line < hi;
     return `<figure class="chart" data-chart="${id}"><figcaption><span>${esc(title)}</span><b>${esc(shown)}</b><small>${esc(under)}</small></figcaption>
       <div class="plot${bars ? " bars" : ""}" role="img" aria-label="${esc(title)}: from ${esc(fmt(p[0].y))} to ${esc(fmt(p.at(-1).y))}, between ${esc(fmt(Math.min(...p.map(q => q.y))))} and ${esc(fmt(Math.max(...p.map(q => q.y))))}">${bars ? xy.map(q => `<i style="height:${q.y ? Math.max(2, 100 - q.py) : 0}%"></i>`).join("")
-      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}<path d="${xy.map((q, i) => (i && !(gap && q.x - xy[i - 1].x > gap) ? "L" : "M") + q.px.toFixed(2) + " " + q.py.toFixed(2)).join("")}"/>${gap ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/>` : ""}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
+      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}${line2}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
       ${note ? `<p>${note}</p>` : ""}</figure>`;
   }
   function touch(e) {
@@ -35,5 +46,5 @@ const Chart = (() => {
   addEventListener("selectstart", e => { if ((e.target.closest ? e.target : e.target.parentElement)?.closest(".chart")) e.preventDefault(); });
   addEventListener("pointerdown", touch); addEventListener("pointermove", touch);
   document.addEventListener("pointerout", e => { const plot = e.target.closest?.(".plot"); if (plot && !plot.contains(e.relatedTarget)) leave(e); });
-  return { draw };
+  return { draw, curve };
 })();

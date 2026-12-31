@@ -9,6 +9,8 @@ What we're testing: whether having the next event in sight makes the small runs 
 - The next one that you're signed up for is at the top of the home screen. Tap it to see it, and all the others.
 - Connect a run to an event, from either side. A run on the day of an event is connected by itself.
 - Events show in the timeline.
+- Graphs are calmer: runs are faint dots with a smooth line through them, and a treadmill run no longer shows a pace graph that the watch made up.
+- Trends can look at this month, this year, or the last months or years you choose.
 - Wrapped opens from trends too, and a year's shows distance, time and pace for each month, with your best ones.
 
 Known gaps: a new event doesn't change the plan, which is still built for one race.
@@ -24,7 +26,7 @@ What we're testing: whether indoor runs can be trusted once you correct them.
 - On the home screen, km has its own row under the number.
 - Holding a graph no longer selects the text.
 
-Known gaps: if you changed speed on the treadmill, the shape of the pace graph is still the watch's guess.
+Known gaps: if you changed speed on the treadmill, Varv can't tell when.
 
 ## 0.5.1 · Which run was it? (2026-12-31)
 

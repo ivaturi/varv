@@ -71,6 +71,19 @@ const Plan = (() => {
     if (n.length === 3) return n[0] * 3600 + n[1] * 60 + n[2];
     const long = n[0] * 3600 + n[1] * 60; return long / km >= 150 && long / km <= 900 ? long : n[0] * 60 + n[1];
   }
+  // The first day of what trends look at: this month, this year, or the last n months or years up to today.
+  function since({ kind, n = 12 }, now) {
+    if (kind === "month") return now.slice(0, 7) + "-01";
+    if (kind === "year") return now.slice(0, 4) + "-01-01";
+    const d = at(now), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() - (kind === "years" ? 12 * n : n)); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return plus(iso(d), 1);
+  }
+  // The same stretch in even pieces, { from, to, unit }: days up to a month, weeks up to a year, and then months.
+  function pieces(from, now) {
+    const n = Math.round((at(now) - at(from)) / 864e5) + 1, unit = n <= 31 ? "day" : n <= 366 ? "week" : "month", out = [];
+    for (let a = unit === "week" ? plus(from, -((at(from).getDay() + 6) % 7)) : unit === "month" ? from.slice(0, 7) + "-01" : from; a <= now;) { const b = unit === "day" ? a : unit === "week" ? plus(a, 6) : plus(plus(a.slice(0, 7) + "-28", 7).slice(0, 7) + "-01", -1); out.push({ from: a, to: b, unit }); a = plus(b, 1); }
+    return out;
+  }
   // The run of an event: the one you connected, or else the longest on its day.
   const runOf = (event, runs) => event.run === "none" ? undefined : event.run ? runs.find(r => r.id === event.run) : runs.filter(r => r.day === event.day).sort((a, b) => b.km - a.km)[0];
   // Shoes: { id: { name, base, since, limit, gone } }. base is what was on them before the log. A run is in the pair picked for it, or else in the pair worn since the latest day.
@@ -95,6 +108,6 @@ const Plan = (() => {
     if (usual.ground && mean(l, x => x[5]) - usual.ground >= 15) out.ground = "Heavier feet than usual. That can be tiredness.";
     return out;
   }
-  return { at, iso, plus, duration, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
+  return { at, iso, plus, since, pieces, duration, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

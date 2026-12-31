@@ -32,6 +32,8 @@ const indoors = { id: "t", day: "2030-01-07", km: 5, s: 2000, stride: 1, splits:
 assert.deepEqual([real.km, real.stride, real.splits[0][3], real.track[0][0], real.watchKm], [4, .8, 800, 400, 5]); assert.equal(Plan.adjust(indoors, { feel: 3 }), indoors);
 
 assert.deepEqual([["1:50", 21.1], ["52:30", 10], ["1:05", 10], ["1:05:30", 10], ["25:00", 5], ["", 5], ["abc", 5]].map(([t, km]) => Plan.duration(t, km)), [6600, 3150, 3900, 3930, 1500, 0, 0]);
+assert.deepEqual([["month"], ["year"], ["months", 1], ["months", 3], ["years", 1]].map(([kind, n]) => Plan.since({ kind, n }, "2030-05-31")), ["2030-05-01", "2030-01-01", "2030-05-01", "2030-03-01", "2029-06-01"]);
+assert.deepEqual(Plan.pieces("2030-05-01", "2030-05-31").length, 31); assert.deepEqual(Plan.pieces("2030-01-01", "2030-05-31").at(0), { from: "2029-12-31", to: "2030-01-06", unit: "week" }); assert.deepEqual(Plan.pieces("2028-03-10", "2030-02-02").map(p => p.from).slice(0, 2).concat(Plan.pieces("2028-03-10", "2030-02-02").at(-1).to), ["2028-03-01", "2028-04-01", "2030-02-28"]);
 const onDay = [run("a", "2030-01-12", 1), run("b", "2030-01-12", 5)];
 assert.equal(Plan.runOf({ day: "2030-01-12" }, onDay).id, "b"); assert.equal(Plan.runOf({ day: "2030-01-12", run: "a" }, onDay).id, "a"); assert.equal(Plan.runOf({ day: "2030-01-12", run: "none" }, onDay), undefined);
 
