@@ -261,14 +261,18 @@
 
   // Words in a note that say the pace was meant to change
   const WORKOUT = /on.?offs?|\breps?\b|repeat|ladder|stair|progression|tempo|up.?downs?|variation|\bhill|interval|benchmark|kickstart/i;
-  // A row for each lap of the watch: how far, how fast and at what heart rate. Longer is faster, and the fastest full lap is in bold.
+  // A row for each lap of the watch: how far, how fast and at what heart rate. Longer is faster, and the fastest full lap is in bold. Green to red is how hard it was, as in the graphs.
   // On a treadmill the watch doesn't know the speed, so there the bar is the heart rate.
   const lapsOf = run => (run.laps?.length ? run.laps : run.splits || []).filter(x => x[3] >= 50 && x[0] >= 10);
-  function laps(run) {
+  // How hard a stretch was, from 0, easy, to 1, hard. Pace: from your easy pace to your race pace. Heart: from just under the easy limit to the top zone. Hills: a climb of 8% is as hard as it gets.
+  // Steps, stride, bounce and time on the ground aren't easy or hard in themselves, so they have no grade. A guessed pace gives none either.
+  const gradePace = plan => plan.guess || !(plan.paces?.easy > plan.paces?.race) ? null : s => (plan.paces.easy - s) / (plan.paces.easy - plan.paces.race);
+  const gradeHeart = plan => plan.ceiling ? b => (b - plan.ceiling + 7) / ((plan.zones?.[3] || plan.ceiling + 29) - plan.ceiling + 7) : null;
+  function laps(run, plan) {
     const l = lapsOf(run);
     if (l.length < 2) return "";
-    const p = x => x[0] / x[3] * 1000, beat = run.tread, of = l.map(x => beat ? x[1] : -Math.min(900, p(x))), hi = Math.max(...of), lo = Math.min(...of), big = l.map((x, i) => x[3] >= 400 ? of[i] : -Infinity), top = beat ? -1 : big.indexOf(Math.max(...big)), long = x => x[3] >= 950 && x[3] <= 1050;
-    return `<div class="laps"><h3>laps</h3>${l.map((x, i) => `<div class="lap${i === top ? " on" : ""}"><span>${l.every((y, j) => long(y) || j === l.length - 1) && long(x) ? i + 1 : (x[3] / 1000).toFixed(x[3] < 995 || x[3] > 1005 ? 2 : 0) + " km"}</span><span><i style="background:${Chart.tint(i, l.length)};width:${(30 + (hi > lo ? (of[i] - lo) / (hi - lo) : 1) * 70).toFixed(0)}%"></i></span><b>${beat ? clock(x[0]) : pace(p(x))}</b><em>${x[1] || ""}</em></div>`).join("")}<p class="lap-key"><span></span><span></span><span>${beat ? "time" : "per km"}</span><span>heart</span></p></div>`;
+    const p = x => x[0] / x[3] * 1000, beat = run.tread, of = l.map(x => beat ? x[1] : -Math.min(900, p(x))), hi = Math.max(...of), lo = Math.min(...of), big = l.map((x, i) => x[3] >= 400 ? of[i] : -Infinity), top = beat ? -1 : big.indexOf(Math.max(...big)), long = x => x[3] >= 950 && x[3] <= 1050, grade = beat ? gradeHeart(plan) : gradePace(plan), tone = x => !grade || beat && !x[1] ? "" : `background:${Chart.shade(grade(beat ? x[1] : p(x)))};`;
+    return `<div class="laps"><h3>laps</h3>${l.map((x, i) => `<div class="lap${i === top ? " on" : ""}"><span>${l.every((y, j) => long(y) || j === l.length - 1) && long(x) ? i + 1 : (x[3] / 1000).toFixed(x[3] < 995 || x[3] > 1005 ? 2 : 0) + " km"}</span><span><i style="${tone(x)}width:${(30 + (hi > lo ? (of[i] - lo) / (hi - lo) : 1) * 70).toFixed(0)}%"></i></span><b>${beat ? clock(x[0]) : pace(p(x))}</b><em>${x[1] || ""}</em></div>`).join("")}<p class="lap-key"><span></span><span></span><span>${beat ? "time" : "per km"}</span><span>heart</span></p></div>`;
   }
   // Heights along the way, for a run or a course
   const hills = (c, more) => ({ any: true, title: "hills", span: 30, points: c.h.map((y, i, l) => ({ x: i * c.km * 1000 / (l.length - 1), y, at: `at ${(i * c.km / (l.length - 1)).toFixed(1)} km` })), fmt: v => Math.round(v) + " m", value: c.up + " m", sub: "up in all", ...more });
@@ -283,12 +287,14 @@
     const round = lapsOf(run), full = l.reduce((a, x) => a + x[0], 0), scale = full / (round.reduce((a, x) => a + x[3], 0) || 1), marks = round.length > 1 ? round.map(x => lap += x[3] * scale).slice(0, -1) : [];
     const where = at => `${marks.length ? `lap ${marks.filter(m => m <= at).length + 1}, ` : ""}at ${(at / 1000).toFixed(1)} km`, pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: where(at), v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
     if (run.tread) delete say.pace;
-    const line = (key, title, f, fmt, span, value, more) => ({ key, title, points: of(f), fmt, span, value, sub: "average", soft: true, note: say[key], ...more }), h = run.hills && hills(run.hills);
+    const line = (key, title, f, fmt, span, value, more) => ({ key, title, points: of(f), fmt, span, value, sub: "average", soft: true, note: say[key], ...more }), h = run.hills && hills(run.hills), byY = f => f && (q => f(q.y));
+    // How steep it is around each height, over some 200 m
+    const steep = h && h.points.map((_, i, a) => { const n = Math.max(1, Math.round(100 / (run.hills.km * 1000 / (a.length - 1)))), b = a[Math.min(a.length - 1, i + n)], c = a[Math.max(0, i - n)]; return (b.y - c.y) / (b.x - c.x || 1) / .08; });
     const lines = [
-      !run.tread && line("pace", "pace", x => Math.min(900, x[1] / x[0] * 1000), pace, 60, pace(run.s / run.km), { down: true }),
+      !run.tread && line("pace", "pace", x => Math.min(900, x[1] / x[0] * 1000), pace, 60, pace(run.s / run.km), { down: true, grade: byY(gradePace(plan)) }),
       // The heights are spread over the same metres, since the watch's two lengths can differ a little
-      !run.tread && h && { ...h, key: "hills", value: "↑ " + h.value, points: h.points.map((p, i, a) => ({ ...p, x: i * full / (a.length - 1), at: where(i * full / (a.length - 1)) })) },
-      line("heart", "heart", x => x[2], v => String(Math.round(v)), 30, run.hr, { line: plan.ceiling, sub: `average, easy up to ${plan.ceiling}` }),
+      !run.tread && h && { ...h, key: "hills", value: "↑ " + h.value, grade: q => q.steep, points: h.points.map((p, i, a) => ({ ...p, steep: steep[i], x: i * full / (a.length - 1), at: where(i * full / (a.length - 1)) })) },
+      line("heart", "heart", x => x[2], v => String(Math.round(v)), 30, run.hr, { line: plan.ceiling, grade: byY(gradeHeart(plan)), sub: `average, easy up to ${plan.ceiling}` }),
       line("steps", "steps", x => x[3], v => String(Math.round(v)), 20, run.spm, { sub: "a minute, on average" }),
       // How far each step carries you, worked out from pace and steps. Indoors the distance is only a guess, so this would be too.
       !run.tread && line("stride", "stride", x => x[3] > 0 ? x[0] / (x[1] / 60 * x[3]) : 0, v => v.toFixed(2) + " m", .15, (run.stride || run.km * 1000 / (run.s / 60 * run.spm)).toFixed(2) + " m", { sub: "each step, on average" }),
@@ -365,7 +371,7 @@
       ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
       ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : said.verdict ? `<p class="says">${said.main}</p>` : ""}
       ${coach ? analysis(coach) : run.splits?.length && said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
-      ${laps(run)}
+      ${laps(run, d.plan)}
       ${graphs(run, d.plan, kindOf(run, d, x))}`;
   }
   // Where else the run is. Garmin comes first, and Strava only for a run that was brought over from there.
