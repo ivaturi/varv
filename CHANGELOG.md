@@ -10,6 +10,15 @@ What we're testing: whether a good line makes the next run something to look for
 
 Known gaps: after the last quote they start over. If the plan moves, a quote can come back sooner.
 
+## 0.14.1 · Numbers that stay put (2026-12-31)
+
+What we're testing: nothing new, this is a fix.
+
+**What's new for you**
+- The month's numbers stay in place when you switch between distance and time.
+
+Known gaps: none new.
+
 ## 0.14.0 · Distance and time together (2026-12-31)
 
 What we're testing: whether seeing both at once says more about a year than switching between them.
