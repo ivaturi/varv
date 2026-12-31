@@ -25,7 +25,7 @@ What we're testing: whether indoor runs can be trusted once you correct them.
 - Until then it doesn't judge your pace, because the watch only guesses it indoors.
 - Trends leave out paces that the watch only guessed, and a workout that was meant to go up and down isn't told off for it.
 - On the home screen, km has its own row under the number.
-- Holding a graph no longer selects the text.
+- Holding a graph no longer selects it, or the text around it.
 
 Known gaps: if you changed speed on the treadmill, Varv can't tell when.
 

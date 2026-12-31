@@ -56,6 +56,10 @@ const Chart = (() => {
   // Holding a finger on a graph reads it. It must not select text or open a menu.
   addEventListener("contextmenu", e => { if (e.target.closest?.(".chart")) e.preventDefault(); });
   addEventListener("selectstart", e => { if ((e.target.closest ? e.target : e.target.parentElement)?.closest(".chart")) e.preventDefault(); });
+  // A phone that may not select the graph can pick the text beside it instead, so nothing on the page can be selected while a finger is on one.
+  const hold = on => document.documentElement.classList.toggle("reading", on);
+  document.addEventListener("touchstart", e => { if (e.target.closest?.(".chart")) { hold(true); getSelection()?.removeAllRanges(); } }, { passive: true });
+  for (const end of ["touchend", "touchcancel"]) document.addEventListener(end, () => setTimeout(hold, 300, false), { passive: true });
   addEventListener("pointerdown", touch); addEventListener("pointermove", touch);
   document.addEventListener("pointerout", e => { const plot = e.target.closest?.(".plot"); if (plot && !plot.contains(e.relatedTarget)) leave(e); });
   return { draw, curve, tint };
