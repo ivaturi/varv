@@ -42,6 +42,12 @@ const shoes = { a: { since: "2030-01-01", base: 10, at: "1" }, b: { since: "2030
 assert.deepEqual(Plan.shoeKm(worn, x => x.id === 4 ? { shoe: "a" } : null, shoes), { a: 16, b: 7, c: 7 });
 assert.equal(Store.merge({ shoes }, { shoes: { a: { base: 1, at: "2" } } }).shoes.a.base, 1);
 
+const Wrapped = require("../js/wrapped.js"), year = [["2029-01-01", 5, "Great morning. I finally made it!"], ["2029-01-03", 8], ["2029-01-06", 6], ["2029-03-02", 7, "I'm back now!"], ["2029-05-05", 12, "Plan: 5 x 1k, 1k rest."]].map(([day, km, words], id) => ({ id, day, km, s: km * 400, at: "05:10", words }));
+const about = { plan, now: "2029-12-31" }, tops = key => Wrapped.cards(year, key, about).map(c => c.top);
+assert.deepEqual(tops("2029"), ["2029", "you ran", "your month", "your longest", "your words, 1 january", "your day", "the quiet part", "next year"]); assert.deepEqual(tops("2029-02"), []); assert.deepEqual(tops("2029-05"), ["may", "you ran", "the quiet part"]);
+assert.equal(Wrapped.line("Plan: 5 x 1k, 1k rest."), null); assert.equal(Wrapped.line("My foot hurt a lot today!"), null); assert.ok(Wrapped.ready("2029-12", "2029-12-31") && Wrapped.ready("2029", "2029-12-31") && !Wrapped.ready("2029", "2029-12-30") && !Wrapped.ready("2030-01", "2030-01-30"));
+for (const c of Wrapped.cards(year, "2029", about)) assert.doesNotMatch(JSON.stringify(c), /undefined|NaN/);
+
 const guide = Guide(plan);
 for (const [id, g] of Object.entries(guide.kinds)) for (const x of [null, days.find(d => d.kind === id)]) { assert.ok(g.quick(x || null).rows.length && g.steps(x || null).every(s => s.length === 3), id); assert.doesNotMatch(JSON.stringify([g.quick(x || null), g.steps(x || null), g.trap, g.watch]), /undefined|NaN/, id); }
 const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, changedAt: "2" }, two = { done: { a: { on: false, at: "3" } }, more: { on: true, at: "1" }, changedAt: "3" };
@@ -51,5 +57,5 @@ assert.deepEqual(Store.merge({ sleep: { a: { min: 1, at: "1" } } }, { sleep: { a
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
 assert.deepEqual([...new Set(text("index.html").match(/\?v=[\d.]+/g))], [`?v=${version}`]);
 assert.equal(text("CHANGELOG.md").match(/^## (\S+) · /m)[1], version);
-for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "js/chart.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
+for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "js/chart.js", "js/wrapped.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
 console.log("All good.");

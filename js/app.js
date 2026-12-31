@@ -1,11 +1,11 @@
 // The screens: home (the goal and one run), the timeline (a month or a year), a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.4.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.5.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
   const today = () => iso(new Date()), slept = min => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}`;
-  let from = "home", mill = false, show = "km", secs = 0, kmh = 0, km = 10, came = false, spots = {}, looking = "";
+  let from = "home", mill = false, show = "km", secs = 0, kmh = 0, km = 10, came = false, spots = {}, looking = "", wrap = { key: "", i: 0 };
 
   // Everything the screens need: the plan's days, each with the run that belongs to it, and the runs that belong to none.
   function all() {
@@ -88,7 +88,21 @@
     }
     const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sh = k => month(k + "-15").slice(0, 3);
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="steps"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a><span>${to(next(m, -1), "‹ " + sh(next(m, -1)))}${to(next(m, 1), sh(next(m, 1)) + " ›")}</span></div>
-      <h1 class="month">${month(m + "-15")}</h1>${totals(mine, plan)}<div class="days">${h}</div><nav class="foot"><div>${{ heart: `<p class="key">green to ${plan.ceiling + 4}, yellow to ${plan.zones[2]}, coral above</p>`, sleep: `<p class="key">the night before each day</p>` }[show] || ""}<button data-today>today</button><span class="lens">${["km", "pace", "heart", "sleep"].map(w => `<button data-show="${w}" aria-pressed="${w === show}">${w}</button>`).join("")}</span></div></nav>`;
+      <h1 class="month">${month(m + "-15")}</h1>${totals(mine, plan)}${opener(m, now)}<div class="days">${h}</div><nav class="foot"><div>${{ heart: `<p class="key">green to ${plan.ceiling + 4}, yellow to ${plan.zones[2]}, coral above</p>`, sleep: `<p class="key">the night before each day</p>` }[show] || ""}<button data-today>today</button><span class="lens">${["km", "pace", "heart", "sleep"].map(w => `<button data-show="${w}" aria-pressed="${w === show}">${w}</button>`).join("")}</span></div></nav>`;
+  }
+  // ---- Wrapped ----
+  const opener = (key, now) => Wrapped.ready(key, now) && Store.runs().some(r => r.day.startsWith(key)) ? `<a class="open-wrap" href="#wrapped-${key}">${key.length === 4 ? key : month(key + "-15")} wrapped &nbsp;→</a>` : "";
+  function wrapped(key) {
+    const d = all();
+    if (!d) return start();
+    const runs = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0), list = Wrapped.ready(key, d.now) ? Wrapped.cards(runs, key, { plan: d.plan, now: d.now, noteOf: r => d.ticks[d.key(r)]?.note ?? r.words, shoeOf: r => d.shoes[Plan.shoeOf(r, d.ticks[d.key(r)], d.shoes)]?.name }) : [];
+    if (!list.length) return location.replace("#timeline");
+    if (wrap.key !== key) wrap = { key, i: 0 };
+    wrap.i = Math.max(0, Math.min(list.length - 1, wrap.i));
+    const c = list[wrap.i], n = c.big.length, last = wrap.i === list.length - 1, home = key.length === 4 ? "year-" + key : "month-" + key;
+    app.innerHTML = `<header class="top"><a href="#${home}">‹ ${key.length === 4 ? key : month(key + "-15")}</a></header><div class="ticks" aria-hidden="true">${list.map((_, i) => `<i${i <= wrap.i ? ' class="on"' : ""}></i>`).join("")}</div>
+      <section class="wrap k-${c.tone}" aria-live="polite"><small>${esc(c.top)}</small><p class="wrap-big" style="font-size:${n > 60 ? 1.7 : n > 40 ? 2.1 : n > 22 ? 2.6 : n > 13 ? 3 : n > 8 ? 3.7 : 5}rem">${esc(c.big)}</p><p class="wrap-text">${esc(c.text)}</p></section>
+      <div class="wrap-nav"><button data-step="-1"${wrap.i ? "" : " disabled"}>back</button>${last ? `<a href="#${home}">done</a>` : `<button data-step="1">next</button>`}</div>`;
   }
   function yearScreen(y) {
     const d = all();
@@ -97,7 +111,7 @@
     if (!(y >= first && y <= last)) return location.replace("#timeline");
     const got = k => sum(of(k), kmOf), left = k => sum(of(k), x => x.ok || x.day < d.now ? 0 : x.x.km), top = Math.max(100, ...months.map(k => got(k) + left(k))), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`;
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="steps"><span></span><span>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</span></div>
-      <h1 class="month">${y}</h1>${totals(of(y), d.plan)}${months.map(k => `<a class="r long${k === thisMonth() ? " now" : ""}${got(k) ? " ok" : ""}" href="#month-${k}"><span>${month(k + "-15").slice(0, 3)}</span><span>${got(k) ? `<i style="width:${got(k) / top * 100}%"></i>` : ""}${left(k) ? `<i class="ahead" style="width:${left(k) / top * 100}%"></i>` : ""}${got(k) + left(k) ? "" : "<i class=\"rest\"></i>"}</span><em>${total(of(k)) || ""}</em></a>`).join("")}${foot().replace("<a href=\"#timeline\">timeline</a>", "<a href=\"#timeline\">this month</a>")}`;
+      <h1 class="month">${y}</h1>${totals(of(y), d.plan)}${opener(y, d.now)}${months.map(k => `<a class="r long${k === thisMonth() ? " now" : ""}${got(k) ? " ok" : ""}" href="#month-${k}"><span>${month(k + "-15").slice(0, 3)}</span><span>${got(k) ? `<i style="width:${got(k) / top * 100}%"></i>` : ""}${left(k) ? `<i class="ahead" style="width:${left(k) / top * 100}%"></i>` : ""}${got(k) + left(k) ? "" : "<i class=\"rest\"></i>"}</span><em>${total(of(k)) || ""}</em></a>`).join("")}${foot().replace("<a href=\"#timeline\">timeline</a>", "<a href=\"#timeline\">this month</a>")}`;
   }
 
   const card = (kind, x, guide) => { const q = guide.kinds[kind].quick(x), row = ([a, b, o, m, h]) => `<div class="q${h ? " hard" : ""}"><b>${a}</b><span>${b}</span><em>${mill && !q.out ? m : o}</em></div>`;
@@ -252,10 +266,11 @@
   }
 
   function route(keep) {
-    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year)-(.+)$/) || [], y = scrollY;
+    if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
+    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, trends, shoes, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped })[kind](id); else ({ timeline: () => monthScreen(), lookup, trends, shoes, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else if (hash === "timeline" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
   }
@@ -276,6 +291,7 @@
   addEventListener("scroll", () => { if (/^#(timeline|month-)/.test(location.hash)) spots[location.hash.slice(1)] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
   app.addEventListener("click", e => {
+    if (e.target.closest(".wrap")) { const go = e.clientX < innerWidth / 3 ? -1 : 1; wrap.i += go; return wrapped(wrap.key); }
     const b = e.target.closest("button"), s = b?.dataset;
     if (!s) return;
     if (s.done) { b.disabled = true; b.classList.add("on"); b.firstElementChild.textContent = "✓"; setTimeout(() => { Store.tick(s.done, true); if (location.hash.startsWith("#run-") && s.done === today()) location.hash = "#home"; else route(true); if (s.done >= plus(today(), -1)) look(s.done); }, 800); }
@@ -289,6 +305,7 @@
     else if ("flip" in s) { mill = !mill; route(true); }
     else if (s.show) { show = s.show; route(true); }
     else if ("today" in s) { if ($(".r.now")) toToday(true); else { came = false; location.hash = "#timeline"; } }
+    else if (s.step) { wrap.i += Number(s.step); wrapped(wrap.key); app.querySelector(`[data-step="${s.step}"]:not(:disabled), .wrap-nav a`)?.focus({ preventScroll: true }); }
     else if (s.sec) { secs = Math.max(150, Math.min(1200, secs + Number(s.sec))); kmh = 3600 / secs; route(true); }
     else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
   });

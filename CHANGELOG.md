@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 · Wrapped (2026-12-31)
+
+What we're testing: whether looking back at a month makes you want the next one.
+
+**What's new for you**
+- Every month and year gets a wrapped: a few cards with what stood out, in your own words where you wrote any.
+- A month's is ready on its last day, and a year's on 31 December. Open it from the top of that month or year.
+- 2026 is waiting.
+
+Known gaps: the cards can't be shared as a picture yet.
+
 ## 0.4.0 · Shoes and notes (2026-12-31)
 
 What we're testing: whether Varv can hold everything you'd otherwise open Strava for.

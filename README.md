@@ -16,6 +16,7 @@ Run locally: `python3 -m http.server` and open it in a browser. The themes come 
 - `js/plan.js`: the plan as days, how it moves when a run is missed, which run belongs to which day, and what a run says. No screens, so the test can try it.
 - `js/guide.js`: the kinds of runs and the notes. Every number comes from the plan.
 - `js/store.js`: the ticks on this device, and the sync. The token is under `varv.repo.token`.
+- `js/wrapped.js`: the cards of a month's or a year's wrapped.
 - `js/chart.js`: the small graphs.
 - `js/app.js`: the screens. `js/theme.js`: the theme, the texture, the typeface and light or dark.
 - New runs and sleep are fetched from Garmin by a job in `varv-log`. "done" starts it; it also runs a few times a day.

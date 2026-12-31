@@ -64,6 +64,14 @@ a { color: inherit; text-decoration: none; }
 .named { margin: 0 0 .3rem 3.2rem; font: 500 .9375rem var(--title); }
 .mark { margin: .5rem 0 .6rem 3.2rem; font-size: .875rem; color: var(--soft); } .mark button { min-height: 44px; font-weight: 600; color: var(--hard); }
 
+.open-wrap { display: block; min-height: 44px; margin: -.4rem 0 1rem; font: 600 1.0625rem/44px var(--title); color: var(--hard); }
+
+/* Wrapped: one card at a time */
+.ticks { display: flex; gap: 4px; margin-top: .6rem; } .ticks i { flex: 1; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 18%, var(--paper)); } .ticks .on { background: var(--ink); }
+.wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 22rem; cursor: pointer; } .wrap small { font-size: 1.0625rem; color: var(--soft); }
+.wrap-big { margin: .8rem 0 1.1rem; font-family: var(--title); font-weight: 600; line-height: 1.05; letter-spacing: -.045em; overflow-wrap: break-word; color: var(--c); } .wrap-text { max-width: 24rem; font-size: 1.25rem; line-height: 1.45; }
+.wrap-nav { position: fixed; z-index: 2; inset: auto 0 0; display: flex; justify-content: space-between; max-width: 34rem; margin: 0 auto; padding: 0 1.5rem calc(1rem + env(safe-area-inset-bottom)); } .wrap-nav :is(a, button) { min-width: 44px; min-height: 44px; line-height: 44px; font-weight: 600; } .wrap-nav :disabled { visibility: hidden; }
+
 /* A run, a kind of run, and looking things up */
 .big { margin-top: .4rem; font: 600 clamp(2.5rem, 11.2vw, 3.4rem)/1.05 var(--title); letter-spacing: -.05em; overflow-wrap: anywhere; }
 .big + .sub + .at { margin-top: .9rem; }
