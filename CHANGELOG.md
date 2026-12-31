@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 · A line before the run (2026-12-31)
+## 0.16.0 · A line before the run (2026-12-31)
 
 What we're testing: whether a good line makes the next run something to look forward to.
 
