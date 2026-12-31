@@ -218,7 +218,7 @@
     if (!x || !box) return;
     dayOn.i = i;
     const { words, whole, timed } = monthScale, diff = timed ? Math.round((x.up - x.past) / 60) : Math.round(x.up) - Math.round(x.past);
-    tell("km", x.much ? `${words(x.much)}${x.pace ? `<em${x.ok ? "" : ' class="soft"'}>${pace(x.pace)}${x.name ? "" : "<i> per km</i>"}</em>` : ""}` : x.ok ? "done" : x.missed ? "not run" : x.event ? "event" : "rest", `${short(x.day)}${x.name ? ", " + x.name : x.plan ? ", " + x.plan : x.much && !x.ok ? ", planned" : ""}`);
+    tell("km", x.much ? `<i class="much">${words(x.much)}</i>${x.pace ? `<em${x.ok ? "" : ' class="soft"'}>${pace(x.pace)}${x.name ? "" : "<i> per km</i>"}</em>` : ""}` : x.ok ? "done" : x.missed ? "not run" : x.event ? "event" : "rest", `${short(x.day)}${x.name ? ", " + x.name : x.plan ? ", " + x.plan : x.much && !x.ok ? ", planned" : ""}`);
     tell("up", whole(x.up), x.day > monthScale.upTo ? `planned${monthScale.any ? `, gray is ${monthScale.before}` : ""}` : !monthScale.any ? "added up" : diff ? `${timed ? hours(Math.abs(diff) * 60) : Math.abs(diff)} ${diff > 0 ? "more" : "less"} than ${monthScale.before} by then` : `the same as ${monthScale.before} by then`);
     box.querySelectorAll(".bars > *").forEach((e, k) => e.classList.toggle("on", k === i));
     box.querySelectorAll("[data-n]").forEach(e => e.classList.toggle("on", Number(e.dataset.n) === x.n));
