@@ -10,8 +10,9 @@ const Chart = (() => {
   // Each value averaged with its neighbours, for measurements that come in coarse steps.
   const soften = l => l.map((q, i) => { let s = 0, w = 0; for (let k = -2; k <= 2; k++) { const n = l[i + k], f = 3 - Math.abs(k); if (n?.y > 0) { s += n.y * f; w += f; } } return q.y > 0 ? { ...q, y: s / w } : q; });
   // points: [{ x, y, at }], where `at` says when or where. span is the smallest range shown, so that a small wobble doesn't look like a cliff.
+  // marks: where to draw a thin upright line, such as the end of a lap.
   // gap: the points are runs. Each gets a faint dot, and the line is the average of the last four. It breaks where two runs are further apart than this.
-  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft }) {
+  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft, marks = [] }) {
     const p = (soft ? soften(points) : points).filter(q => q.y != null && isFinite(q.y) && (bars || q.y > 0));
     if (p.length < 2) return "";
     let lo = bars ? 0 : Math.min(...p.map(q => q.y)), hi = Math.max(...p.map(q => q.y), bars ? 1 : -Infinity);
@@ -25,7 +26,7 @@ const Chart = (() => {
     const ends = bars ? "" : `<span class="hi">${fmt(down ? lo : hi)}</span><span class="lo">${fmt(down ? hi : lo)}</span>`, ref = line != null && line > lo && line < hi;
     return `<figure class="chart" data-chart="${id}"><figcaption><span>${esc(title)}</span><b>${esc(shown)}</b><small>${esc(under)}</small></figcaption>
       <div class="plot${bars ? " bars" : ""}" role="img" aria-label="${esc(title)}: from ${esc(fmt(p[0].y))} to ${esc(fmt(p.at(-1).y))}, between ${esc(fmt(Math.min(...p.map(q => q.y))))} and ${esc(fmt(Math.max(...p.map(q => q.y))))}">${bars ? xy.map(q => `<i style="height:${q.y ? Math.max(2, 100 - q.py) : 0}%"></i>`).join("")
-      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}${line2}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
+      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${marks.map(m => (m - x0) / (x1 - x0) * 100).filter(m => m > 0 && m < 100).map(m => `<path class="mark-line" d="M${m.toFixed(2)} 0V100"/>`).join("")}${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}${line2}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
       ${note ? `<p>${note}</p>` : ""}</figure>`;
   }
   function touch(e) {

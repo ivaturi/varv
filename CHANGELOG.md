@@ -9,7 +9,7 @@ What we're testing: whether having the next event in sight makes the small runs 
 - The next one that you're signed up for is at the top of the home screen. Tap it to see it, and all the others.
 - Connect a run to an event, from either side. A run on the day of an event is connected by itself.
 - Events show in the timeline.
-- Every run shows its laps, with pace and heart rate, and the fastest one marked.
+- Every run shows its laps, with pace and heart rate, and the fastest one marked. Thin lines show them on the other graphs too.
 - Graphs are calmer: runs are faint dots with a smooth line through them, and a treadmill run no longer shows a pace graph that the watch made up.
 - Trends can look at this month, this year, or the last months or years you choose.
 - Wrapped opens from trends too, and a year's shows distance, time and pace for each month, with your best ones.

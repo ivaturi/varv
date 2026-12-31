@@ -164,8 +164,9 @@
   const WORKOUT = /on.?offs?|\breps?\b|repeat|ladder|stair|progression|tempo|up.?downs?|variation|\bhill|interval|benchmark|kickstart/i;
   // A row for each lap of the watch: how far, how fast and at what heart rate. Longer is faster, and the fastest full lap stands out.
   // On a treadmill the watch doesn't know the speed, so there the bar is the heart rate.
+  const lapsOf = run => (run.laps?.length ? run.laps : run.splits || []).filter(x => x[3] >= 50 && x[0] >= 10);
   function laps(run) {
-    const l = (run.laps?.length ? run.laps : run.splits || []).filter(x => x[3] >= 50 && x[0] >= 10);
+    const l = lapsOf(run);
     if (l.length < 2) return "";
     const p = x => x[0] / x[3] * 1000, beat = run.tread, of = l.map(x => beat ? x[1] : -Math.min(900, p(x))), hi = Math.max(...of), lo = Math.min(...of), big = l.map((x, i) => x[3] >= 400 ? of[i] : -Infinity), top = beat ? -1 : big.indexOf(Math.max(...big)), long = x => x[3] >= 950 && x[3] <= 1050;
     return `<div class="laps"><h3>laps</h3>${l.map((x, i) => `<div class="lap${i === top ? " on" : ""}"><span>${l.every((y, j) => long(y) || j === l.length - 1) && long(x) ? i + 1 : (x[3] / 1000).toFixed(x[3] < 995 || x[3] > 1005 ? 2 : 0) + " km"}</span><span><i style="width:${(30 + (hi > lo ? (of[i] - lo) / (hi - lo) : 1) * 70).toFixed(0)}%"></i></span><b>${beat ? clock(x[0]) : pace(p(x))}</b><em>${x[1] || ""}</em></div>`).join("")}<p class="lap-key"><span></span><span></span><span>${beat ? "time" : "per km"}</span><span>heart</span></p></div>`;
@@ -173,13 +174,15 @@
   // The run's own graphs. A run from before the watch's finer data has a point for each km.
   function graphs(run, plan, kind) {
     const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
-    let gone = 0;
-    const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
+    let gone = 0, lap = 0;
+    // Where each lap ended, on the same metres as the graphs
+    const round = lapsOf(run), full = l.reduce((a, x) => a + x[0], 0), scale = full / (round.reduce((a, x) => a + x[3], 0) || 1), marks = round.length > 1 ? round.map(x => lap += x[3] * scale).slice(0, -1) : [];
+    const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `${marks.length ? `lap ${marks.filter(m => m <= at).length + 1}, ` : ""}at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
     if (run.tread) delete say.pace;
-    return `<div class="charts">${run.tread ? "" : Chart.draw(id("pace"), { soft: true, title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
-      ${Chart.draw(id("heart"), { soft: true, title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
-      ${Chart.draw(id("steps"), { soft: true, title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
-      ${fine ? Chart.draw(id("bounce"), { soft: true, title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average" }) + Chart.draw(id("ground"), { soft: true, title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "average, each step" }) : ""}</div>`;
+    return `<div class="charts">${run.tread ? "" : Chart.draw(id("pace"), { soft: true, marks, title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
+      ${Chart.draw(id("heart"), { soft: true, marks, title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
+      ${Chart.draw(id("steps"), { soft: true, marks, title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
+      ${fine ? Chart.draw(id("bounce"), { soft: true, marks, title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average" }) + Chart.draw(id("ground"), { soft: true, marks, title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "average, each step" }) : ""}</div>`;
   }
   // How far back trends look. Kept on this device only.
   const RANGE = "varv.trends";
