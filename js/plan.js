@@ -53,7 +53,14 @@ const Plan = (() => {
     const why = kick ? `You sprinted the last ${Math.round(end[3] / 10) * 10} m at ${pace(p(end))}.` : h1 && h2 - h1 >= 12 ? `Your heart rate climbed from ${Math.round(h1)} to ${Math.round(h2)}.` : s1 && s2 && s1 - s2 >= 5 ? `Your steps slowed from ${Math.round(s1)} to ${Math.round(s2)} a minute.` : h1 ? `Your heart rate held around ${Math.round(mean(k, x => x[1]))}.` : "";
     const next = hot ? `Start at ${pace(plan.paces.easy)} and stay there.` : far ? "Stop at the plan next time. You can't bank km." : jump >= 25 ? "Keep one pace the whole way." : gap >= 20 ? `Start at ${pace(Math.round((a + 20) / 5) * 5)}. Finish with something left.` : kick && !race ? "Skip the sprint on easy days." : gap <= -12 ? "Pace it like this again." : "More of these.";
     const main = hot ? `Too fast for an easy day: ${pace(all)}, not ${pace(plan.paces.easy)}.` : far ? `Further than planned: ${run.km} km, not ${planned.km}.` : calm && jump < 25 && gap < 20 ? "That's what easy looks like." : "";
-    return main ? { main, why: shape + (kick ? " " + why : ""), next } : { main: shape, why, next };
+    return main ? { main, verdict: true, why: shape + (kick ? " " + why : ""), next } : { main: shape, why, next };
+  }
+  // Shoes: { id: { name, base, since, limit, gone } }. base is what was on them before the log. A run is in the pair picked for it, or else in the pair worn since the latest day.
+  const shoeOf = (run, entry, shoes) => entry?.shoe ?? run.shoe ?? Object.entries(shoes).filter(([, s]) => s.since && s.since <= run.day).sort(([, a], [, b]) => a.since < b.since ? 1 : a.since > b.since ? -1 : a.at < b.at ? 1 : -1)[0]?.[0];
+  function shoeKm(runs, entryOf, shoes) {
+    const km = Object.fromEntries(Object.entries(shoes).map(([id, s]) => [id, s.base || 0]));
+    for (const r of runs) { const id = shoeOf(r, entryOf(r), shoes); if (id in km) km[id] += r.km; }
+    return km;
   }
   // What a graph of a run means, or what to do about it. Never what it shows, and nothing when there is nothing to say.
   // track: [metres, seconds, heart rate, steps, bounce, ground] for each stretch; usual: this runner's averages.
@@ -70,6 +77,6 @@ const Plan = (() => {
     if (usual.ground && mean(l, x => x[5]) - usual.ground >= 15) out.ground = "Heavier feet than usual. That can be tiredness.";
     return out;
   }
-  return { at, iso, plus, remarks, week, pace, kph, days, match, read };
+  return { at, iso, plus, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

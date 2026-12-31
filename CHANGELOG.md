@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 · Shoes and notes (2026-12-31)
+
+What we're testing: whether Varv can hold everything you'd otherwise open Strava for.
+
+**What's new for you**
+- Every run has notes and a grade from 1 to 10, planned or not, old or new.
+- Shoes: km on each pair, how much is left, and which pair each run was in. They are in settings.
+- Your whole 2026 is here, with your own notes and shoes from Strava.
+- Trends show how hard your runs felt.
+
+Known gaps: runs from January to March have distance, time and steps, but no graphs. Wrapped is next.
+
 ## 0.3.0 · The coach and the graphs (2026-12-31)
 
 What we're testing: whether an honest read of each run makes you look forward to the next one.

@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a month or a year), a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.3.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.4.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -20,7 +20,8 @@
       days = Plan.days(plan, done, now, more);
       var extra = runs.filter(r => !used.has(r.id));
     }
-    return { plan, now, days, done, extra, sleep: Store.sleep(), coach: Store.coach(), guide: Guide(plan), more };
+    const slot = Object.fromEntries(Object.entries(done).flatMap(([day, g]) => g.run ? [[g.run.id, day]] : [])), key = run => slot[run.id] || run.id;
+    return { plan, now, days, done, extra, ticks, key, shoes: Store.shoes(), shoeKm: Plan.shoeKm(runs, r => ticks[key(r)], Store.shoes()), sleep: Store.sleep(), coach: Store.coach(), guide: Guide(plan), more };
   }
   const hard = k => ["tempo", "test", "race"].includes(k), tone = x => "k-" + (hard(x.kind) ? "hard" : x.kind === "long" ? "long" : "easy"), aim = (x, plan) => plan.paces[x.kind] || plan.paces.easy, at2 = s => `@ ${pace(s)} (${kph(s)} kph)`;
   const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${x.reps[0]} × ${x.reps[1]} min tempo` : `${x.kind} ${x.km} km`;
@@ -142,6 +143,7 @@
       ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(withHr, beat), fmt: m2, span: .3, note: says.beat })}
       ${Chart.draw("t-heart", { gap: 21, title: "heart rate", points: per(withHr, r => r.hr), fmt: Math.round, span: 30, note: says.heart, line: d.plan.ceiling })}
       ${Chart.draw("t-steps", { gap: 21, title: "steps a minute", points: per(steps, r => r.spm), fmt: Math.round, span: 20, note: says.steps })}
+      ${Chart.draw("t-feel", { gap: 21, title: "how hard it felt", points: runs.map(r => ({ x: t(r.day), y: d.ticks[d.key(r)]?.feel || 0, at: date(r.day) })), fmt: v => Math.round(v) + " of 10", span: 6 })}
       ${Chart.draw("t-sleep", { title: "sleep a night, by week", points: nights, fmt: v => slept(Math.round(v)), span: 120, note: says.sleep })}</div>${foot().replace('<a href="#trends">trends</a>', "")}`;
   }
 
@@ -158,16 +160,21 @@
     const stat = (v, l) => v ? `<div><b>${v}</b><span>${l}</span></div>` : "";
     return `<div class="stats">${stat(clock(run.s), "time")}${stat(pace(run.s / run.km), kph(run.s / run.km) + " kph")}${stat(run.hr, "heart rate")}${stat(night && slept(night.min), "slept")}</div>
       ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
-      ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : `<p class="says">${said.main}</p>${said.why ? `<p>${said.why}</p>` : ""}`}
-      ${coach ? analysis(coach) : said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
-      ${graphs(run, d.plan, run.name ? "race" : x?.kind)}
-      ${run.words ? `<p class="says" style="font-size:1.125rem">“${esc(run.words)}”</p><p class="src" style="margin-top:.2rem">your words</p>` : ""}`;
+      ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : said.verdict ? `<p class="says">${said.main}</p>` : ""}
+      ${coach ? analysis(coach) : run.splits?.length && said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
+      ${graphs(run, d.plan, run.name ? "race" : x?.kind)}`;
   }
   const link = run => /^https:\/\//.test(run.link || "") ? `<a class="out" href="${esc(run.link)}" target="_blank" rel="noopener">open on ${run.link.includes("strava") ? "strava" : "garmin"} ↗</a>` : "";
+  // What only you know about a run: how hard it was, your notes, and the shoes. key is the planned day, or the run's id when it wasn't in the plan.
+  function yours(d, key, run, cls) {
+    const e = d.ticks[key] || {}, on = run && Plan.shoeOf(run, e, d.shoes), pairs = Object.entries(d.shoes).filter(([id, x]) => !x.gone || id === on), worn = d.shoeKm[on], s = d.shoes[on];
+    return `<div class="${cls}"><h3>how hard did it feel?</h3>${feels(key, e)}<h3><label for="tell">notes</label></h3><form id="tell-form" data-day="${esc(key)}"><textarea id="tell" rows="2" maxlength="4000" placeholder="how it went, for you and your coach">${esc(e.note ?? run?.words ?? "")}</textarea><button hidden>save</button></form>
+      ${run && pairs.length ? `<h3>shoes</h3><div class="chips">${pairs.map(([id, x]) => `<button data-shoe="${esc(id)}" data-day="${esc(key)}" aria-pressed="${id === on}">${esc(x.name)}</button>`).join("")}</div>${s && worn > s.limit ? `<p class="src">${Math.round(worn)} km on these. Time to look for a new pair.</p>` : ""}` : ""}</div>`;
+  }
   function runScreen(day) {
     const d = all(), x = d?.days.find(y => y.day === day);
     if (!x) return location.replace("#home");
-    const got = d.done[day], ask = got ? `<div class="${tone(x)}"><h3>how hard did it feel?</h3>${feels(day, got)}<h3><label for="tell">tell the coach</label></h3><form id="tell-form" data-day="${day}"><input id="tell" autocomplete="off" maxlength="300" placeholder="heavy legs, icy, felt great…" value="${esc(got.note || "")}"><button>send</button></form></div>` : "";
+    const got = d.done[day], ask = got ? yours(d, day, got.run, tone(x)) : "";
     app.innerHTML = `${back()}<h1 class="big">${esc(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got?.run ? `, ran ${got.run.km} km` : got ? ", done" : ""}</p>${got ? "" : `<p class="at">${at2(aim(x, d.plan))}</p>`}
       ${got?.run ? measured(got.run, d, x) + ask + link(got.run) : ask}
       <div class="${tone(x)}">${got ? "" : card(x.kind, x, d.guide)}${!got && day <= d.now ? `<button class="do" data-done="${day}"><span>${day < d.now ? "i did run it" : "done"}</span></button>` : ""}${got && !got.run ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, d.guide)}</div>`;
@@ -175,7 +182,7 @@
   function logScreen(id) {
     const d = all(), run = d && Store.runs().find(r => r.id === id);
     if (!run) return location.replace("#home");
-    app.innerHTML = `${back()}<h1 class="big">${run.name ? esc(run.name) : run.km.toFixed(1) + " km"}</h1><p class="sub">${wd(run.day)} ${dm(run.day)} ${run.day.slice(0, 4)}${run.name ? `, ${run.km.toFixed(1)} km` : ""}</p>${measured(run, d)}${link(run)}`;
+    app.innerHTML = `${back()}<h1 class="big">${run.name ? esc(run.name) : run.km.toFixed(1) + " km"}</h1><p class="sub">${wd(run.day)} ${dm(run.day)} ${run.day.slice(0, 4)}${run.name ? `, ${run.km.toFixed(1)} km` : ""}</p>${measured(run, d)}${yours(d, d.key(run), run, "k-easy")}${link(run)}`;
   }
 
   function lookup() {
@@ -204,7 +211,16 @@
       ${VarvTheme.available ? `<div class="s-group">${row("#customize", "customize", Looks.name(VarvTheme))}</div>` : ""}
       <div class="s-group">${row("#sync", "github sync", Store.hasToken() ? "connected" : "not connected")}${row("/", "launchpad", "your other apps")}</div>
       ${plan ? `<p class="s-label">your plan</p><button class="s-row" type="button" data-more="${Store.more() ? "" : 1}"><span>${plan.extra.weekday}<small>an extra easy run each week, from ${dm(plan.extra.from)}</small></span><span class="s-note">${Store.more() ? "open" : "closed"}</span></button>` : ""}
+      ${plan ? row("#shoes", "shoes", esc(Store.shoes()[Plan.shoeOf({ day: today() }, null, Store.shoes())]?.name || "none yet")) : ""}
       <div class="s-group">${row("#versions", `varv ${VERSION}`, "release notes")}${row("#sources", "sources")}</div></div>`;
+  }
+  function shoes() {
+    const d = all();
+    if (!d) return start();
+    const list = Object.entries(d.shoes), on = Plan.shoeOf({ day: d.now }, null, d.shoes), pair = ([id, x]) => { const km = d.shoeKm[id]; return `<div class="pair${x.gone ? " gone" : ""}"><p><b>${esc(x.name)}</b><em>${Math.round(km)} km</em></p>${x.model ? `<small>${esc(x.model)}</small>` : ""}${x.gone ? "" : `<i style="--f:${Math.min(100, km / x.limit * 100)}%"${km > x.limit ? ' class="old"' : ""}></i><p class="act"><span>${km > x.limit ? "time for a new pair" : `about ${Math.round((x.limit - km) / 10) * 10} km left`}</span>${id === on ? "<span>on your feet</span>" : `<button data-wear="${esc(id)}">wear these</button>`}<button data-retire="${esc(id)}">retire</button></p>`}</div>`; };
+    app.innerHTML = `${BACK}<h1 class="heading">shoes</h1><p class="body">New runs go on the pair on your feet. Change it for a single run on that run's page.</p>${list.filter(([, x]) => !x.gone).sort(([a], [b]) => a === on ? -1 : b === on ? 1 : d.shoeKm[b] - d.shoeKm[a]).map(pair).join("")}
+      <h3>a new pair</h3><form id="new-shoe"><input id="shoe-name" maxlength="40" autocomplete="off" placeholder="name" aria-label="name"><input id="shoe-km" inputmode="decimal" autocomplete="off" placeholder="km so far" aria-label="km so far"><button>add</button></form>
+      <p class="src">Shoes last about 500 to 800 km, so Varv counts to 700. A rule of thumb: go by how they feel.</p>${list.some(([, x]) => x.gone) ? `<h3>retired</h3>${list.filter(([, x]) => x.gone).map(pair).join("")}` : ""}`;
   }
   function customize() { if (!VarvTheme.available) return settings(); app.innerHTML = `<div class="settings">${BACK}<h1 class="heading">customize</h1><div id="looks"></div></div>`; Looks.show($("#looks"), VarvTheme); }
   function sources() {
@@ -239,7 +255,8 @@
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, trends, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen })[kind](id); else ({ timeline: () => monthScreen(), lookup, trends, shoes, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else if (hash === "timeline" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
   }
   const toToday = smooth => { const e = $(".r.now"); if (e) scrollTo({ top: e.getBoundingClientRect().top + scrollY - innerHeight * .4, behavior: smooth ? "smooth" : "auto" }); };
@@ -254,7 +271,7 @@
     looking = ""; quietly();
   }
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (document.activeElement?.id !== "tell" && /^(home|timeline|trends|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (!/^(tell|shoe-)/.test(document.activeElement?.id || "") && /^(home|timeline|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|month-)/.test(location.hash)) spots[location.hash.slice(1)] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
@@ -263,7 +280,10 @@
     if (!s) return;
     if (s.done) { b.disabled = true; b.classList.add("on"); b.firstElementChild.textContent = "✓"; setTimeout(() => { Store.tick(s.done, true); if (location.hash.startsWith("#run-") && s.done === today()) location.hash = "#home"; else route(true); if (s.done >= plus(today(), -1)) look(s.done); }, 800); }
     else if (s.undo) { Store.tick(s.undo, false); route(true); }
-    else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => { if (s.day >= plus(today(), -3)) look(s.day); }); route(true); }
+    else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => lately(s.day) && look(s.day)); route(true); }
+    else if (s.shoe) { Store.wore(s.day, s.shoe); route(true); }
+    else if (s.wear) { Store.shoe(s.wear, { since: today(), gone: false }); route(true); }
+    else if (s.retire) { Store.shoe(s.retire, { gone: true, since: "" }); route(true); }
     else if (s.slept) { Store.slept(s.day, Number(s.slept)); route(true); }
     else if ("more" in s) { Store.setMore(!!s.more); route(true); }
     else if ("flip" in s) { mill = !mill; route(true); }
@@ -272,7 +292,12 @@
     else if (s.sec) { secs = Math.max(150, Math.min(1200, secs + Number(s.sec))); kmh = 3600 / secs; route(true); }
     else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
   });
-  app.addEventListener("submit", e => { if (e.target.id !== "tell-form") return; e.preventDefault(); const { day } = e.target.dataset, text = $("#tell").value.trim(); $("#tell").blur(); if (!text) return; $("#tell-form button").textContent = "sent"; Store.note(day, text).then(() => { if (day >= plus(today(), -3)) look(day); }); });
+  const lately = key => /^\d{4}-/.test(key) && key >= plus(today(), -3);
+  app.addEventListener("submit", e => {
+    if (e.target.id === "tell-form") { e.preventDefault(); const { day } = e.target.dataset, text = $("#tell").value.trim(); $("#tell").blur(); $("#tell-form button").textContent = "saved"; Store.note(day, text).then(() => lately(day) && look(day)); }
+    if (e.target.id === "new-shoe") { e.preventDefault(); const name = $("#shoe-name").value.trim(), km = parseFloat($("#shoe-km").value.replace(",", ".")) || 0; if (!name) return $("#shoe-name").focus(); Store.shoe("s" + Date.now(), { name, base: Math.max(0, km), since: today(), limit: 700 }); route(true); }
+  });
+  addEventListener("input", e => { if (e.target.id === "tell") { const b = $("#tell-form button"); b.hidden = false; b.textContent = "save"; e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; } });
   addEventListener("hashchange", () => route());
   route();
   const refresh = () => Store.hasToken() && Store.sync().then(quietly).catch(() => {});

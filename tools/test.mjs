@@ -38,6 +38,10 @@ assert.deepEqual(says(flat), { pace: "You own this pace.", heart: "This is where
 assert.match(says(flat, { bounce: 7.9, ground: 280 }).bounce, /low ceiling/); assert.equal(says(gears, {}, "tempo").pace, undefined); assert.equal(says(gears, {}, "race").heart, undefined); assert.deepEqual(says([]), {});
 for (const l of [flat, gears, fade]) assert.doesNotMatch(Object.values(says(l, { bounce: 7, ground: 200 })).join(" "), /\d/, "a remark says what it means, not what it shows");
 
+const shoes = { a: { since: "2030-01-01", base: 10, at: "1" }, b: { since: "2030-01-10", base: 0, at: "2" }, c: { base: 5, at: "1" } }, worn = [{ id: 1, day: "2030-01-05", km: 5 }, { id: 2, day: "2030-01-10", km: 7 }, { id: 3, day: "2030-01-11", km: 2, shoe: "c" }, { id: 4, day: "2030-01-12", km: 1 }];
+assert.deepEqual(Plan.shoeKm(worn, x => x.id === 4 ? { shoe: "a" } : null, shoes), { a: 16, b: 7, c: 7 });
+assert.equal(Store.merge({ shoes }, { shoes: { a: { base: 1, at: "2" } } }).shoes.a.base, 1);
+
 const guide = Guide(plan);
 for (const [id, g] of Object.entries(guide.kinds)) for (const x of [null, days.find(d => d.kind === id)]) { assert.ok(g.quick(x || null).rows.length && g.steps(x || null).every(s => s.length === 3), id); assert.doesNotMatch(JSON.stringify([g.quick(x || null), g.steps(x || null), g.trap, g.watch]), /undefined|NaN/, id); }
 const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, changedAt: "2" }, two = { done: { a: { on: false, at: "3" } }, more: { on: true, at: "1" }, changedAt: "3" };
