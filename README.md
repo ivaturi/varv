@@ -18,6 +18,7 @@ Run locally: `python3 -m http.server` and open it in a browser. The themes come 
 - `js/store.js`: the ticks on this device, and the sync. The token is under `varv.repo.token`.
 - `js/app.js`: the screens. `js/theme.js`: the theme, the texture, the typeface and light or dark.
 - New runs and sleep are fetched from Garmin by a job in `varv-log`. "done" starts it; it also runs a few times a day.
+- `coach.json` comes from the same job, which asks Claude and uses `js/plan.js` from here, so the coach and the app agree on the plan.
 - For a new version, change the number in `js/app.js`, `index.html` and `CHANGELOG.md`; the test checks that they agree.
 
 A push to `main` runs the test and deploys.

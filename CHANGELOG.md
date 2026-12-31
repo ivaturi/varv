@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 · The coach (2026-12-31)
+
+What we're testing: whether one honest line after a run, and one thing to do next time, makes you look forward to the next one.
+
+**What's new for you**
+- After each run the coach says what mattered, why, and one thing for next time.
+- That one thing waits on the main page when the next run comes up.
+- When a week is over, the coach looks at the pattern. It is on the timeline, under Sunday.
+- Say how hard the run felt right after "done", and tell the coach anything else in your own words.
+- When Garmin says you slept very little, Varv asks if that's right.
+
+Known gaps: the coach needs an Anthropic API key in the private repo. Without it, the fixed rules speak as before. It can't change the plan, only advise.
+
 ## 0.2.0 · Every day of the month (2026-12-31)
 
 What we're testing: whether seeing the days you didn't run, without a word about them, brings you back sooner.

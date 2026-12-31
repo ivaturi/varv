@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a month or a year), a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.2.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.3.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -16,15 +16,17 @@
     let days = Plan.days(plan, {}, plan.start, more), done = {};
     for (let i = 0; i < 2; i++) {
       const { by, used } = Plan.match(days, runs);
-      done = Object.fromEntries(days.flatMap(x => { const t = ticks[x.day], r = by[x.day]; return r ? [[x.day, { run: r, km: r.km, feel: t?.feel }]] : t?.on ? [[x.day, { feel: t.feel }]] : []; }));
+      done = Object.fromEntries(days.flatMap(x => { const t = ticks[x.day], r = by[x.day]; return r ? [[x.day, { run: r, km: r.km, feel: t?.feel, note: t?.note }]] : t?.on ? [[x.day, { feel: t.feel, note: t.note }]] : []; }));
       days = Plan.days(plan, done, now, more);
       var extra = runs.filter(r => !used.has(r.id));
     }
-    return { plan, now, days, done, extra, sleep: Store.sleep(), guide: Guide(plan), more };
+    return { plan, now, days, done, extra, sleep: Store.sleep(), coach: Store.coach(), guide: Guide(plan), more };
   }
   const hard = k => ["tempo", "test", "race"].includes(k), tone = x => "k-" + (hard(x.kind) ? "hard" : x.kind === "long" ? "long" : "easy"), aim = (x, plan) => plan.paces[x.kind] || plan.paces.easy, at2 = s => `@ ${pace(s)} (${kph(s)} kph)`;
   const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${x.reps[0]} × ${x.reps[1]} min tempo` : `${x.kind} ${x.km} km`;
   const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.week <= plan.walkWeeks && x.kind === "easy" ? "Jog 5, walk 1. Slow enough to talk." : "Slow enough to talk.";
+  // What the coach said to do on this run, after the one before
+  const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.next || "");
   const heat = (h, plan) => !h ? "k-easy" : h > plan.zones[2] ? "k-hard" : h > plan.ceiling + 4 ? "k-long" : "k-easy";
 
   function home() {
@@ -36,9 +38,10 @@
     const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, ran = got?.run, big = ran ? +ran.km.toFixed(1) : x.reps ? x.reps.join("×") : x.km;
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
       <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${x.reps && !ran ? "min" : "km"}</span><em>${x.kind}</em></a>
-      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p><p class="sub">${got.run ? "" : looking || "your run shows here once garmin has it"}</p>${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
-        : `<p class="at">${at2(aim(x, plan))}</p><p class="sub">${line(x, plan)}</p>${x.day === now ? `<button class="do" data-done="${x.day}"><span>done</span></button>` : ""}`}</section>${foot()}`;
+      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : "your run shows here once garmin has it")}</p>${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
+        : `<p class="at">${at2(aim(x, plan))}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? `<button class="do" data-done="${x.day}"><span>done</span></button>` : ""}`}</section>${foot()}`;
   }
+  const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
   const foot = () => `<nav class="foot"><div><a href="#timeline">timeline</a><a href="#lookup">look up</a></div></nav>`;
   function start() {
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">Your plan and your runs are in your private repo on GitHub. Connect it once on this device.</p><a class="do" href="#sync" style="line-height:64px"><span>connect</span></a></section>`;
@@ -65,7 +68,9 @@
         const inside = `${i ? "<span></span>" : date}<span>${bar}</span><em>${show === "sleep" ? night && !i ? slept(night.min) : "" : y ? label(y) : ""}</em>`;
         return `${y ? `<a class="${cls}${y.ok ? " ok" : ""}" href="${y.x ? "#run-" + day : "#log-" + y.run.id}">${inside}</a>` : `<div class="${cls}">${inside}</div>`}${name && show !== "sleep" ? `<p class="named">${esc(name)}</p>` : ""}`; };
       if (w === 1 || day.endsWith("-01")) h += `<p class="week">week ${Plan.week(day)}</p>`;
+      const said = w === 0 && d.coach.weeks[plus(day, -6)];
       h += runs.length ? runs.map(line).join("") : line(null, 0);
+      if (said) h += `<div class="mark coach"><b>${esc(said.head)}</b> ${esc(said.why)} ${esc(said.next)}</div>`;
       if (day === plan.extra.checkpoint) {
         const upTo = days.filter(y => y.week > 0 && y.day <= day), n = upTo.filter(y => done[y.day]).length;
         h += `<p class="mark">${more ? `${plan.extra.weekday} are open.` : n === upTo.length ? `All ${n} done, kept easy, nothing hurting?<br><button data-more="1">open ${plan.extra.weekday}</button>` : `${n ? `${n} of ${upTo.length} done. ` : ""}Do all ${upTo.length} and ${plan.extra.weekday} open.`}</p>`;
@@ -93,12 +98,13 @@
 
   // A run that was measured: the numbers, what they say, its shape.
   function measured(run, d, x) {
-    const said = Plan.read(run, { planned: x, plan: d.plan }), k = run.splits || [], night = d.sleep[run.day], top = d.plan.zones[2], best = Math.min(...k.filter(x => x[3] >= 100).map(x => x[0] / x[3] * 1000));
+    const coach = d.coach.runs[run.id], said = coach ? { main: esc(coach.head), why: esc(coach.why), next: esc(coach.next) } : Plan.read(run, { planned: x, plan: d.plan }), k = run.splits || [], night = d.sleep[run.day], top = d.plan.zones[2], best = Math.min(...k.filter(x => x[3] >= 100).map(x => x[0] / x[3] * 1000));
     const stat = (v, l) => v ? `<div><b>${v}</b><span>${l}</span></div>` : "";
     return `<div class="stats">${stat(clock(run.s), "time")}${stat(pace(run.s / run.km), kph(run.s / run.km) + " kph")}${stat(run.hr, "heart rate")}${stat(night && slept(night.min), "slept")}</div>
+      ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
       <p class="says">${said.main}</p>${said.why ? `<p>${said.why}</p>` : ""}
       ${k.length ? `<div class="kms" role="img" aria-label="speed through the run">${k.map(([s, h, , m]) => `<i class="${h > top ? "hot" : ""}" style="flex:${m};height:${Math.max(20, Math.min(100, 100 - (s / m * 1000 - best) / 3))}%"></i>`).join("")}</div><p class="ends"><span>start</span><span>taller is faster, coral is heart rate over ${top}</span><span>end</span></p>` : ""}
-      ${said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
+      ${said.next ? `<h3>${coach ? "next time" : "try this"}</h3><p>${said.next}</p>` : ""}${coach ? `<p class="src">from your coach, Claude</p>` : ""}
       ${run.stride || run.spm ? `<h3>your form</h3><div class="stats" style="margin-top:.4rem">${stat(run.spm, "steps a minute")}${stat(run.stride && run.stride + " m", "stride")}${stat(run.bounce && run.bounce + " cm", "bounce")}${stat(run.ground && run.ground + " ms", "on the ground")}</div>` : ""}
       ${run.words ? `<p class="says" style="font-size:1.125rem">“${esc(run.words)}”</p><p class="src" style="margin-top:.2rem">your words</p>` : ""}`;
   }
@@ -106,7 +112,7 @@
   function runScreen(day) {
     const d = all(), x = d?.days.find(y => y.day === day);
     if (!x) return location.replace("#home");
-    const got = d.done[day], ask = got ? `<div class="${tone(x)}"><h3>how hard did it feel?</h3><div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div></div>` : "";
+    const got = d.done[day], ask = got ? `<div class="${tone(x)}"><h3>how hard did it feel?</h3>${feels(day, got)}<h3><label for="tell">tell the coach</label></h3><form id="tell-form" data-day="${day}"><input id="tell" autocomplete="off" maxlength="300" placeholder="heavy legs, icy, felt great…" value="${esc(got.note || "")}"><button>send</button></form></div>` : "";
     app.innerHTML = `${back()}<h1 class="big">${esc(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got?.run ? `, ran ${got.run.km} km` : got ? ", done" : ""}</p>${got ? "" : `<p class="at">${at2(aim(x, d.plan))}</p>`}
       ${got?.run ? measured(got.run, d, x) + ask + link(got.run) : ask}
       <div class="${tone(x)}">${got ? "" : card(x.kind, x, d.guide)}${!got && day <= d.now ? `<button class="do" data-done="${day}"><span>${day < d.now ? "i did run it" : "done"}</span></button>` : ""}${got && !got.run ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, d.guide)}</div>`;
@@ -150,13 +156,13 @@
     app.innerHTML = `<div class="settings">${BACK}<h1 class="heading">sources</h1>
       <p class="s-print">Much of the training advice follows <a href="https://fellrnr.com/wiki/Main_Page" target="_blank" rel="noopener">Fellrnr</a>, in Varv's own words. The page says where each part comes from, and what is only a rule of thumb.</p>
       <p class="s-print">The advice on steps follows <a href="https://pubmed.ncbi.nlm.nih.gov/20581720/" target="_blank" rel="noopener">Heiderscheit and others</a>. None of this is medical advice.</p>
-      <p class="s-print">New runs and sleep come from Garmin, for personal use, through a job in your own private repo. Varv isn't connected with Garmin or Strava.</p>
+      <p class="s-print">New runs and sleep come from Garmin, for personal use, through a job in your own private repo. The coach is Claude, asked by the same job. It gets your Garmin runs, sleep, plan and what you tell it, and nothing from Strava. Its advice is judgment, not medicine. Varv isn't connected with Garmin or Strava.</p>
       <p class="s-print">The <a href="https://github.com/ivaturi/varv" target="_blank" rel="noopener">code</a> is MIT licensed. The typefaces are <a href="/fonts/Lora-OFL.txt">Lora</a>, <a href="/fonts/SpaceGrotesk-OFL.txt">Space Grotesk</a> and <a href="fonts/Inter-OFL.txt">Inter</a> (SIL Open Font License).</p>
       <p class="s-print">Nothing you do here is counted, or sent anywhere except to your own GitHub.</p></div>`;
   }
   function syncScreen(message = "") {
     const on = Store.hasToken(), last = Store.lastSync();
-    app.innerHTML = `${BACK}<form id="connect"><h1 class="heading">github sync</h1><div class="body">${on ? `<p>Your plan, runs, sleep and ticks are in <a href="https://github.com/${Store.REPO}" target="_blank" rel="noopener">varv-log</a>, your private repo. Varv syncs when you open it and when you tick a run.</p><p>${last ? `Last synced ${new Date(last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "Not synced yet."}</p>`
+    app.innerHTML = `${BACK}<form id="connect"><h1 class="heading">github sync</h1><div class="body">${on ? `<p>Your plan, runs, sleep, ticks and the coach's notes are in <a href="https://github.com/${Store.REPO}" target="_blank" rel="noopener">varv-log</a>, your private repo. Varv syncs when you open it and when you tick a run.</p><p>${last ? `Last synced ${new Date(last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "Not synced yet."}</p>`
       : `<ol class="how"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token on GitHub</a>.</li><li>Under “Repository access”, pick “Only select repositories”, then varv-log.</li><li>Under “Permissions”, give it Contents: read and write, and Actions: read and write.</li><li>Copy it and paste it here, once on each device.</li></ol><input id="token" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="GitHub token">`}
       <p class="message" role="status">${esc(message)}</p></div><div class="row">${on ? `<button type="button" id="off" class="quiet">disconnect from github sync</button><button type="button" id="now" class="main">sync now</button>` : `<span></span><button class="main">connect &nbsp;→</button>`}</div></form>`;
     const why = e => e.status === 0 ? "Couldn't reach GitHub. Check that you're online and try again." : e.status === 401 ? "GitHub didn't accept that token. Check that you copied all of it." : e.status === 403 || e.status === 404 ? "That token can't open varv-log. It needs that repository, with Contents: read and write." : "GitHub had a problem. Try again in a while.";
@@ -183,14 +189,17 @@
   }
   const toToday = smooth => { const e = $(".r.now"); if (e) scrollTo({ top: e.getBoundingClientRect().top + scrollY - innerHeight * .4, behavior: smooth ? "smooth" : "auto" }); };
   // After "done": GitHub's job asks Garmin, which takes a minute or two.
+  let round = 0;
   async function look(day) {
+    const mine = ++round;   // a later tap takes over from an earlier one
     if (!Store.hasToken() || !await Store.fetchRun()) return;
-    looking = "looking for your run on garmin…"; quietly();
-    for (const wait of [50, 30, 45, 60, 90]) { await new Promise(r => setTimeout(r, wait * 1000)); await Store.sync().catch(() => {}); if (all()?.done[day]?.run) break; }
+    looking = all()?.done[day]?.run ? "your coach is reading it…" : "looking for your run on garmin…"; quietly();
+    const before = Store.coach().runs[all()?.done[day]?.run?.id]?.at;
+    for (const wait of [50, 30, 45, 60, 90]) { await new Promise(r => setTimeout(r, wait * 1000)); await Store.sync().catch(() => {}); if (mine !== round) return; const run = all()?.done[day]?.run, at = Store.coach().runs[run?.id]?.at; if (run) looking = "your coach is reading it…"; if (run && at !== before) break; quietly(); }
     looking = ""; quietly();
   }
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (/^(home|timeline|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (document.activeElement?.id !== "tell" && /^(home|timeline|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|month-)/.test(location.hash)) spots[location.hash.slice(1)] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
@@ -199,7 +208,8 @@
     if (!s) return;
     if (s.done) { b.disabled = true; b.classList.add("on"); b.firstElementChild.textContent = "✓"; setTimeout(() => { Store.tick(s.done, true); if (location.hash.startsWith("#run-") && s.done === today()) location.hash = "#home"; else route(true); if (s.done >= plus(today(), -1)) look(s.done); }, 800); }
     else if (s.undo) { Store.tick(s.undo, false); route(true); }
-    else if (s.feel) { Store.feel(s.day, Number(s.feel)); route(true); }
+    else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => { if (s.day >= plus(today(), -3)) look(s.day); }); route(true); }
+    else if (s.slept) { Store.slept(s.day, Number(s.slept)); route(true); }
     else if ("more" in s) { Store.setMore(!!s.more); route(true); }
     else if ("flip" in s) { mill = !mill; route(true); }
     else if (s.show) { show = s.show; route(true); }
@@ -207,6 +217,7 @@
     else if (s.sec) { secs = Math.max(150, Math.min(1200, secs + Number(s.sec))); kmh = 3600 / secs; route(true); }
     else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
   });
+  app.addEventListener("submit", e => { if (e.target.id !== "tell-form") return; e.preventDefault(); const { day } = e.target.dataset, text = $("#tell").value.trim(); $("#tell").blur(); if (!text) return; $("#tell-form button").textContent = "sent"; Store.note(day, text).then(() => { if (day >= plus(today(), -3)) look(day); }); });
   addEventListener("hashchange", () => route());
   route();
   const refresh = () => Store.hasToken() && Store.sync().then(quietly).catch(() => {});

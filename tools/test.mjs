@@ -36,6 +36,7 @@ const guide = Guide(plan);
 for (const [id, g] of Object.entries(guide.kinds)) for (const x of [null, days.find(d => d.kind === id)]) { assert.ok(g.quick(x || null).rows.length && g.steps(x || null).every(s => s.length === 3), id); assert.doesNotMatch(JSON.stringify([g.quick(x || null), g.steps(x || null), g.trap, g.watch]), /undefined|NaN/, id); }
 const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, changedAt: "2" }, two = { done: { a: { on: false, at: "3" } }, more: { on: true, at: "1" }, changedAt: "3" };
 assert.deepEqual(Store.merge(one, two), Store.merge(two, one)); assert.equal(Store.merge(one, two).done.a.on, false);
+assert.deepEqual(Store.merge({ sleep: { a: { min: 1, at: "1" } } }, { sleep: { a: { min: 2, at: "2" } } }).sleep.a.min, 2);
 
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
 assert.deepEqual([...new Set(text("index.html").match(/\?v=[\d.]+/g))], [`?v=${version}`]);
