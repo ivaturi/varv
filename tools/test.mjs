@@ -27,6 +27,21 @@ const own = (weeks, runs = {}, done = {}, now = "2030-01-01") => Plan.days(plan,
 assert.deepEqual(own({}), Plan.days(plan, {}, "2030-01-01")); assert.equal(wk(own({ "2030-01-07": { days: [1, 3, 6] } }), 1), "t8e3 t10e3 s13l5"); assert.equal(wk(own({ "2030-01-21": { days: [0, 4, 5] } }), 3), "m21t4x3 f25e3 s26l7", "the hard run keeps away from the long one"); assert.equal(wk(own({ "2030-02-11": { days: [1, 4, 6] } }), 6), "t12e3 s16r10", "the race stays where it is, with a rest day before it");
 assert.equal(wk(own({}, { "2030-01-08": { kind: "intervals", reps: [5, 3] }, "2030-01-09": { rest: true } }), 1), "m7e3 t8i5x3 s12l5"); assert.equal(own({}, { "2030-01-12": { rest: true } }).find(x => x.day === "2030-01-19").km, 5, "without its long run, the week comes back"); assert.equal(own({}, { "2030-01-12": { rest: true }, "2030-01-11": { kind: "long", km: 5 } }).find(x => x.day === "2030-01-19").km, 6, "moved to friday, it counts"); assert.equal(own({}, { "2030-01-12": { rest: true, }, }, {}).length, own({}).length - 1);
 
+// A plan made in the app: it ends on the race, grows gently, and gives every week the days you picked
+const Make = require("../js/make.js"), make = o => Make.plan({ now: "2029-12-31", days: [1, 3, 5], level: "some", km: 4, min: 32, ...o }), race = { kind: "event", id: "e1", name: "the race", km: 10 };
+for (const level of ["none", "some", "weekly"]) for (const km of [5, 10, 21.1, 42.2]) for (const picks of [[5], [1, 5], [1, 3, 5], [0, 1, 3, 5, 6]]) for (let w = 0; w < 40; w += 3) {
+  const day = Plan.plus("2030-01-01", w * 7 + 5), { plan: p, error } = make({ goal: { ...race, km, day }, level, days: picks }); assert(!error);
+  const l = Plan.days(p, {}, "2029-12-31", {}), own_ = l.filter(x => x.kind !== "race"); assert.equal(l.at(-1).kind, "race"); assert.equal(l.at(-1).day, day); assert(own_.every(x => x.km > 0 && picks.includes((Plan.at(x.day).getDay() + 6) % 7)));
+  p.normal.slice(0, -2).reduce((far, r) => { assert(r[3] <= Math.max(far * 1.1, far + .5) + .5, `${far} to ${r[3]}`); return Math.max(far, r[3]); }, p.normal[0][3]);
+}
+const first5 = make({ goal: { kind: "distance", km: 5 }, level: "none", days: [1, 5] }).plan, all5 = Plan.days(first5, {}, "2029-12-31", {});
+assert.equal(all5.at(-1).km, 5); assert.deepEqual(all5[0].walk, [1, 2]); assert(Plan.days(first5, {}, "2030-02-01", {}).at(-1).day > all5.at(-1).day, "weeks without a run make it longer, not harder"); assert.equal(Plan.days(first5, {}, "2030-02-01", {}).at(-1).km, 5);
+assert(make({ goal: { ...race, day: "2030-01-05" }, now: "2030-01-02" }).error); assert(make({ goal: { ...race, km: 42.2, day: "2030-02-10" } }).short); assert(!make({ goal: { ...race, day: "2030-05-12" } }).short);
+// Guessed paces settle after three calm runs. A new target moves the race, not the easy runs.
+const calm = [500, 520, 510].map((p, i) => ({ id: "m" + i, day: "2030-01-0" + (i + 1), km: 4, s: p * 4 })); assert.equal(Plan.tune(first5, calm.slice(1)).guess, true); assert.equal(Plan.tune(first5, calm).guess, undefined); assert.equal(Plan.tune(first5, calm).paces.easy, 510); assert.equal(Plan.tune(first5, calm, () => 9).guess, true);
+assert.equal(Plan.target(plan, 330), plan); const faster = Plan.target(plan, 300); assert.equal(faster.race.goal, "50:00"); assert.equal(faster.paces.easy, 480); assert(faster.paces.race < 300 && faster.paces.test < 350);
+for (const p of [first5, make({ goal: { ...race, day: "2030-05-12" } }).plan, make({ goal: { kind: "keep" } }).plan]) { const g = Guide(p); for (const [id, k] of Object.entries(g.kinds)) for (const x of [null, { km: 4, week: 1 }, { km: 4, week: 1, walk: [1, 2] }]) assert(!/undefined|NaN|null/.test(JSON.stringify([k.quick(x).rows, k.quick(x).cue, k.steps(x), k.watch, k.from]).replace(/,null|null,/g, "")), id); assert(!/undefined|NaN/.test(JSON.stringify(g.notes))); }
+
 const days = Plan.days(plan, {}, "2030-01-01"), run = (id, day, km = 3) => ({ id, day, km });
 assert.equal(Plan.match(days, [run("a", "2030-01-08")]).by["2030-01-07"].id, "a", "a day late still counts");
 assert.deepEqual([...Plan.match(days, [run("a", "2029-12-01")]).used], []);

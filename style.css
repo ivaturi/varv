@@ -138,6 +138,9 @@ html.reading, html.reading *, .chart, .chart * { -webkit-user-select: none; user
 
 /* Sync and versions */
 .body { margin-top: .8rem; line-height: 1.6; color: var(--soft); } .body p + p { margin-top: .8rem; } .body a, .body .message { color: var(--ink); } .body a { text-decoration: underline 1px; text-underline-offset: .3em; }
+.opts { margin-top: 1rem; } .opt { display: block; width: 100%; min-height: 60px; padding: .65rem 0; } .opt b { display: block; font: 600 1.5rem/1.3 var(--title); letter-spacing: -.02em; color: var(--soft); } .opt small { font-size: .9375rem; color: var(--soft); } .opt[aria-pressed=true] b { color: var(--c); } .opts .chips { margin: .2rem 0 .6rem; }
+.three.duo { grid-template-columns: 1fr 1fr; margin: .8rem 0 1.2rem; } .three.duo label { min-width: 0; } .three.duo input { min-width: 0; font-size: 1.6rem; } .three.duo input[type=date] { height: 2.1rem; font-size: 1.125rem; letter-spacing: 0; -webkit-appearance: none; appearance: none; } .when input { border: 0; background: none; color: var(--soft); font: inherit; min-height: 44px; } #add-form .three input { font-size: 2.6rem; } #add-form .three { margin-bottom: 2rem; }
+.grid.seven { grid-template-columns: repeat(7, 1fr); margin-top: 1.4rem; } .s-back { min-height: 44px; margin-right: auto; } .says + p + .sub { margin-top: 1rem; } a.do { display: grid; place-items: center; }
 .how { margin: .8rem 0 0 1.2rem; } .how li { margin: .4rem 0; padding-left: .3rem; }
 #token { width: 100%; min-height: 48px; margin-top: .8rem; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: var(--ink); font: inherit; }
 .message:empty { display: none; }

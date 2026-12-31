@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 · Varv for anyone (2026-12-31)
+
+What we're testing: whether someone without a watch, and without a plan written for them, gets to a first run in a couple of minutes.
+
+**What's new for you**
+- Make a new plan: for an event, for a distance, or just to keep running. Three questions, and you see how long it is before you say yes. You can always go back to your first plan.
+- Change the target of any event, also the one you're training for. The race pace and the 10 km test follow. Your easy runs stay.
+- Put a shorter event into the plan you're on.
+- Type in a run: km, time and how hard it felt. For when you forget your watch, or don't have one.
+- Anyone can use Varv with a private repo and a token of their own, or start without and connect later.
+
+Known gaps: a plan made in the app grows by rules of thumb, and it never plans a 10 km test. The coach only knows runs from Garmin.
+
 ## 0.7.1 · The colon comes by itself (2026-12-31)
 
 What we're testing: nothing new, this puts something right.

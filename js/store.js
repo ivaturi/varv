@@ -1,40 +1,42 @@
 // What you ticked, on this device always and in a private GitHub repository when a token is set. The plan, the runs and the sleep only come from there.
 //
-// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, and runs, the runs you set yourself, by day. The newest `at` wins, so two devices add up.
+// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, runs, the runs you set yourself, by day, log, runs you typed in, by id, and plan, one made in the app, which goes before plan.json. The newest `at` wins, so two devices add up.
 // "varv.saved.v1" is the last copy of the repository's files, so that the app opens without a network. runs.json, sleep.json and coach.json are written by the repository's own job.
 const Store = (() => {
-  const REPO = "ivaturi/varv-log", JOB = "garmin.yml";
+  // The repository is the one that the token opens. A device that was connected before that was asked keeps the first one.
+  let REPO = localStorage.getItem("varv.repo.name") || "ivaturi/varv-log"; const NAME = "varv.repo.name", JOB = "garmin.yml";
   const NS = "varv.", KEY = NS + "progress.v1", SAVED = NS + "saved.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced";
   const FILES = { "plan.json": "plan", "runs.json": "runs", "sleep.json": "sleep", "coach.json": "coach", "shoes.json": "shoes", "events.json": "events", "progress.json": "progress" };
   const get = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }, set = (key, v) => localStorage.setItem(key, JSON.stringify(v));
-  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, weeks: { ...p?.weeks }, runs: { ...p?.runs }, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
+  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, weeks: { ...p?.weeks }, runs: { ...p?.runs }, log: { ...p?.log }, plan: p?.plan || null, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
   const newest = (a, b) => !a ? b : !b ? a : b.at > a.at ? b : a;
   function merge(a, b) {
-    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events }, weeks = { ...x.weeks }, runs = { ...x.runs };
+    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events }, weeks = { ...x.weeks }, runs = { ...x.runs }, log = { ...x.log };
     for (const [day, d] of Object.entries(y.done)) done[day] = newest(done[day], d);
     for (const [day, d] of Object.entries(y.sleep)) sleep[day] = newest(sleep[day], d);
     for (const [id, s] of Object.entries(y.shoes)) shoes[id] = newest(shoes[id], s);
     for (const [id, s] of Object.entries(y.events)) events[id] = newest(events[id], s);
     for (const [id, s] of Object.entries(y.weeks)) weeks[id] = newest(weeks[id], s);
     for (const [id, s] of Object.entries(y.runs)) runs[id] = newest(runs[id], s);
-    return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
+    for (const [id, s] of Object.entries(y.log)) log[id] = newest(log[id], s);
+    return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, log, plan: newest(x.plan, y.plan), changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
   }
-  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1))]);
+  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs, p.log].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)), p.plan?.at]);
   function change(fn) { const p = load(), at = new Date().toISOString(); fn(p, at); p.changedAt = at; set(KEY, p); return sync().catch(() => {}); }
 
   const token = () => localStorage.getItem(TOKEN);
-  async function gh(path, { method = "GET", body, raw } = {}) {
+  async function gh(path, { method = "GET", body, raw, repo = REPO } = {}) {
     let res;
-    try { res = await fetch(`https://api.github.com/repos/${REPO}${path}`, { method, cache: "no-store", body: body && JSON.stringify(body), headers: { Authorization: "Bearer " + token(), Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" } }); }
+    try { res = await fetch(`https://api.github.com${repo && "/repos/" + repo}${path}`, { method, cache: "no-store", body: body && JSON.stringify(body), headers: { Authorization: "Bearer " + token(), Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" } }); }
     catch (e) { throw Object.assign(new Error("offline"), { status: 0 }); }
     if (!res.ok) throw Object.assign(new Error("GitHub " + res.status), { status: res.status });
     return res.status === 204 ? null : raw ? res.text() : res.json();
   }
   const base64 = s => { let out = ""; for (const b of new TextEncoder().encode(s)) out += String.fromCharCode(b); return btoa(out); };
   async function run(again = true) {
-    const { tree } = await gh("/git/trees/HEAD"), saved = get(SAVED), shas = { ...saved.shas };
+    // 409 is a repository with nothing in it yet. The first save fills it.
+    const { tree } = await gh("/git/trees/HEAD").catch(e => { if (e.status === 409) return { tree: [] }; throw e; }), saved = get(SAVED), shas = { ...saved.shas };
     for (const { path, sha } of tree) if (FILES[path] && shas[path] !== sha) { saved[FILES[path]] = JSON.parse(await gh("/git/blobs/" + sha, { raw: true })); shas[path] = sha; }
-    if (!saved.plan) throw Object.assign(new Error("no plan"), { status: 404 });
     const mine = merge(load(), saved.progress);
     set(KEY, mine);
     if (text(mine) !== text(normal(saved.progress))) {
@@ -47,6 +49,10 @@ const Store = (() => {
     localStorage.setItem(SYNCED, new Date().toISOString());
   }
   // The plan's race is the first event. The rest are those in events.json, with what was changed in the app on top.
+  // A plan made in the app goes first, with the target you gave its race
+  const made = () => { const p = load().plan; return p && !p.none ? p.plan : null; }, raceId = p => p?.race ? p.race.event || "plan" : "";
+  function plan() { const p = made() || get(SAVED).plan; return p && Plan.target(p, load().events[raceId(p)]?.pace); }
+  const planId = () => made()?.id || "", mineNow = o => Object.fromEntries(Object.entries(o).filter(([, x]) => (x.plan || "") === planId()));
   function events() {
     const { plan, events: old } = get(SAVED), out = { ...old }, r = plan?.race;
     if (r) out.plan = { name: r.name, day: r.day, km: r.km, pace: Plan.duration(r.goal, r.km) / r.km, status: "in" };
@@ -55,7 +61,10 @@ const Store = (() => {
   }
   // A run gets the real distance of the treadmill, and the name of the event it was.
   function runs() {
-    const { done } = load(), list = (get(SAVED).runs?.runs || []).map(r => Plan.adjust(r, done[r.id])), names = {};
+    const { done, log } = load(), watch = (get(SAVED).runs?.runs || []).map(r => Plan.adjust(r, done[r.id])), names = {};
+    // A run you typed in steps aside when the watch has the same one
+    const typed = Object.entries(log).filter(([, r]) => !r.gone && !watch.some(w => w.day === r.day && Math.abs(w.km - r.km) <= Math.max(.5, w.km * .2))).map(([id, r]) => ({ id, day: r.day, km: r.km, s: r.s, typed: true }));
+    const list = typed.length ? [...watch, ...typed].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0) : watch;
     for (const e of events()) { const r = Plan.runOf(e, list); if (r) names[r.id] = e.name; }
     return list.map(({ name, ...r }) => names[r.id] ? { ...r, name: names[r.id] } : r);
   }
@@ -63,8 +72,8 @@ const Store = (() => {
   const sync = () => last = last.catch(() => {}).then(() => token() ? run() : undefined);
 
   return {
-    REPO, merge, sync, hasToken: () => !!token(), lastSync: () => localStorage.getItem(SYNCED),
-    plan: () => get(SAVED).plan, runs, events, event: (id, e) => change((p, at) => { p.events[id] = { ...p.events[id], ...e, at }; }), sleep: () => ({ ...get(SAVED).sleep, ...load().sleep }), coach: () => ({ runs: {}, weeks: {}, ...get(SAVED).coach }),
+    repo: () => REPO, merge, sync, hasToken: () => !!token(), lastSync: () => localStorage.getItem(SYNCED),
+    plan, raceId: () => raceId(plan()), made: () => !!made(), first: () => get(SAVED).plan, watch: () => !!get(SAVED).runs, runs, events, event: (id, e) => change((p, at) => { p.events[id] = { ...p.events[id], ...e, at }; }), sleep: () => ({ ...get(SAVED).sleep, ...load().sleep }), coach: () => ({ runs: {}, weeks: {}, ...get(SAVED).coach }),
     // The pairs from shoes.json, with what was changed in the app on top
     shoes: () => { const out = { ...get(SAVED).shoes }; for (const [id, s] of Object.entries(load().shoes)) out[id] = { ...out[id], ...s }; return out; },
     done: () => Object.fromEntries(Object.entries(load().done).filter(([, d]) => d.on || d.feel || d.note != null || d.shoe || d.run || d.km)), more: () => !!load().more?.on,
@@ -77,14 +86,31 @@ const Store = (() => {
     shoe: (id, s) => change((p, at) => { p.shoes[id] = { ...p.shoes[id], ...s, at }; }),
     slept: (day, min) => change((p, at) => { p.sleep[day] = { min, at }; }),
     // What you changed in the plan. A day that is taken back is kept as { none }, so that two devices agree on it.
-    own: () => { const p = load(); return { more: !!p.more?.on, weeks: p.weeks, runs: p.runs }; },
-    setRun: (day, run) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), at }; }),
-    setWeeks: (weeks, free) => change((p, at) => { for (const [m, days] of Object.entries(weeks)) p.weeks[m] = { days, at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, at }; }),
+    own: () => { const p = load(); return { more: !!p.more?.on, weeks: mineNow(p.weeks), runs: mineNow(p.runs) }; },
+    setRun: (day, run) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), ...(planId() && { plan: planId() }), at }; }),
+    setWeeks: (weeks, free) => change((p, at) => { for (const [m, days] of Object.entries(weeks)) p.weeks[m] = { days, ...(planId() && { plan: planId() }), at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, ...(planId() && { plan: planId() }), at }; }),
+    // null goes back to the plan in the repository
+    setPlan: plan => change((p, at) => { p.plan = plan ? { plan: { ...plan, id: "p" + Date.now().toString(36) }, at } : { none: true, at }; }),
+    logged: (id, run) => change((p, at) => { p.log[id] = { ...run, at }; }),
     // Asks the repository's job to look for the run now. A token without the right to start it still works: the job runs by itself a few times a day.
     fetchRun: () => gh(`/actions/workflows/${JOB}/dispatches`, { method: "POST", body: { ref: "main" } }).then(() => true, () => false),
-    async connect(value) {
+    // Finds the private repository that the token opens. With several to choose from, it throws them as `repos`.
+    async connect(value, repo) {
       localStorage.setItem(TOKEN, value.replace(/\s+/g, ""));
-      try { await sync(); } catch (e) { localStorage.removeItem(TOKEN); throw e; }
+      try {
+        if (!repo) {
+          const l = (await gh("/user/repos?per_page=100&sort=pushed", { repo: "" })).filter(r => r.private && r.permissions?.push !== false).map(r => r.full_name), named = l.filter(n => /\/varv-log$/i.test(n));
+          repo = l.length === 1 ? l[0] : named.length === 1 ? named[0] : "";
+          if (!repo) throw Object.assign(new Error("which"), { status: l.length ? 300 : 404, repos: l });
+        }
+        if (repo !== REPO) {
+          // Someone else's repository: what was here from the last one is set aside, never mixed in. What was made before any connection comes along.
+          const last = localStorage.getItem(NAME) || (localStorage.getItem(SAVED) ? REPO : "");
+          if (last) { localStorage.setItem(NS + "aside." + last, JSON.stringify([get(KEY), get(SAVED)])); const back = get(NS + "aside." + repo); set(KEY, back[0] || {}); set(SAVED, back[1] || {}); }
+        }
+        REPO = repo; localStorage.setItem(NAME, repo);
+        await sync();
+      } catch (e) { localStorage.removeItem(TOKEN); throw e; }
     },
     disconnect() { [TOKEN, SYNCED].forEach(k => localStorage.removeItem(k)); }
   };

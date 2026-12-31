@@ -1,15 +1,17 @@
 // The screens: home (the goal and one run), the timeline (a strip of bars for each month), a month, a year, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.7.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.8.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
   const today = () => iso(new Date()), slept = min => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}`;
   let from = "home", mill = false, show = "km", secs = 0, kmh = 0, km = 10, came = true, spots = {}, looking = "", wrap = { key: "", i: 0 };
 
+  // The plan, with paces from your own runs when it started from a guess
+  const thePlan = () => { const t = Store.done(); return Plan.tune(Store.plan(), Store.runs(), r => (t[r.id] || t[r.day])?.feel || 0); };
   // Everything the screens need: the plan's days, each with the run that belongs to it, and the runs that belong to none.
   function all() {
-    const plan = Store.plan();
+    const plan = thePlan();
     if (!plan) return null;
     const now = today(), runs = Store.runs(), ticks = Store.done(), own = Store.own(), picks = Object.fromEntries(Object.entries(ticks).flatMap(([day, t]) => t.run ? [[day, t.run]] : []));
     // The plan moves with what's done, and what's done is matched to the plan: twice is enough to settle it, since the days stay the same.
@@ -24,11 +26,13 @@
     return { plan, now, days, done, extra, ticks, key, shoes: Store.shoes(), shoeKm: Plan.shoeKm(runs, r => ticks[key(r)], Store.shoes()), sleep: Store.sleep(), coach: Store.coach(), guide: Guide(plan), own };
   }
   const hard = k => ["tempo", "intervals", "test", "race"].includes(k), tone = x => "k-" + (hard(x.kind) ? "hard" : x.kind === "long" ? "long" : "easy"), aim = (x, plan) => x.pace || plan.paces[x.kind] || (x.kind === "intervals" ? plan.paces.tempo - 20 : plan.paces.easy), at2 = s => `@ ${pace(s)} (${kph(s)} kph)`;
+  // Until there are a few runs to go by, a pace would only be a guess, so it says how it should feel
+  const how = (x, plan) => plan.guess && !x.pace ? hard(x.kind) ? x.kind === "race" ? "your own pace" : "hard, but steady" : "slow enough to talk" : at2(aim(x, plan));
   const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${x.reps[0]} × ${x.reps[1]} min ${x.kind}` : `${x.kind} ${x.km} km`;
-  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.week <= plan.walkWeeks && x.kind === "easy" ? "Jog 5, walk 1. Slow enough to talk." : "Slow enough to talk.";
+  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
   // What the coach said to do on this run, after the one before
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
-  const heat = (h, plan) => !h ? "k-easy" : h > plan.zones[2] ? "k-hard" : h > plan.ceiling + 4 ? "k-long" : "k-easy";
+  const heat = (h, plan) => !h || !plan.zones ? "k-easy" : h > plan.zones[2] ? "k-hard" : h > plan.ceiling + 4 ? "k-long" : "k-easy";
 
   // ---- Plan: a row for each week. A letter is that day in every week shown, a number is one day. ----
   let reach = { how: "next", n: 4, date: "" }, reachOpen = false, editing = null;
@@ -36,31 +40,34 @@
   function planScreen() {
     const d = all();
     if (!d) return start();
-    const { plan, now, days, done } = d, goal = Store.events().find(e => e.id === "plan"), this_ = mondayOf(now), first = plus(this_, 7) > plan.start ? plus(this_, 7) : plan.start, end = mondayOf(plan.race.day);
-    if (first > end) { app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">plan</h1><p class="sub">${now > plan.race.day ? "This plan is done." : "Race week. Nothing left to plan."}</p>${foot().replace('<a href="#plan">plan</a>', "")}`; return; }
-    const ahead = Store.events().filter(e => e.day >= first && e.day <= plan.race.day), weeksTo = day => Math.max(1, Math.round((at(mondayOf(day)) - at(first)) / 6048e5) + 1), most = weeksTo(plan.race.day);
-    const n = Math.min(most, reach.how === "next" ? 1 : reach.how === "weeks" ? reach.n : reach.how === "date" ? weeksTo(reach.date || first) : weeksTo(ahead.find(e => e.id === reach.how)?.day || plan.race.day));
+    const { plan, now, days, done } = d, goal = Store.events().find(e => e.id === Store.raceId()), stop = plan.race?.day || days.at(-1).day, this_ = mondayOf(now), first = plus(this_, 7) > plan.start ? plus(this_, 7) : plan.start, end = mondayOf(stop);
+    if (first > end) { app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">plan</h1><p class="sub">${now > stop ? "This plan is done." : plan.race ? "Race week. Nothing left to plan." : "The last week. Nothing left to plan."}</p>${swap(plan)}${foot().replace('<a href="#plan">plan</a>', "")}`; return; }
+    const ahead = Store.events().filter(e => e.day >= first && e.day <= stop), weeksTo = day => Math.max(1, Math.round((at(mondayOf(day)) - at(first)) / 6048e5) + 1), most = weeksTo(stop);
+    const n = Math.min(most, reach.how === "next" ? 1 : reach.how === "weeks" ? reach.n : reach.how === "date" ? weeksTo(reach.date || first) : weeksTo(ahead.find(e => e.id === reach.how)?.day || stop));
     // The days you run on, without the single days you changed: one rest day doesn't switch off its letter
     const under = Plan.days(plan, done, now, { ...d.own, runs: {} });
-    const mondays = Array.from({ length: n }, (_, i) => plus(first, i * 7)), at_ = Object.fromEntries(days.map(x => [x.day, x])), picked = m => d.own.weeks[m]?.days || [...new Set(under.filter(x => x.day >= m && x.day <= plus(m, 6)).map(x => (at(x.day).getDay() + 6) % 7))], cur = picked(mondays[0]), sets = Object.fromEntries(mondays.map(m => [m, picked(m)])), full = mondays.filter(m => m !== end), every = i => (full.length ? full : mondays).every(m => sets[m].includes(i));
-    const label = reach.how === "next" ? "for next week" : reach.how === "weeks" ? `for ${n} weeks` : reach.how === "date" ? `until ${dm(reach.date)}` : `until ${ahead.find(e => e.id === reach.how)?.name || plan.race.name}`, far = Math.min(most, reach.n);
+    const mondays = Array.from({ length: n }, (_, i) => plus(first, i * 7)), at_ = Object.fromEntries(days.map(x => [x.day, x])), picked = m => d.own.weeks[m]?.days || [...new Set(under.filter(x => x.day >= m && x.day <= plus(m, 6)).map(x => (at(x.day).getDay() + 6) % 7))], cur = picked(mondays[0]), sets = Object.fromEntries(mondays.map(m => [m, picked(m)])), full = mondays.filter(m => m !== end || !plan.race), every = i => (full.length ? full : mondays).every(m => sets[m].includes(i));
+    const label = reach.how === "next" ? "for next week" : reach.how === "weeks" ? `for ${n} weeks` : reach.how === "date" ? `until ${dm(reach.date)}` : `until ${ahead.find(e => e.id === reach.how)?.name || plan.race?.name || "the end"}`, far = Math.min(most, reach.n);
     const cell = day => {
       const x = at_[day], got = done[day], run = got?.run, extra = !x && Store.runs().find(r => r.day === day), t = x ? run ? +run.km.toFixed(1) : x.reps ? x.reps.join("×") : x.km : extra ? +extra.km.toFixed(1) : "", what = `${wd(day)} ${dm(day)}, ${x ? nameOf(x, plan) : extra ? "a run" : "rest"}`;
       if (got || extra || day < now || x?.kind === "race") return x || extra ? `<a class="${tone(x || {})}${got || extra ? " got" : day < now ? " gone" : ""}" href="${x ? "#run-" + day : "#log-" + extra.id}" aria-label="${esc(what)}">${t}</a>` : `<b aria-label="${esc(what)}"><i></i></b>`;
       return `<button class="${x ? tone(x) : ""}${editing === day ? " sel" : ""}" data-edit="${day}" aria-label="${esc(what)}">${t || "<i></i>"}</button>`;
     };
     const rowOf = (m, cls = "") => `<small${cls}>${Plan.week(m)}</small>${Array.from({ length: 7 }, (_, i) => cell(plus(m, i))).join("")}`;
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header>${goal ? `<a class="goal" href="#event-plan"><span><b>${target(goal)}</b>${esc(goal.name)}</span><span>${dm(goal.day)}</span></a>` : ""}
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header>${!goal && plan.name ? `<p class="goal"><span><b>${esc(plan.name)}</b></span></p>` : ""}${goal ? `<a class="goal" href="#event-${esc(goal.id)}"><span><b>${target(goal) || goal.km + " km"}</b>${esc(goal.name)}</span><span>${dm(goal.day)}</span></a>` : ""}
       <button class="far" data-reach aria-expanded="${reachOpen}">${esc(label)} <em>${reachOpen ? "–" : "+"}</em></button>
-      ${reachOpen ? `<div class="ranges"><button data-how="next" aria-pressed="${reach.how === "next"}">next week</button><div><button data-how="weeks" aria-pressed="${reach.how === "weeks"}">${far} weeks</button><span><button data-how="weeks" data-n="${Math.max(2, far - 1)}" aria-label="fewer weeks">−</button><button data-how="weeks" data-n="${Math.min(most, far + 1)}" aria-label="more weeks">+</button></span></div><label>until a date<input id="until" type="date" min="${first}" max="${plan.race.day}" value="${reach.date}"></label>${ahead.map(e => `<button data-how="${esc(e.id)}" aria-pressed="${reach.how === e.id}"><span>until ${esc(e.name)}</span><span>${weeksTo(e.day)} ${weeksTo(e.day) === 1 ? "week" : "weeks"}</span></button>`).join("")}</div>` : ""}
+      ${reachOpen ? `<div class="ranges"><button data-how="next" aria-pressed="${reach.how === "next"}">next week</button><div><button data-how="weeks" aria-pressed="${reach.how === "weeks"}">${far} weeks</button><span><button data-how="weeks" data-n="${Math.max(2, far - 1)}" aria-label="fewer weeks">−</button><button data-how="weeks" data-n="${Math.min(most, far + 1)}" aria-label="more weeks">+</button></span></div><label>until a date<input id="until" type="date" min="${first}" max="${stop}" value="${reach.date}"></label>${ahead.map(e => `<button data-how="${esc(e.id)}" aria-pressed="${reach.how === e.id}"><span>until ${esc(e.name)}</span><span>${weeksTo(e.day)} ${weeksTo(e.day) === 1 ? "week" : "weeks"}</span></button>`).join("")}</div>` : ""}
       <div class="grid"><small></small>${[...DAYS].map((c, i) => `<button class="col" data-col="${i}" aria-pressed="${every(i)}" aria-label="${say(plus(first, i), { weekday: "long" })}">${c}</button>`).join("")}${days.some(x => x.day >= now && x.day < first) ? rowOf(this_, ' class="soft"') : ""}${mondays.map(m => rowOf(m)).join("")}</div>
-      <p class="sub count">${counsel(cur.length, d)}</p>${editing && at_[editing]?.kind !== "race" ? sheet(editing, at_[editing], d) : foot().replace('<a href="#plan">plan</a>', "")}`;
+      <p class="sub count">${counsel(cur.length, d)}</p>${editing ? "" : swap(plan)}${editing && at_[editing]?.kind !== "race" ? sheet(editing, at_[editing], d) : foot().replace('<a href="#plan">plan</a>', "")}`;
     want = { sets, every };
   }
   let want = null;
+  // The way to another plan, and back to the first one
+  const swap = plan => { const b = Store.first(); return `<div class="outs"><a class="out" href="#new">make a new plan</a>${Store.made() && b ? `<button class="out" data-first>back to the plan for ${esc(b.race?.name || "before")}</button>` : ""}</div>`; };
   // How many days, said once and honestly. Fresh means few runs in the last six weeks.
+  const plainly = (n, soon) => n === 1 ? "One day keeps the habit. Two make you fitter." : n === 2 ? "Two days are enough to feel a difference." : n === 3 ? "Three days, with a gap between them, suit most people." : soon ? "That's a lot to start with. Your legs need the gaps." : n === 4 ? "Four days are good, if you sleep." : "That's a lot. Your legs need the gaps to get stronger.";
   const fresh = d => Store.runs().filter(r => r.day > plus(d.now, -42)).length < 12;
-  const counsel = (n, d) => { const g = d.plan.race.goal; return n === 1 ? `One day keeps you running. It won't get you to ${g}.` : n === 2 ? `Two days are enough to finish. For ${g} you want three.` : n === 3 ? `Three days are right for ${g}.` : n === 4 ? fresh(d) ? "Four days are good once three feel easy. Give it a few weeks." : "Four days are good, if you sleep." : fresh(d) ? "That's a lot this soon after a break. Your legs need the gaps." : "That's a lot. Your legs need the gaps to get stronger."; };
+  const counsel = (n, d) => { const g = d.plan.race?.goal; if (!g) return plainly(n, fresh(d)); return n === 1 ? `One day keeps you running. It won't get you to ${g}.` : n === 2 ? `Two days are enough to finish. For ${g} you want three.` : n === 3 ? `Three days are right for ${g}.` : n === 4 ? fresh(d) ? "Four days are good once three feel easy. Give it a few weeks." : "Four days are good, if you sleep." : fresh(d) ? "That's a lot this soon after a break. Your legs need the gaps." : "That's a lot. Your legs need the gaps to get stronger."; };
   const KINDS = ["easy", "long", "tempo", "intervals", "rest"];
   let draft = null;
   function sheet(day, x, d) {
@@ -91,9 +98,12 @@
     const part = (title, k) => k.length ? `<h2 class="month">${title}</h2>${k.map(item).join("")}` : "", next = l.filter(e => e.day >= now);
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">events</h1>${part("signed up", next.filter(e => e.status === "in"))}${part("interested", next.filter(e => e.status !== "in"))}<a class="out" href="#event-new">add an event</a>${part("done", l.filter(e => e.day < now).reverse())}`;
   }
-  const form = (e, fixed) => `<form id="event-form" data-id="${esc(e.id || "")}">${fixed ? "" : `<label>name<input id="ev-name" maxlength="60" autocomplete="off" required value="${esc(e.name || "")}"></label><div class="two"><label>date<input id="ev-day" type="date" required value="${esc(e.day || "")}"></label><label>km<input id="ev-km" inputmode="decimal" autocomplete="off" required value="${e.km || ""}"></label></div>
-      <div class="two"><label>target pace<input id="ev-pace" data-clock inputmode="numeric" autocomplete="off" placeholder="6:30" value="${e.pace ? pace(e.pace) : ""}"></label><label>or time<input id="ev-time" data-clock inputmode="numeric" autocomplete="off" placeholder="1:50" value="${target(e)}"></label></div>`}
+  const goals = e => `<div class="two"><label>target pace<input id="ev-pace" data-clock inputmode="numeric" autocomplete="off" placeholder="6:30" value="${e.pace ? pace(e.pace) : ""}"></label><label>or time<input id="ev-time" data-clock inputmode="numeric" autocomplete="off" placeholder="1:50" value="${target(e)}"></label></div>`;
+  const form = (e, fixed) => `<form id="event-form" data-id="${esc(e.id || "")}">${fixed ? `<input id="ev-km" type="hidden" value="${e.km}">${goals(e)}` : `<label>name<input id="ev-name" maxlength="60" autocomplete="off" required value="${esc(e.name || "")}"></label><div class="two"><label>date<input id="ev-day" type="date" required value="${esc(e.day || "")}"></label><label>km<input id="ev-km" inputmode="decimal" autocomplete="off" required value="${e.km || ""}"></label></div>
+      ${goals(e)}`}
       <label>link<input id="ev-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="the event's page" value="${esc(e.link || "")}"></label><label>sign-up details<textarea id="ev-details" rows="4" maxlength="3000" placeholder="start number, start group, where to pick it up…">${esc(e.details || "")}</textarea></label><p class="message" role="status"></p><button class="do k-easy"><span>save</span></button></form>`;
+  // A shorter one before the race you train for is part of that plan. Any other can have a plan of its own.
+  const inside = (e, p) => p.race && e.day < p.race.day && e.km < p.race.km ? (r => r && !r.none && r.km === e.km ? `<p class="sub">It's in your plan.</p>` : `<button class="out" data-inplan="${esc(e.id)}">put it in your plan</button>`)(Store.own().runs[e.day]) : `<a class="out" href="#new-${esc(e.id)}">make a plan for it</a>`;
   function eventScreen(id) {
     const plan = Store.plan();
     if (!plan) return start();
@@ -101,32 +111,35 @@
     if (id === "new") { app.innerHTML = `${top}<h1 class="big">new event</h1>${form({})}`; return; }
     const e = Store.events().find(x => x.id === id), now = today(), runs = Store.runs();
     if (!e) return location.replace("#events");
-    const run = e.day <= now && Plan.runOf(e, runs), near = runs.filter(r => r.id === run?.id || r.day >= plus(e.day, -3) && r.day <= plus(e.day, 3)), mine = id === "plan", won = run && e.pace && run.s / e.km <= e.pace;
+    const run = e.day <= now && Plan.runOf(e, runs), near = runs.filter(r => r.id === run?.id || r.day >= plus(e.day, -3) && r.day <= plus(e.day, 3)), mine = id === Store.raceId(), p = Store.plan(), won = run && e.pace && run.s / e.km <= e.pace;
     app.innerHTML = `${top}<h1 class="big">${esc(e.name)}</h1><p class="sub">${wd(e.day)} ${dm(e.day)} ${e.day.slice(0, 4)}${e.day >= now ? ", " + until(e.day) : ""}</p>
       <div class="stats"><div><b>${e.km}</b><span>km</span></div>${run ? `<div><b>${clock(run.s)}</b><span>your time</span></div><div><b>${pace(run.s / run.km)}</b><span>per km</span></div>` : e.pace ? `<div><b>${target(e)}</b><span>target</span></div><div><b>${pace(e.pace)}</b><span>${kph(e.pace)} kph</span></div>` : ""}</div>${run && e.pace ? `<p class="says">${won ? "You made it." : `The target was ${target(e)}.`}</p>` : ""}
       ${e.day >= now ? `<div class="chips k-easy">${[["interested", "interested"], ["in", "signed up"]].map(([v, t]) => `<button data-status="${v}" data-event="${esc(id)}" aria-pressed="${(e.status || "interested") === v}">${t}</button>`).join("")}</div>` : ""}
       ${e.details ? `<h3>sign-up details</h3><p class="lines">${esc(e.details)}</p>` : ""}
-      <div class="outs">${/^https?:\/\//.test(e.link || "") ? `<a class="out" href="${esc(e.link)}" target="_blank" rel="noopener">event page ↗</a>` : ""}${mine && !run ? `<a class="out" href="#run-${e.day}">how to run it</a>` : ""}${run ? `<a class="out" href="#log-${esc(run.id)}">the run</a>` : ""}</div>
+      ${e.day > now && !mine ? inside(e, p) : ""}<div class="outs">${/^https?:\/\//.test(e.link || "") ? `<a class="out" href="${esc(e.link)}" target="_blank" rel="noopener">event page ↗</a>` : ""}${mine && !run ? `<a class="out" href="#run-${e.day}">how to run it</a>` : ""}${run ? `<a class="out" href="#log-${esc(run.id)}">the run</a>` : ""}</div>
       ${e.day <= now && near.length ? `<details class="map k-easy"${run || e.run === "none" ? "" : " open"}><summary>${run ? `your run on ${dm(run.day)}` : "connect a run"}</summary><div class="chips">${near.map(r => `<button data-evrun="${esc(r.id)}" data-event="${esc(id)}" aria-pressed="${r.id === run?.id}">${dm(r.day)}, ${+r.km.toFixed(1)} km</button>`).join("")}<button data-evrun="none" data-event="${esc(id)}" aria-pressed="${e.run === "none"}">none of these</button></div></details>` : ""}
-      <details class="edit"><summary>edit</summary>${mine ? `<p class="src">Your plan is built for this one, so its date, distance and target stay as they are.</p>` : ""}${form(e, mine)}${mine ? "" : `<button class="quiet" data-drop="${esc(id)}">remove this event</button>`}</details>`;
+      <details class="edit"><summary>${mine ? "change target" : "edit"}</summary>${mine ? `<p class="src">A new target moves the race pace, and the 10 km test when there is one. Your easy runs stay, since they follow what you can do now. For another date or distance, make a new plan.</p>` : ""}${form(e, mine)}${mine ? "" : `<button class="quiet" data-drop="${esc(id)}">remove this event</button>`}</details>`;
   }
 
   function home() {
     const d = all();
     if (!d) return start();
-    const { plan, now, days, done } = d, i = days.findIndex(x => x.day >= now && !done[x.day]), next = days[i], did = days.find(x => x.day === now && done[now]), x = did || next, left = Math.round((at(plan.race.day) - at(now)) / 864e5);
+    const { plan, now, days, done } = d, i = days.findIndex(x => x.day >= now && !done[x.day]), next = days[i], did = days.find(x => x.day === now && done[now]), x = did || next, watch = Store.watch();
     const ahead = Store.events().filter(e => e.status === "in" && e.day >= now)[0], goal = `<a class="goal" href="#${ahead ? "event-" + ahead.id : "events"}">${ahead ? `<span><b>${target(ahead) || ahead.km + " km"}</b>${esc(ahead.name)}</span><span>${until(ahead.day)}</span>` : "<span>find your next event</span><span>→</span>"}</a>`;
-    if (!x) { app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}<section class="now-run"><p class="tell">The plan is done. Look how far you came.</p></section>${foot()}`; return; }
+    if (!x) { app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}<section class="now-run"><p class="tell">The plan is done. Look how far you came.</p><a class="do" href="#new"><span>what's next?</span></a></section>${foot()}`; return; }
     const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, ran = got?.run, big = ran ? +ran.km.toFixed(1) : x.reps ? x.reps.join("×") : x.km;
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
       <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${x.reps && !ran ? "min" : "km"}</span><em>${x.kind}</em></a>
-      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${ran?.tread && !ran.fixed ? `<a class="sub twice" href="#run-${x.day}">on a treadmill? put in the real distance</a>` : ""}${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : "your run shows here once garmin has it")}</p>${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
-        : `<p class="at">${at2(aim(x, plan))}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? `<button class="do" data-done="${x.day}"><span>done</span></button>` : ""}`}</section>${foot()}`;
+      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${ran?.tread && !ran.fixed ? `<a class="sub twice" href="#run-${x.day}">on a treadmill? put in the real distance</a>` : ""}${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : watch ? "your run shows here once garmin has it" : "")}</p>${got.run ? "" : `<a class="sub twice" href="#add-${x.day}">type in km and time</a>`}${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
+        : `<p class="at">${how(x, plan)}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? doneFor(x.day, "done") : ""}`}</section>${foot()}`;
   }
+  // With a watch the run comes by itself. Without one you type it in.
+  const doneFor = (day, t) => Store.watch() ? `<button class="do" data-done="${day}"><span>${t}</span></button>` : `<a class="do" href="#add-${day}"><span>${t}</span></a>`;
   const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
   const foot = () => `<nav class="foot"><div><a href="#plan">plan</a><a href="#timeline">timeline</a><a href="#trends">trends</a><a href="#lookup">look up</a></div></nav>`;
   function start() {
-    app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">Your plan and your runs are in your private repo on GitHub. Connect it once on this device.</p><a class="do" href="#sync" style="line-height:64px"><span>connect</span></a></section>`;
+    const on = Store.hasToken();
+    app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">${on ? "Three questions, and your first run is waiting." : "Your plan and your runs live in a private GitHub repo of your own. Nobody else can see them."}</p><a class="do" href="${on ? "#new" : "#sync"}"><span>${on ? "make my plan" : "connect"}</span></a>${on ? "" : `<a class="sub twice" href="#new">start now, connect later</a>`}</section>`;
   }
 
   // A month has a row for each day, run or not. A year has a row for each month. The timeline has a strip for each month.
@@ -141,6 +154,7 @@
     const ran = l.filter(y => y.run), ok = l.filter(y => y.ok), todo = l.filter(y => !y.ok && y.day >= today()), add = (k, f) => k.reduce((a, y) => a + f(y), 0), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`;
     if (ok.length) { const s = add(ran, y => y.run.s), km = add(ran, y => y.run.km); return `<div class="stats sum">${box(sum(ok, kmOf), todo.length ? `of ${sum(ok, kmOf) + sum(todo, y => y.x.km)} km` : "km")}${s ? box(hours(s), "running") + box(pace(s / km), "per km") : ""}</div>`; }
     if (!todo.length) return `<p class="sub">no runs</p>`;
+    if (plan.guess) return `<div class="stats sum ahead">${box(sum(todo, y => y.x.km), "km planned")}</div>`;
     const s = add(todo, y => y.x.km * aim(y.x, plan)); return `<div class="stats sum ahead">${box(sum(todo, y => y.x.km), "km planned")}${box(hours(s), "running")}${box(pace(s / add(todo, y => y.x.km)), "per km")}</div>`;
   }
   // The timeline: this month first, then back to your first run. A bar for each day, all months on one scale. What's ahead is in the plan.
@@ -168,8 +182,8 @@
     if (!d) return start();
     const { plan, now, days, done, sleep } = d, items = every(d), first = items[0].day.slice(0, 7), last = items.at(-1).day.slice(0, 7), mine = items.filter(y => y.day.startsWith(m));
     if (!/^\d{4}-\d\d$/.test(m)) return location.replace("#timeline");
-    const label = ({ x, run, ok }) => show === "heart" ? run ? run.hr || "–" : ok ? "done" : { tempo: plan.zones[2] + 1 + "+", intervals: plan.zones[3] + 1 + "+", test: "", race: "" }[x.kind] ?? "≤" + plan.ceiling
-      : show === "pace" ? run ? pace(run.s / run.km) : ok ? "done" : pace(aim(x, plan)) : run ? +run.km.toFixed(1) : x.reps && !ok ? x.reps.join("×") + "′" : x.km;
+    const label = ({ x, run, ok }) => show === "heart" ? run ? run.hr || "–" : ok ? "done" : !plan.zones ? "" : { tempo: plan.zones[2] + 1 + "+", intervals: plan.zones[3] + 1 + "+", test: "", race: "" }[x.kind] ?? "≤" + plan.ceiling
+      : show === "pace" ? run ? pace(run.s / run.km) : ok ? "done" : plan.guess ? "" : pace(aim(x, plan)) : run ? +run.km.toFixed(1) : x.reps && !ok ? x.reps.join("×") + "′" : x.km;
     let h = "";
     for (let day = m + "-01"; day.startsWith(m); day = plus(day, 1)) {
       const w = at(day).getDay(), cls = `r${day === now ? " now" : ""}`, date = `<span><s>${"smtwtfs"[w]}</s><b>${at(day).getDate()}</b></span>`, runs = mine.filter(y => y.day === day), night = sleep[day];
@@ -181,7 +195,7 @@
       const said = w === 0 && d.coach.weeks[plus(day, -6)];
       h += runs.length ? runs.map(line).join("") : line(null, 0);
       if (said) h += `<a class="mark coach" href="#week-${plus(day, -6)}">${esc(said.head)} &nbsp;→</a>`;
-      if (day === plan.extra.checkpoint) {
+      if (day === plan.extra?.checkpoint) {
         const upTo = days.filter(y => y.week > 0 && y.day <= day), n = upTo.filter(y => done[y.day]).length;
         if (n < upTo.length) h += `<p class="mark">${n ? `${n} of ${upTo.length} done. ` : ""}Do all ${upTo.length}, and a fourth day is a good idea.</p>`; else h += `<a class="mark" href="#plan">All ${n} done, kept easy, nothing hurting? Then add a fourth day &nbsp;→</a>`;
       }
@@ -190,7 +204,7 @@
     }
     const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sh = k => month(k + "-15").slice(0, 3);
     app.innerHTML = `<header class="top"><a href="#timeline">‹ timeline</a></header><div class="steps"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a><span>${to(next(m, -1), "‹ " + sh(next(m, -1)))}${to(next(m, 1), sh(next(m, 1)) + " ›")}</span></div>
-      <h1 class="month">${month(m + "-15")}</h1>${totals(mine, plan)}${opener(m, now)}<div class="days">${h}</div><nav class="foot"><div>${{ heart: `<p class="key">green to ${plan.ceiling + 4}, yellow to ${plan.zones[2]}, coral above</p>`, sleep: `<p class="key">the night before each day</p>` }[show] || ""}<button data-today>today</button><span class="lens">${["km", "pace", "heart", "sleep"].map(w => `<button data-show="${w}" aria-pressed="${w === show}">${w}</button>`).join("")}</span></div></nav>`;
+      <h1 class="month">${month(m + "-15")}</h1>${totals(mine, plan)}${opener(m, now)}<div class="days">${h}</div>${m <= now.slice(0, 7) ? `<a class="out" href="#add-${m === now.slice(0, 7) ? now : m + "-01"}">add a run</a>` : ""}<nav class="foot"><div>${{ heart: plan.zones && `<p class="key">green to ${plan.ceiling + 4}, yellow to ${plan.zones[2]}, coral above</p>`, sleep: `<p class="key">the night before each day</p>` }[show] || ""}<button data-today>today</button><span class="lens">${(Store.watch() ? ["km", "pace", "heart", "sleep"] : ["km", "pace"]).map(w => `<button data-show="${w}" aria-pressed="${w === show}">${w}</button>`).join("")}</span></div></nav>`;
   }
   // ---- Wrapped ----
   const opener = (key, now) => Wrapped.ready(key, now) && Store.runs().some(r => r.day.startsWith(key)) ? `<a class="open-wrap" href="#wrapped-${key}">${key.length === 4 ? key : month(key + "-15")} wrapped &nbsp;→</a>` : "";
@@ -229,9 +243,9 @@
 
   // The guide with the pace you set for this run
   const guideFor = (x, plan) => Guide(x.pace ? { ...plan, paces: { ...plan.paces, [x.kind === "long" ? "easy" : x.kind]: x.pace, ...(x.kind === "long" && { slow: x.pace + 15 }) } } : plan);
-  const card = (kind, x, guide) => { const q = guide.kinds[kind].quick(x), row = ([a, b, o, m, h]) => `<div class="q${h ? " hard" : ""}"><b>${a}</b><span>${b}</span><em>${mill && !q.out ? m : o}</em></div>`;
-    return `${q.out ? "" : `<button class="unit" data-flip>${mill ? "kph, treadmill" : "min per km, outside"} ⇄</button>`}${q.rows.map(w => w.times ? `<div class="loop"><p>${w.times}</p>${w.rows.map(row).join("")}</div>` : row(w)).join("")}<p class="tell">${q.cue}</p>`; };
-  const deep = (kind, x, guide) => { const k = guide.kinds[kind], p = (t, s) => `<h3>${t}</h3><p>${s}</p>`; return `<div class="more">${p("why", k.why)}${k.steps(x).map(([a, b, c]) => p(`${a}: ${b[0].toLowerCase() + b.slice(1)}`, c)).join("")}${p("on your watch", k.watch)}${p("the trap", k.trap)}${p("before you go", k.before)}<p class="src">${k.from}</p></div>`; };
+  const card = (kind, x, guide) => { const q = guide.kinds[kind].quick(x), row = ([a, b, o, m, h]) => `<div class="q${h ? " hard" : ""}"><b>${a}</b><span>${b}</span><em>${guide.guess ? "" : mill && !q.out ? m : o}</em></div>`;
+    return `${q.out || guide.guess ? "" : `<button class="unit" data-flip>${mill ? "kph, treadmill" : "min per km, outside"} ⇄</button>`}${q.rows.map(w => w.times ? `<div class="loop"><p>${w.times}</p>${w.rows.map(row).join("")}</div>` : row(w)).join("")}<p class="tell">${q.cue}</p>`; };
+  const deep = (kind, x, guide) => { const k = guide.kinds[kind], p = (t, s) => `<h3>${t}</h3><p>${s}</p>`; return `<div class="more">${p("why", k.why)}${k.steps(x).map(([a, b, c]) => p(`${a}: ${b[0].toLowerCase() + b.slice(1)}`, c)).join("")}${Store.watch() ? p("on your watch", k.watch) : ""}${p("the trap", k.trap)}${p("before you go", k.before)}<p class="src">${k.from}</p></div>`; };
   const back = () => `<header class="top"><a href="#${from}">‹ ${from.startsWith("month-") ? month(from.slice(6) + "-15") : from}</a></header>`;
 
   // Words in a note that say the pace was meant to change
@@ -328,6 +342,7 @@
   // Where else the run is. Garmin comes first, and Strava only for a run that was brought over from there.
   const link = run => {
     const garmin = /^garmin:\d+$/.test(run.garmin || run.id) && (run.garmin || run.id).slice(7), strava = /^strava:\d+$/.test(run.id) && run.id.slice(7), out = (url, name) => `<a class="out" href="${url}" target="_blank" rel="noopener">open on ${name} ↗</a>`;
+    if (run.typed) return `<div class="outs"><a class="out" href="#add-${esc(run.id)}">edit</a></div>`;
     return `<div class="outs">${garmin ? out("https://connect.garmin.com/modern/activity/" + garmin, "garmin") : ""}${strava ? out("https://www.strava.com/activities/" + strava, "strava") : ""}</div>`;
   };
   // What only you know about a run: how hard it was, your notes, and the shoes. key is the planned day, or the run's id when it wasn't in the plan.
@@ -356,10 +371,10 @@
     const d = all(), x = d?.days.find(y => y.day === day);
     if (!x) return location.replace("#home");
     const got = d.done[day], ask = got ? yours(d, day, got.run, tone(x)) : "";
-    app.innerHTML = `${back()}<h1 class="big">${esc(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got?.run ? `, ran ${got.run.km} km` : got ? ", done" : ""}</p>${got ? "" : `<p class="at">${at2(aim(x, d.plan))}</p>`}
+    app.innerHTML = `${back()}<h1 class="big">${esc(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got?.run ? `, ran ${got.run.km} km` : got ? ", done" : ""}</p>${got ? "" : `<p class="at">${how(x, d.plan)}</p>`}
       <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got?.run ? measured(got.run, d, x) + ask + link(got.run) : ask}
-      <div class="${tone(x)}">${got ? "" : card(x.kind, x, guideFor(x, d.plan))}${!got && day <= d.now ? `<button class="do" data-done="${day}"><span>${day < d.now ? "i did run it" : "done"}</span></button>` : ""}${got && !got.run ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, guideFor(x, d.plan))}</div>`;
+      <div class="${tone(x)}">${got ? "" : card(x.kind, x, guideFor(x, d.plan))}${!got && day <= d.now ? doneFor(day, day < d.now ? "i did run it" : "done") + (Store.watch() ? `<a class="sub twice" href="#add-${day}">or type in km and time</a>` : "") : ""}${got && !got.run ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, guideFor(x, d.plan))}</div>`;
   }
   function logScreen(id) {
     const d = all(), run = d && Store.runs().find(r => r.id === id);
@@ -368,7 +383,7 @@
   }
 
   function lookup() {
-    const plan = Store.plan();
+    const plan = thePlan();
     if (!plan) return start();
     const guide = Guide(plan);
     if (!secs) { secs = plan.paces.easy; kmh = 3600 / secs; }
@@ -383,6 +398,64 @@
     const plan = Store.plan(), guide = plan && Guide(plan), k = guide?.kinds[id];
     if (!k) return location.replace("#lookup");
     app.innerHTML = `<header class="top"><a href="#lookup">‹ look up</a></header><h1 class="big">${id}</h1><p class="sub">${k.line}${k.not ? ", not in the plan" : ""}</p><div class="${tone({ kind: k.not ? "tempo" : id })}">${card(id, null, guide)}${deep(id, null, guide)}</div>`;
+  }
+
+  // ---- A run typed in: km and time, for a day, or for one typed in before ----
+  function addScreen(id) {
+    const old = Store.runs().find(r => r.id === id && r.typed), day = old?.day || id, d = all();
+    if (!d || !/^\d{4}-\d\d-\d\d$/.test(day)) return location.replace("#home");
+    const t = old ? d.ticks[d.key(old)] : d.ticks[day], max = d.now;
+    app.innerHTML = `${back()}<h1 class="big">how did it go?</h1><form id="add-form" class="k-easy" data-id="${esc(old?.id || "")}" data-feel="${t?.feel || ""}" novalidate><label class="when"><input id="add-day" type="date" max="${max}" value="${day > max ? max : day}" aria-label="date"></label><div class="three duo"><label><input id="add-km" inputmode="decimal" autocomplete="off" value="${old ? old.km : ""}">km</label><label><input id="add-time" data-clock inputmode="numeric" autocomplete="off" placeholder="27:00" value="${old ? clock(old.s) : ""}">time</label></div>
+      <p class="sub">how hard did it feel?</p><div class="feel">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-hard="${i + 1}" aria-pressed="${t?.feel === i + 1}">${i + 1}</button>`).join("")}</div><p class="message" role="status"></p><button class="do"><span>save</span></button></form>${old ? `<button class="quiet" data-unlog="${esc(old.id)}">remove this run</button>` : ""}`;
+  }
+
+  // ---- A new plan: what for, how much now, which days ----
+  let q = null;
+  const kmLately = now => { const l = Store.runs().filter(r => r.day > plus(now, -42)), far = [...l].filter(r => r.day > plus(now, -30)).sort((a, b) => b.km - a.km)[0]; return { n: l.length, far }; };
+  function fresh_(id) {
+    const e = id && Store.events().find(x => x.id === id), old = Store.plan(), l = kmLately(today());
+    return { id: id || "", step: e ? 1 : 0, kind: e ? "event" : "", event: e?.id || "", name: "", day: "", km: "", time: "", far: "5", level: l.n >= 12 ? "weekly" : l.n ? "some" : "", long: l.far ? String(+l.far.km.toFixed(1)) : "", mins: l.far ? String(Math.round(l.far.s / 60)) : "", days: old?.pick || [] };
+  }
+  const num_ = v => parseFloat(String(v).replace(",", ".")) || 0;
+  function goalOf() {
+    if (q.kind === "keep") return { kind: "keep" };
+    if (q.kind === "distance") return num_(q.far) >= 1 && num_(q.far) <= 100 ? { kind: "distance", km: num_(q.far) } : null;
+    if (q.kind !== "event") return null;
+    const e = Store.events().find(x => x.id === q.event);
+    if (e) return { kind: "event", id: e.id, name: e.name, day: e.day, km: e.km };
+    return q.name.trim() && q.day > today() && num_(q.km) >= 1 ? { kind: "event", id: "", name: q.name.trim(), day: q.day, km: num_(q.km), pace: Plan.duration(q.time, num_(q.km)) / num_(q.km) || 0 } : null;
+  }
+  function made() {
+    const d = all(), now = today(), ran = d ? !!d.done[now] || d.extra.some(r => r.day === now) : Store.runs().some(r => r.day === now);
+    // What you ran under the plan before stays where it was, with its notes
+    const past = d ? d.days.filter(x => d.done[x.day] && x.day <= now).map(({ day, kind, km, reps }) => ({ day, kind: kind === "race" ? "long" : kind, km, ...(reps && { reps }) })) : [];
+    return Make.plan({ goal: goalOf(), level: q.level, km: num_(q.long), min: num_(q.mins), days: q.days, now, old: d?.plan, past, ran });
+  }
+  function newPlan(id) {
+    if (!q || q.id !== (id || "")) q = fresh_(id);
+    const now = today(), top = `<header class="top">${q.step > (q.id ? 1 : 0) ? `<button class="s-back" data-step-back>‹ back</button>` : `<a href="#${Store.plan() ? q.id ? "event-" + esc(q.id) : "plan" : "home"}">‹ ${Store.plan() ? q.id ? "event" : "plan" : "home"}</a>`}</header>`;
+    const opt = (key, v, t, sub) => `<button class="opt" data-set="${key}" data-v="${v}" aria-pressed="${q[key] === v}"><b>${t}</b><small>${sub}</small></button>`, f = (k, l, extra = "") => `<label><input id="nw-${k}" data-q="${k}" autocomplete="off" value="${esc(q[k])}" ${extra}>${l}</label>`, go = t => `<p class="message" role="status"></p><button class="do k-easy" data-next><span>${t}</span></button>`;
+    if (q.step === 0) {
+      const l = Store.events().filter(e => e.day > now && e.id !== Store.raceId());
+      app.innerHTML = `${top}<h1 class="big">what are you running for?</h1><div class="opts k-easy">${opt("kind", "keep", "to keep running", "no date, a little more over time")}${opt("kind", "event", "an event", "a race, or a day you picked")}${q.kind === "event" ? `${l.length ? `<div class="chips">${l.map(e => `<button data-set="event" data-v="${esc(e.id)}" aria-pressed="${q.event === e.id}">${esc(e.name)}</button>`).join("")}<button data-set="event" data-v="" aria-pressed="${!q.event}">another</button></div>` : ""}${q.event ? "" : `<div class="three duo">${f("name", "name", 'maxlength="60"')}${f("day", "date", `type="date" min="${plus(now, 1)}"`)}${f("km", "km", 'inputmode="decimal"')}${f("time", "target time, if any", 'data-clock inputmode="numeric" placeholder="1:50"')}</div>`}` : ""}${opt("kind", "distance", "a distance", "my first 5 km, or a longer one")}${q.kind === "distance" ? `<div class="three duo">${f("far", "km", 'inputmode="decimal"')}</div>` : ""}</div>${go("next")}`;
+    } else if (q.step === 1) {
+      app.innerHTML = `${top}<h1 class="big">how much do you run now?</h1><div class="opts k-easy">${opt("level", "none", "not yet", "starts with running and walking")}${opt("level", "some", "now and then", "starts short and easy")}${opt("level", "weekly", "every week", "starts from what you do")}</div>${q.level && q.level !== "none" ? `<div class="three duo k-easy">${f("long", "km, longest lately", 'inputmode="decimal"')}${f("mins", "minutes, about", 'inputmode="numeric"')}</div>` : ""}${go("next")}`;
+    } else {
+      const m = q.days.length ? made() : null, b = Store.plan(), g = goalOf();
+      app.innerHTML = `${top}<h1 class="big">which days?</h1><div class="grid seven">${[...DAYS].map((c, i) => `<button class="col" data-wday="${i}" aria-pressed="${q.days.includes(i)}" aria-label="${say(plus("2024-01-01", i), { weekday: "long" })}">${c}</button>`).join("")}</div>
+        <p class="sub count">${m ? plainly(q.days.length, q.level !== "weekly") : "Tap the days that fit your week."}</p>${m && !m.error ? `<p class="says">${m.weeks === 1 ? "One week" : m.weeks + " weeks"}, until ${dm(m.end)}.</p><p>${m.short ? `That's short for ${g.km} km. The longest run before it is ${m.longest} km, so plan to walk parts of it, or pick a later one.` : g.kind === "event" ? `The longest run before it is ${m.longest} km.` : g.kind === "distance" ? `You get to ${m.longest} km a little at a time. A missed week just comes back.` : `Your longest run goes from ${q.level === "none" ? 2 : m.plan.normal[0][3]} to ${m.longest} km, a little at a time.`}</p>` : m ? `<p class="says">${m.error}</p>` : ""}
+        ${b && m && !m.error ? `<p class="sub">It takes the place of your plan${b.race ? ` for ${esc(b.race.name)}` : ""}.${Store.first() ? " You can go back to that one later." : ""}</p>` : ""}${m && !m.error ? go("make my plan") : ""}`;
+    }
+  }
+  function nextStep() {
+    const oops = t => { $(".message").textContent = t; };
+    if (q.step === 0) { const g = goalOf(); if (!q.kind) return oops("Pick one."); if (!g) return oops(q.kind === "event" ? "It needs a name, a day after today and a distance." : "Write a distance from 1 to 100 km."); }
+    if (q.step === 1) { if (!q.level) return oops("Pick one."); if (q.level !== "none") { const km = num_(q.long), min = num_(q.mins); if (!(km > 0 && min > 0)) return oops("About is fine: how far, and how long did it take?"); if (min * 60 / km < 150 || min * 60 / km > 1200) return oops("Those two don't fit together. Check the km and the minutes."); } }
+    if (q.step < 2) { q.step++; newPlan(q.id); return scrollTo(0, 0); }
+    const g = goalOf(); let id = g.id, m = made();
+    if (m.error) return;
+    if (g.kind === "event") { id ||= "e" + Date.now(); Store.event(id, { ...(g.id ? {} : { name: g.name, day: g.day, km: g.km, pace: g.pace, link: "", details: "" }), status: "in" }); m.plan.race.event = id; }
+    Store.setPlan(m.plan); q = null; location.hash = "#home";
   }
 
   // ---- Settings ----
@@ -410,18 +483,18 @@
     app.innerHTML = `<div class="settings">${BACK}<h1 class="heading">sources</h1>
       <p class="s-print">Much of the training advice follows <a href="https://fellrnr.com/wiki/Main_Page" target="_blank" rel="noopener">Fellrnr</a>, in Varv's own words. The page says where each part comes from, and what is only a rule of thumb.</p>
       <p class="s-print">The advice on steps follows <a href="https://pubmed.ncbi.nlm.nih.gov/20581720/" target="_blank" rel="noopener">Heiderscheit and others</a>. None of this is medical advice.</p>
-      <p class="s-print">New runs and sleep come from Garmin, for personal use, through a job in your own private repo. The coach is Claude, asked by the same job. It gets your Garmin runs, sleep, plan and what you tell it, and nothing from Strava. Its advice is judgment, not medicine. Varv isn't connected with Garmin or Strava.</p>
+      <p class="s-print">Runs are typed in, or come from Garmin with the sleep, for personal use, through a job in your own private repo. The coach is Claude, asked by the same job. It gets your Garmin runs, sleep, plan and what you tell it, and nothing from Strava. Its advice is judgment, not medicine. Varv isn't connected with Garmin or Strava.</p>
       <p class="s-print">The <a href="https://github.com/ivaturi/varv" target="_blank" rel="noopener">code</a> is MIT licensed. The typefaces are <a href="/fonts/Lora-OFL.txt">Lora</a>, <a href="/fonts/SpaceGrotesk-OFL.txt">Space Grotesk</a> and <a href="fonts/Inter-OFL.txt">Inter</a> (SIL Open Font License).</p>
       <p class="s-print">Nothing you do here is counted, or sent anywhere except to your own GitHub.</p></div>`;
   }
   function syncScreen(message = "") {
     const on = Store.hasToken(), last = Store.lastSync();
-    app.innerHTML = `${BACK}<form id="connect"><h1 class="heading">github sync</h1><div class="body">${on ? `<p>Your plan, runs, sleep, ticks and the coach's notes are in <a href="https://github.com/${Store.REPO}" target="_blank" rel="noopener">varv-log</a>, your private repo. Varv syncs when you open it and when you tick a run.</p><p>${last ? `Last synced ${new Date(last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "Not synced yet."}</p>`
-      : `<ol class="how"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token on GitHub</a>.</li><li>Under “Repository access”, pick “Only select repositories”, then varv-log.</li><li>Under “Permissions”, give it Contents: read and write, and Actions: read and write.</li><li>Copy it and paste it here, once on each device.</li></ol><input id="token" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="GitHub token">`}
+    app.innerHTML = `${BACK}<form id="connect"><h1 class="heading">github sync</h1><div class="body">${on ? `<p>Your plan, runs, sleep, ticks and the coach's notes are in <a href="https://github.com/${esc(Store.repo())}" target="_blank" rel="noopener">${esc(Store.repo().split("/")[1])}</a>, your private repo. Varv syncs when you open it and when you tick a run.</p><p>${last ? `Last synced ${new Date(last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "Not synced yet."}</p>`
+      : `<ol class="how"><li><a href="https://github.com/new?name=varv-log&visibility=private" target="_blank" rel="noopener">Create an empty private repo</a>. Skip this if you have one.</li><li><a href="https://github.com/settings/personal-access-tokens/new?name=varv&contents=write" target="_blank" rel="noopener">Create a token</a> for only that repo: under “Repository access” pick “Only select repositories”, then the repo.</li><li>Under “Permissions”, give it Contents: read and write. If a Garmin job runs there, Actions too.</li><li>Copy it and paste it here, once on each device.</li></ol><input id="token" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="GitHub token">`}
       <p class="message" role="status">${esc(message)}</p></div><div class="row">${on ? `<button type="button" id="off" class="quiet">disconnect from github sync</button><button type="button" id="now" class="main">sync now</button>` : `<span></span><button class="main">connect &nbsp;→</button>`}</div></form>`;
-    const why = e => e.status === 0 ? "Couldn't reach GitHub. Check that you're online and try again." : e.status === 401 ? "GitHub didn't accept that token. Check that you copied all of it." : e.status === 403 || e.status === 404 ? "That token can't open varv-log. It needs that repository, with Contents: read and write." : "GitHub had a problem. Try again in a while.";
+    const why = e => e.status === 0 ? "Couldn't reach GitHub. Check that you're online and try again." : e.status === 401 ? "GitHub didn't accept that token. Check that you copied all of it." : e.status === 403 || e.status === 404 ? "That token doesn't open a private repo. It needs one, with Contents: read and write." : "GitHub had a problem. Try again in a while.";
     const busy = t => { app.querySelectorAll(".row button").forEach(b => b.disabled = true); $(".message").textContent = t; }, stay = t => { if (location.hash === "#sync") syncScreen(t); };
-    $("#connect").onsubmit = e => { e.preventDefault(); if (on) return; const token = $("#token").value.trim(); if (!token) return $("#token").focus(); busy("Connecting…"); Store.connect(token).then(() => { if (location.hash === "#sync") location.hash = "#home"; }, e => stay(why(e))); };
+    $("#connect").onsubmit = e => { e.preventDefault(); if (on) return; const token = $("#token").value.trim(); if (!token) return $("#token").focus(); busy("Connecting…"); Store.connect(token).then(() => { if (location.hash === "#sync") location.hash = "#home"; }, e => { if (e.status !== 300) return stay(why(e)); if (location.hash !== "#sync") return; stay(""); $("#token").value = token; $(".message").innerHTML = `It opens several. Which one is for Varv?<span class="chips k-easy">${e.repos.slice(0, 12).map(r => `<button type="button" data-repo="${esc(r)}">${esc(r)}</button>`).join("")}</span>`; app.querySelectorAll("[data-repo]").forEach(b => b.onclick = () => { busy("Connecting…"); Store.connect(token, b.dataset.repo).then(() => { location.hash = "#home"; }, e => stay(why(e))); }); }); };
     if (on) { $("#now").onclick = () => { busy("Syncing…"); Store.sync().then(() => stay("Synced."), e => stay(why(e))); }; $("#off").onclick = () => { Store.disconnect(); syncScreen("Disconnected. What was here is still on this device."); }; }
   }
   // The versions are read straight from CHANGELOG.md, so the history is written once.
@@ -436,11 +509,12 @@
 
   function route(keep) {
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
+    if (keep !== true && !/^#new/.test(location.hash)) q = null;
     if (keep !== true) { editing = draft = null; reachOpen = false; }
-    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event)-(.+)$/) || [], y = scrollY;
+    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen })[kind](id); else ({ timeline, lookup, trends, shoes, events, plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen })[kind](id); else ({ timeline, lookup, trends, shoes, events, new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else if (kind === "month" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
   }
@@ -448,6 +522,7 @@
   // After "done": GitHub's job asks Garmin, which takes a minute or two.
   let round = 0;
   async function look(day) {
+    if (!Store.watch()) return;
     const mine = ++round;   // a later tap takes over from an earlier one
     if (!Store.hasToken() || !await Store.fetchRun()) return;
     looking = all()?.done[day]?.run ? "your coach is reading it…" : "looking for your run on garmin…"; quietly();
@@ -476,8 +551,16 @@
       if (next.length) { Store.setWeeks(Object.fromEntries(next), next.map(([m]) => plus(m, i))); route(true); }
     }
     else if (s.edit) { editing = s.edit; draft = null; route(true); app.querySelector(".sheet .kinds [aria-pressed=true]")?.focus({ preventScroll: true }); }
-    else if (s.kind) { const was = draft.kind, plan = Store.plan(), blocks = k => ["tempo", "intervals"].includes(k); draft.kind = s.kind; if (s.kind !== "rest" && s.kind !== was) { draft.pace = aim({ kind: s.kind }, plan); if (blocks(s.kind) && !blocks(was)) draft.reps = s.kind === "tempo" ? [4, 3] : [5, 3]; } route(true); }
+    else if (s.kind) { const was = draft.kind, plan = Store.plan(), blocks = k => ["tempo", "intervals"].includes(k); draft.kind = s.kind; if (s.kind !== "rest" && s.kind !== was) { draft.pace = aim({ kind: s.kind }, thePlan()); if (blocks(s.kind) && !blocks(was)) draft.reps = s.kind === "tempo" ? [4, 3] : [5, 3]; } route(true); }
     else if (s.backTo) { Store.setRun(s.backTo, null); editing = draft = null; route(true); }
+    else if ("first" in s) { Store.setPlan(null); route(true); }
+    else if (s.inplan) { const e = Store.events().find(x => x.id === s.inplan); Store.setRun(e.day, { kind: "long", km: e.km, ...(e.pace && { pace: Math.round(e.pace) }) }); route(true); }
+    else if (s.set) { q[s.set] = s.v; newPlan(q.id); }
+    else if (s.wday) { const i = Number(s.wday); q.days = q.days.includes(i) ? q.days.filter(x => x !== i) : [...q.days, i]; newPlan(q.id); }
+    else if ("stepBack" in s) { q.step--; newPlan(q.id); }
+    else if ("next" in s) nextStep();
+    else if (s.hard) { const f = $("#add-form"), same = f.dataset.feel === s.hard; f.dataset.feel = same ? "" : s.hard; app.querySelectorAll("[data-hard]").forEach(x => x.setAttribute("aria-pressed", !same && x === b)); }
+    else if (s.unlog) { Store.logged(s.unlog, { gone: true }); location.hash = "#timeline"; }
     else if ("ranges" in s) { rangeOpen = !rangeOpen; route(true); }
     else if (s.range) { range = { kind: s.range, ...(s.n && { n: Number(s.n) }) }; try { localStorage.setItem(RANGE, JSON.stringify(range)); } catch (e) {} if (!s.n) rangeOpen = false; route(true); }
     else if (s.status) { Store.event(s.event, { status: s.status }); route(true); }
@@ -507,6 +590,7 @@
     f.value = v; f.setSelectionRange(i, i);
   }, true);
   addEventListener("focusout", e => { const f = e.target; if (f.matches?.("[data-clock]") && /^\d{1,2}$/.test(f.value)) { f.value = colon(f.value, true); f.dispatchEvent(new Event("input", { bubbles: true })); } });
+  addEventListener("input", e => { const k = e.target.dataset?.q; if (k && q) { q[k] = e.target.value; $(".message").textContent = ""; } });
   // In the plan: km and pace make the time, and the time makes the km
   addEventListener("input", e => {
     if (!/^pl-/.test(e.target.id) || !draft) return;
@@ -531,6 +615,18 @@
   app.addEventListener("submit", e => {
     if (e.target.id === "tell-form") { e.preventDefault(); const { day } = e.target.dataset, text = $("#tell").value.trim(); $("#tell").blur(); $("#tell-form button").textContent = "saved"; Store.note(day, text).then(() => lately(day) && look(day)); }
     if (e.target.id === "tread") { e.preventDefault(); const km = num($("#tread-km").value); if (!(km > .2 && km < 100)) return $("#tread-km").focus(); const { id } = e.target.dataset; Store.distance(id, Math.round(km * 100) / 100).then(() => { const d = all(), key = d && d.key({ id }); if (key && lately(key)) look(key); }); document.activeElement?.blur(); route(true); }
+    if (e.target.id === "add-form") {
+      e.preventDefault();
+      const f = e.target, km = num($("#add-km").value), s = Plan.duration($("#add-time").value.includes(":") ? $("#add-time").value : $("#add-time").value + ":00", km), day = $("#add-day").value, bad = t => { $("#add-form .message").textContent = t; };
+      if (!(km > .2 && km < 150) || !(s > 60)) return bad("It needs km and time.");
+      if (s / km < 150 || s / km > 1500) return bad("Those two don't fit together. Check the km and the time.");
+      if (!day || day > today()) return bad("Pick a day up to today.");
+      const id = f.dataset.id || "mine:" + Date.now(), feel = Number(f.dataset.feel) || 0;
+      document.activeElement?.blur();
+      Store.logged(id, { day, km: Math.round(km * 100) / 100, s: Math.round(s) });
+      const d = all(), key = d.key({ id }); if (feel) Store.feel(key, feel);
+      location.hash = day === today() ? "#home" : key === id ? "#log-" + id : "#run-" + key;
+    }
     if (e.target.id === "plan-form") {
       e.preventDefault(); const k = draft, ok = k.kind === "rest" || (["tempo", "intervals"].includes(k.kind) ? k.reps.every(v => v > 0) : k.km >= .5) && k.pace >= 150;
       if (!ok) return;
@@ -540,6 +636,13 @@
     if (e.target.id === "event-form") {
       e.preventDefault();
       const id = e.target.dataset.id, v = q => $(q)?.value.trim() || "", link = v("#ev-link"), out = { link: link && !/^https?:\/\//i.test(link) ? "https://" + link : link, details: v("#ev-details") }, oops = t => { $("#event-form .message").textContent = t; };
+      if (!$("#ev-name")) {
+        const km = Number(v("#ev-km")), p = v("#ev-pace").match(/^(\d+)[:.]([0-5]\d)$/), t = Plan.duration(v("#ev-time"), km);
+        if (v("#ev-pace") && !p) return oops("That pace doesn't add up. Seconds go up to 59.");
+        const to = t && !(p && v("#ev-time") === time((p[1] * 60 + Number(p[2])) * km)) ? t / km : p ? p[1] * 60 + Number(p[2]) : 0, was = Store.events().find(x => x.id === id);
+        // Untouched, the exact target stays: what's shown is rounded
+        if (to && !(was && v("#ev-time") === target(was))) out.pace = to;
+      }
       if ($("#ev-name")) {
         const km = num(v("#ev-km"));
         if (!v("#ev-name") || !v("#ev-day") || !(km > 0)) return oops("It needs a name, a date and a distance.");

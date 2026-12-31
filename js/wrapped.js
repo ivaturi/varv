@@ -20,7 +20,7 @@ const Wrapped = (() => {
     if (!l.length) return [];
     const km = sum(l, r => r.km), secs = sum(l, r => r.s), early = l.filter(r => r.at && r.at < "06:00").length, name = year ? key : month(key + "-15").toLowerCase();
     add("easy", name, "wrapped", `${cap(word(l.length))} ${l.length === 1 ? "run" : "runs"}. ${cap(hours(secs))}.${early > 1 ? ` ${cap(word(early))} of them before six in the morning.` : ""}`);
-    const laps = Math.floor(km / plan.race.km), before = year ? 0 : sum(all.filter(r => r.day.startsWith(plus(key + "-01", -1).slice(0, 7))), r => r.km);
+    const laps = plan.race ? Math.floor(km / plan.race.km) : 0, before = year ? 0 : sum(all.filter(r => r.day.startsWith(plus(key + "-01", -1).slice(0, 7))), r => r.km);
     add("easy", "you ran", round(km) + " km", laps > 1 ? `That's ${plan.race.name} ${times(laps)}.` : before && km > before + 5 ? `${round(km) - round(before)} more than the month before.` : `At ${pace(secs / km)} per km.`);
     if (year) {
       // Distance, time and pace for each month, with the best of each. Pace only counts where it was measured, and over at least 10 km.
@@ -48,7 +48,7 @@ const Wrapped = (() => {
       if (pair) add("easy", "your shoes", pair, `They carried you ${round(on)} km.`);
     }
     if (back) { const q = line(noteOf(back.r)); add("hard", "the quiet part", `${back.gap} days`, `No running at all. Then you went out anyway.${q ? ` “${q.s}”` : ""}`); }
-    if (year && plan.race.day.slice(0, 4) === String(+key + 1)) {
+    if (year && plan.race?.goal && plan.race.day.slice(0, 4) === String(+key + 1)) {
       const last = [...all].reverse().find(r => r.name === plan.race.name);
       add("long", "next year", last ? `${clock(last.s)} → ${plan.race.goal}` : plan.race.goal, `${cap(plan.race.name)}, ${dm(plan.race.day)}. ${days(now, plan.race.day)} days to go.`);
     }

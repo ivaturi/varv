@@ -15,7 +15,7 @@ const Plan = (() => {
   // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, pace } or { rest } }, a single day.
   function days(plan, done, now, own) {
     const { more, weeks: chosen = {}, runs: set = {} } = own && typeof own === "object" ? own : { more: !!own };
-    const weeks = more ? plan.more : plan.normal, last = weeks.length - 2, out = plan.warmup.map(([day, km]) => ({ day, kind: "easy", km, week: 0 }));
+    const weeks = more ? plan.more : plan.normal, last = weeks.length - 2, out = [...(plan.past || []).map(x => ({ ...x, week: 0 })), ...plan.warmup.map(([day, km]) => ({ day, kind: "easy", km, week: 0, ...(plan.walk?.[0] && { walk: plan.walk[0] }) }))];
     const change = (list, from, to, week) => {
       const kept = list.filter(x => !(set[x.day] && !set[x.day].none) || x.kind === "race");
       for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.pace && { pace: r.pace }), week, own: true });
@@ -23,11 +23,12 @@ const Plan = (() => {
     };
     const before = change(out.splice(0), "0000", plus(plan.start, -1), 0); out.push(...before);
     let step = 0, empty = 0;
-    weeks.forEach((_, i) => {
-      const at_ = i >= last ? i : Math.min(step, last - 1), monday = plus(plan.start, i * 7), row = spread(plan, weeks[at_], plan.more[at_], chosen[monday] && !chosen[monday].none && chosen[monday].days, i === weeks.length - 1 ? days_(monday, plan.race.day) : -1);
+    // A plan without a race has no last day: a week that comes back makes it a week longer.
+    for (let i = 0; plan.open ? step < weeks.length && i < 500 : i < weeks.length; i++) {
+      const at_ = plan.open ? step : i >= last ? i : Math.max(0, Math.min(step, last - 1)), monday = plus(plan.start, i * 7), row = spread(plan, weeks[at_], plan.more[at_], (chosen[monday] && !chosen[monday].none && chosen[monday].days) || plan.pick, !plan.open && i === weeks.length - 1 ? days_(monday, plan.race.day) : -1);
       const mine = change(row.map(([d, v, long]) => {
         const day = plus(monday, d);
-        return Array.isArray(v) ? { day, kind: "tempo", reps: v, km: blockKm(v), week: i + 1 } : v === "test" ? { day, kind: "test", km: 10, week: i + 1 } : { day, kind: day === plan.race.day ? "race" : long ? "long" : "easy", km: v, week: i + 1 };
+        return Array.isArray(v) ? { day, kind: "tempo", reps: v, km: blockKm(v), week: i + 1 } : v === "test" ? { day, kind: "test", km: 10, week: i + 1 } : { day, kind: day === plan.race?.day ? "race" : long ? "long" : "easy", km: v, week: i + 1, ...(plan.walk?.[at_] && { walk: plan.walk[at_] }) };
       }), monday, plus(monday, 6), i + 1);
       out.push(...mine);
       // A week counts when its long run was done, at three quarters or more. In a week you changed, a run that you put in yourself can do that too, on any day.
@@ -35,7 +36,7 @@ const Plan = (() => {
       const could = mineNow ? mine.filter(x => x.own || ["long", "test", "race"].includes(x.kind)) : mine.slice(-1);
       empty = over && !mine.some(x => done[x.day]) ? empty + 1 : 0;
       if (over ? could.some(x => done[x.day] && (done[x.day].km ?? x.km) >= goal) : !mineNow || could.some(x => x.km >= goal)) step++; else if (over && empty === 2) step = Math.max(0, step - 1);
-    });
+    }
     return out;
   }
   const days_ = (a, b) => Math.round((at(b) - at(a)) / 864e5);
@@ -90,6 +91,22 @@ const Plan = (() => {
     if (n.length === 3) return n[0] * 3600 + n[1] * 60 + n[2];
     const long = n[0] * 3600 + n[1] * 60; return long / km >= 150 && long / km <= 900 ? long : n[0] * 60 + n[1];
   }
+  // A new target for the race. It moves the race's own paces, the 10 km test and its cutoff. Easy and tempo runs stay, since they follow what you can do now.
+  const span = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)}` : pace(s); };
+  function target(plan, p) {
+    const r = plan.race, was = r?.goal ? duration(r.goal, r.km) / r.km : 0;
+    if (!r || !(p > 0) || Math.abs(p - was) < .5) return plan;
+    const goal = span(p * r.km), base = Math.round(p);
+    return { ...plan, race: { ...r, goal, paces: [base + 6, base - 9, base - 14] }, paces: { ...plan.paces, race: base - 7, ...(was && { test: Math.round(plan.paces.test * p / was) }) }, ...(plan.testLine && { testLine: `${Math.ceil(p * r.km * (10 / r.km) ** 1.06 / 60)} minutes or faster keeps ${goal} alive.` }) };
+  }
+  // A plan made from a rough answer has guessed paces. Three calm runs settle them: the middle one counts.
+  function tune(plan, runs, feelOf = () => 0) {
+    if (!plan?.guess) return plan;
+    const l = runs.filter(r => r.day >= plan.made && r.s > 0 && r.km >= 1.5 && !(r.tread && !r.fixed) && !(feelOf(r) > 6)).slice(-8).map(r => r.s / r.km).sort((a, b) => a - b);
+    if (l.length < 3) return plan;
+    const easy = Math.round(l[Math.floor(l.length / 2)] / 5) * 5, f = easy / plan.paces.easy, five = v => Math.round(v * f / 5) * 5, { guess, ...rest } = plan;
+    return { ...rest, paces: { ...plan.paces, easy, slow: easy + 15, tempo: five(plan.paces.tempo), test: five(plan.paces.test), ...(!plan.race?.goal && { race: five(plan.paces.race) }) } };
+  }
   // The first day of what trends look at: this month, this year, or the last n months or years up to today.
   function since({ kind, n = 12 }, now) {
     if (kind === "month") return now.slice(0, 7) + "-01";
@@ -120,13 +137,13 @@ const Plan = (() => {
     const p = x => Math.min(900, x[1] / x[0] * 1000), mean = (k, f) => { const ok = k.filter(x => f(x) > 0), w = ok.reduce((a, x) => a + x[1], 0); return w ? ok.reduce((a, x) => a + f(x) * x[1], 0) / w : 0; };
     const n = Math.max(1, Math.round(l.length / 4)), start = l.slice(0, n), end = l.slice(-n), order = [...l].sort((a, b) => p(a) - p(b)), fast = order.slice(0, n), slow = order.slice(-n), wide = mean(slow, p) - mean(fast, p), drift = mean(end, p) - mean(start, p);
     if (!["tempo", "intervals"].includes(kind)) out.pace = wide < 25 ? "You own this pace." : drift >= 20 && drift > wide * .6 ? "You started faster than you could hold. Start slower and you'll finish faster." : drift <= -20 && -drift > wide * .6 ? "You had something left. That's the right way round." : "Every surge costs more than the slow part gives back. One pace would have felt easier.";
-    const timed = l.filter(x => x[2] > 0), sec = k => k.reduce((a, x) => a + x[1], 0), over = sec(timed.filter(x => x[2] > plan.ceiling)) / (sec(timed) || 1);
-    if (timed.length && ["easy", "long"].includes(kind)) out.heart = over > .4 ? "Your body will count this as a hard day. Give it an easy one next." : over < .05 ? "This is where the engine gets built." : mean(end, x => x[2]) - mean(l.slice(n, 2 * n), x => x[2]) >= 8 && drift > -20 ? "The same speed cost more and more. Easy km fix that, hard ones don't." : "Close to the edge. A little slower does the same good for less.";
+    const timed = l.filter(x => x[2] > 0), sec = k => k.reduce((a, x) => a + x[1], 0), over = sec(timed.filter(x => x[2] > (plan.ceiling || 999))) / (sec(timed) || 1);
+    if (timed.length && plan.ceiling && ["easy", "long"].includes(kind)) out.heart = over > .4 ? "Your body will count this as a hard day. Give it an easy one next." : over < .05 ? "This is where the engine gets built." : mean(end, x => x[2]) - mean(l.slice(n, 2 * n), x => x[2]) >= 8 && drift > -20 ? "The same speed cost more and more. Easy km fix that, hard ones don't." : "Close to the edge. A little slower does the same good for less.";
     if (wide >= 25 && mean(fast, x => x[3]) - mean(slow, x => x[3]) >= 8) out.steps = "You slow down by losing the rhythm. Keep your feet quick and take smaller steps. It's kinder to your knees.";
     if (usual.bounce && mean(l, x => x[4]) - usual.bounce >= .5) out.bounce = "You spent more than usual on going up. Picture a low ceiling.";
     if (usual.ground && mean(l, x => x[5]) - usual.ground >= 15) out.ground = "Heavier feet than usual. That can be tiredness.";
     return out;
   }
-  return { at, iso, plus, since, pieces, duration, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
+  return { at, iso, plus, since, pieces, duration, target, tune, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;
