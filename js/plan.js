@@ -3,6 +3,8 @@ const Plan = (() => {
   const at = day => new Date(day + "T12:00"), pad = n => String(n).padStart(2, "0");
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const plus = (day, n) => { const d = at(day); d.setDate(d.getDate() + n); return iso(d); };
+  // The calendar's week number, as used in Sweden: weeks start on Monday, and a week belongs to the year of its Thursday.
+  const week = day => { const d = at(day), thu = at(plus(day, 3 - (d.getDay() + 6) % 7)); return 1 + Math.floor(Math.round((thu - at(thu.getFullYear() + "-01-01")) / 864e5) / 7); };
   const pace = s => { s = Math.round(s); return Math.floor(s / 60) + ":" + pad(s % 60); };
   const kph = s => (3600 / s).toFixed(1);
   const blockKm = ([n, m]) => Math.round((20 / 8.25 + n * m / 7 + (n - 1) * 1.5 / 10) * 10) / 10;
@@ -53,6 +55,6 @@ const Plan = (() => {
     const main = hot ? `Too fast for an easy day: ${pace(all)}, not ${pace(plan.paces.easy)}.` : far ? `Further than planned: ${run.km} km, not ${planned.km}.` : calm && jump < 25 && gap < 20 ? "That's what easy looks like." : "";
     return main ? { main, why: shape + (kick ? " " + why : ""), next } : { main: shape, why, next };
   }
-  return { at, iso, plus, pace, kph, days, match, read };
+  return { at, iso, plus, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

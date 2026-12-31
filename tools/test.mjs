@@ -21,6 +21,8 @@ assert.equal(longs({ "2030-01-12": {} }, "2030-01-28"), "5 6 6 5 5 10", "two emp
 assert.equal(Plan.days(plan, {}, "2030-01-01", true).filter(x => Plan.at(x.day).getDay() === 5).length, 3);
 assert.equal(Plan.days(plan, {}, "2030-01-01").find(x => x.kind === "race").day, plan.race.day);
 
+assert.deepEqual(["2026-01-01", "2026-12-31", "2027-01-03", "2027-01-04", "2027-05-22", "2024-12-30", "2027-04-01"].map(Plan.week), [1, 53, 53, 1, 20, 1, 13]);
+
 const days = Plan.days(plan, {}, "2030-01-01"), run = (id, day, km = 3) => ({ id, day, km });
 assert.equal(Plan.match(days, [run("a", "2030-01-08")]).by["2030-01-07"].id, "a", "a day late still counts");
 assert.deepEqual([...Plan.match(days, [run("a", "2029-12-01")]).used], []);

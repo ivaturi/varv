@@ -5,7 +5,7 @@
 What we're testing: whether seeing the days you didn't run, without a word about them, brings you back sooner.
 
 **What's new for you**
-- The timeline is a month with a row for each day, run or not.
+- The timeline is a month with a row for each day, run or not, and the week numbers.
 - The year is the same drawing, further away. Tap a month to open it.
 - Bright is what you ran, faint is what's planned. Green is easy, yellow is long, coral is hard.
 - Sleep has a bar for every night, not only before a run.
