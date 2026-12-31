@@ -14,6 +14,32 @@ const Wrapped = (() => {
     }).filter(Boolean).sort((a, b) => b.score - a.score)[0];
     return good && good.score > 1 ? good : null;
   }
+  // What a distance or a time is like. Each is worked out from the real sum, and stays out when the sum is too small for it. Two of the same kind never meet in one wrapped.
+  // The facts, looked up in December 2026: a track is 400 m, the space station flies about 400 km up and goes round in 93 minutes, space begins at 100 km, Everest is 8,849 m, the Øresund bridge 7,845 m, the Channel Tunnel 50.45 km, Manhattan 21.6 km,
+  // the extended Lord of the Rings films 726 minutes and the first moonwalk 2:31. The walk from Bag End is an estimate by readers, after Fonstad's Atlas of Middle-earth.
+  const count = n => n.toLocaleString("en-GB"), WALK = [[115, "Bucklebury"], [215, "Bree"], [385, "Weathertop"], [735, "Rivendell"], [1285, "Moria"], [1480, "Lothlórien"], [2865, "Mount Doom"]];
+  const LIKE = [
+    { kind: "laps", of: km => km >= 2 && ["easy", "in laps", `${count(Math.floor(km / .4))} laps`, "Of a running track. One lap is a varv."] },
+    { kind: "space", of: km => km >= 400 ? ["long", "straight up", "the space station", `It flies about 400 km above you. You ran ${count(round(km))}.`] : km >= 100 && ["long", "straight up", "the edge of space", `It begins 100 km above you. You ran ${round(km)}.`] },
+    { kind: "walk", of: km => { const i = WALK.findLastIndex(([at]) => km >= at), next = WALK[i + 1]; return i >= 0 && ["easy", "on foot from Bag End", WALK[i][1], `About ${count(WALK[i][0])} km. ${next ? `${next[1]} is next.` : "The ring is gone."}`]; } },
+    { kind: "sea", of: km => km >= 2 * 7.845 && ["long", "over the sea", `${count(Math.floor(km / 7.845))} crossings`, "Of the Øresund bridge, from shore to shore."] },
+    { kind: "sea", of: km => km >= 2 * 50.45 && ["long", "under the sea", `${count(Math.floor(km / 50.45))} crossings`, "Of the Channel Tunnel, from end to end."] },
+    { kind: "high", of: km => km >= 2 * 8.849 && ["hard", "stood on end", `${count(Math.floor(km / 8.849))} Everests`, "One on top of the other, each from the sea up."] },
+    { kind: "city", of: km => km >= 2 * 21.6 && ["easy", "end to end", `${count(Math.floor(km / 21.6))} Manhattans`, "The whole island, from top to bottom."] },
+    { kind: "film", of: (km, s) => { const n = s / 60 / 726, k = round(n); return n >= .95 && ["hard", "your time", k === 1 ? "one trilogy" : `${word(k)} trilogies`, `The Lord of the Rings, extended. ${n < k ? "Nearly" : "At least"} ${k === 1 ? "once" : times(k)} over.`]; } },
+    { kind: "moon", of: (km, s) => s >= 2 * 9060 && ["long", "on the Moon", `${count(Math.floor(s / 9060))} moonwalks`, "The first one took two and a half hours."] },
+    { kind: "orbit", of: (km, s) => s >= 2 * 5580 && ["easy", "in your time", `${count(Math.floor(s / 5580))} orbits`, "The space station goes round the Earth every 93 minutes."] },
+  ];
+  // Drawn by the year, so a wrapped keeps its own each time you open it. A month gets two of those used least in the months before it. A year gets three: two of the far ones, that months rarely reach, and one of the rest.
+  const FAR = ["space", "walk", "film"];
+  function like(key, all) {
+    const year = key.slice(0, 4), l = [...LIKE], used = new Map(l.map(x => [x, 0])); let seed = Number(year);
+    const next = () => (seed = (seed * 16807 + 11) % 2147483647) / 2147483647; next(); next();
+    for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+    const draw = (k, from, n) => { const runs = all.filter(r => r.day.startsWith(k)), km = sum(runs, r => r.km), s = sum(runs, r => r.s), out = []; for (const x of from) { const c = out.length < n && !out.some(o => o.kind === x.kind) && x.of(km, s); if (c) out.push({ x, kind: x.kind, card: { tone: c[0], top: c[1], big: c[2], text: c[3] } }); } return out; };
+    if (key.length === 4) { const far = draw(year, l.filter(x => FAR.includes(x.kind)), 2); return [...far, ...draw(year, l.filter(x => !FAR.includes(x.kind)), 3 - far.length)].map(o => o.card); }
+    for (let m = 1; ; m++) { const k = `${year}-${String(m).padStart(2, "0")}`, out = draw(k, [...l].sort((a, b) => used.get(a) - used.get(b)), 2); if (k >= key) return out.map(o => o.card); out.forEach(o => used.set(o.x, used.get(o.x) + 1)); }
+  }
   // all: every run, oldest first. key: "2026" or "2026-05". noteOf and shoeOf give a run's note and its pair's name. plan is for the race at the end.
   function cards(all, key, { plan, now, noteOf = r => r.words, shoeOf = () => "" }) {
     const l = all.filter(r => r.day.startsWith(key)), year = key.length === 4, out = [], add = (tone, top, big, text) => out.push({ tone, top, big, text });
@@ -52,10 +78,12 @@ const Wrapped = (() => {
       const last = [...all].reverse().find(r => r.name === plan.race.name);
       add("long", "next year", last ? `${clock(last.s)} → ${plan.race.goal}` : plan.race.goal, `${cap(plan.race.name)}, ${dm(plan.race.day)}. ${days(now, plan.race.day)} days to go.`);
     }
+    // The first comparison follows the distance, and the others come one at a time between the cards after it
+    like(key, all).forEach((c, i) => out.splice(Math.min(2 + i * 2, out.length), 0, c));
     return out;
   }
   // A month's is ready when the month is over, and on its last day. A year's from 31 December.
   const ready = (key, now) => (key.length === 4 ? key + "-12" : key) < plus(now, 1).slice(0, 7);
-  return { cards, line, ready };
+  return { cards, line, ready, like };
 })();
 if (typeof module !== "undefined") module.exports = Wrapped;

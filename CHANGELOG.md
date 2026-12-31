@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 · What it was like (2026-12-31)
+
+What we're testing: whether a new comparison each time makes the next wrapped worth opening.
+
+**What's new for you**
+- Every wrapped compares your running with things you know: two for a month, three for a year, drawn from a collection of ten. Think Everests, moonwalks, or how far you'd be from Bag End.
+- A wrapped keeps its own comparisons, and the months of a year take turns.
+- With the Space typeface, wrapped shows its big numbers in Inter, so a 1 no longer looks cut off at the top.
+
+Known gaps: a month with only a few km gets one comparison or none. The walk from Bag End is an estimate, since Tolkien never gave the distances. The 1 in Space still looks flat in large numbers outside wrapped.
+
 ## 0.14.0 · Distance and time together (2026-12-31)
 
 What we're testing: whether seeing both at once says more about a year than switching between them.
