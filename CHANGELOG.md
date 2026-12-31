@@ -5,10 +5,11 @@
 What we're testing: nothing new, just fewer surprises on days with two runs.
 
 **What's new for you**
-- When more than one run could be the planned one, its page asks which. Varv still picks one by itself, so you only answer when it's wrong.
+- Every planned run shows which of your runs it was matched with. Tap it to choose another, up to three days away, or none.
+- When more than one could be it, Varv asks.
 - Every run your watch measured has a link to Garmin.
 
-Known gaps: it looks a day either way, no further.
+Known gaps: by itself, Varv only looks a day either way.
 
 ## 0.5.0 · Wrapped (2026-12-31)
 

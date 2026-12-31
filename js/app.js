@@ -189,12 +189,15 @@
     return `<div class="${cls}"><h3>how hard did it feel?</h3>${feels(key, e)}<h3><label for="tell">notes</label></h3><form id="tell-form" data-day="${esc(key)}"><textarea id="tell" rows="2" maxlength="4000" placeholder="how it went, for you and your coach">${esc(e.note ?? run?.words ?? "")}</textarea><button hidden>save</button></form>
       ${run && pairs.length ? `<h3>shoes</h3><div class="chips">${pairs.map(([id, x]) => `<button data-shoe="${esc(id)}" data-day="${esc(key)}" aria-pressed="${id === on}">${esc(x.name)}</button>`).join("")}</div>${s && worn > s.limit ? `<p class="src">${Math.round(worn)} km on these. Time to look for a new pair.</p>` : ""}` : ""}</div>`;
   }
-  // The runs that could be this planned one: what it has now, and those from the day itself or a day off that belong to no other.
-  const couldBe = (d, day) => [...(d.done[day]?.run ? [d.done[day].run] : []), ...d.extra.filter(r => r.day >= plus(day, -1) && r.day <= plus(day, 1))].sort((a, b) => a.day + (a.at || "") < b.day + (b.at || "") ? -1 : 1);
+  // The runs that could be this planned one: what it has now, and those from up to `reach` days away that belong to no other.
+  // Folded out, it also offers runs that Varv itself gave to another day, but never one that you picked for another day.
+  const couldBe = (d, day, reach = 1) => [...(d.done[day]?.run ? [d.done[day].run] : []), ...d.extra.filter(r => r.day >= plus(day, -reach) && r.day <= plus(day, reach))].sort((a, b) => a.day + (a.at || "") < b.day + (b.at || "") ? -1 : 1);
+  // Always there, folded away unless there is something to ask.
   function which(d, day) {
-    const l = couldBe(d, day), on = d.done[day]?.run?.id, none = d.ticks[day]?.run === "none";
-    if (l.length < 2 && !(none && l.length)) return "";
-    return `<h3>which run was this?</h3><div class="chips">${l.map(r => `<button data-pick="${esc(r.id)}" data-day="${day}" aria-pressed="${r.id === on}">${r.day === day ? "" : say(r.day, { weekday: "short" }) + " "}${r.at ? r.at + ", " : ""}${+r.km.toFixed(1)} km</button>`).join("")}<button data-pick="none" data-day="${day}" aria-pressed="${none}">none of these</button></div>`;
+    const taken = Object.entries(d.ticks).flatMap(([k, t]) => k !== day && t.run ? [t.run] : []), run = d.done[day]?.run, l = Store.runs().filter(r => r.id === run?.id || r.day >= plus(day, -3) && r.day <= plus(day, 3) && !taken.includes(r.id)).sort((a, b) => a.day + (a.at || "") < b.day + (b.at || "") ? -1 : 1), none = d.ticks[day]?.run === "none", when = r => `${r.day === day ? "" : say(r.day, { weekday: "short" }) + " "}${r.at ? r.at + ", " : ""}${+r.km.toFixed(1)} km`;
+    if (!l.length) return "";
+    const chips = `<div class="chips">${l.map(r => `<button data-pick="${esc(r.id)}" data-day="${day}" aria-pressed="${r.id === run?.id}">${when(r)}</button>`).join("")}<button data-pick="none" data-day="${day}" aria-pressed="${none}">none of these</button></div>`;
+    return couldBe(d, day).length > 1 && !d.ticks[day]?.run ? `<h3>which run was this?</h3>${chips}` : `<details class="map"><summary>${run ? `matched with ${when(run)}` : "match a run"}</summary>${chips}</details>`;
   }
   function runScreen(day) {
     const d = all(), x = d?.days.find(y => y.day === day);
