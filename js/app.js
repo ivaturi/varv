@@ -1,4 +1,4 @@
-// The screens: home (the goal and one run), the timeline (a strip of bars for each month), a month, a year, a run, look up, and settings with its pages.
+// The screens: home (the goal and one run), the timeline (a year in one graph), a month, a run, look up, and settings with its pages.
 (() => {
   const VERSION = "0.11.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -152,32 +152,19 @@
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">${on ? "Three questions, and your first run is waiting." : "Your plan and your runs live in a private GitHub repo of your own. Nobody else can see them."}</p><a class="do" href="${on ? "#new" : "#sync"}"><span>${on ? "make my plan" : "connect"}</span></a>${on ? "" : `<a class="sub twice" href="#new">start now, connect later</a>`}</section>`;
   }
 
-  // A month is two graphs over its days. A year is one graph. The timeline has a strip for each month.
+  // A month is two graphs over its days. A year is one graph, and the timeline opens it.
   const thisMonth = () => today().slice(0, 7), next = (m, n) => { const d = at(m + "-15"); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
   const every = d => [...d.extra.map(run => ({ day: run.day, run, ok: true })), ...d.days.map(x => ({ day: x.day, x, run: d.done[x.day]?.run, ok: !!d.done[x.day] }))].sort((a, b) => a.day < b.day ? -1 : 1);
   const kmOf = y => y.run ? y.run.km : y.ok ? y.x.km : 0, sum = (l, f) => Math.round(l.reduce((a, y) => a + f(y), 0));
   const gotOf = (got, all) => all > got ? got ? `${got} of ${all}` : all : got;
   const total = l => gotOf(sum(l, kmOf), sum(l, y => y.ok ? kmOf(y) : y.day < today() ? 0 : y.x.km));
   const hours = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}`; };
-  // The timeline: this month first, then back to your first run. A bar for each day, all months on one scale. What's ahead is in the plan.
+  // The timeline is the year you're in, or the nearest one with a run or a plan
   function timeline() {
     const d = all();
     if (!d) return start();
-    const { now } = d, items = every(d), first = items.find(y => y.ok)?.day.slice(0, 7) || thisMonth(), km = y => y.ok ? kmOf(y) : y.x.km;
-    const by = {}; for (const y of items) if (y.ok || y.day >= now) (by[y.day] ??= []).push(y);
-    const top = Math.max(10, ...Object.entries(by).filter(([day]) => day.slice(0, 7) <= thisMonth()).map(([, l]) => l.reduce((a, y) => a + km(y), 0)));
-    let h = "", year = "";
-    for (let m = thisMonth(); m >= first; m = next(m, -1)) {
-      if (m.slice(0, 4) !== year) { year = m.slice(0, 4); h += `<h1 class="month"><a href="#year-${year}">${year}</a></h1>`; }
-      const mine = items.filter(y => y.day.startsWith(m)), got = sum(mine, y => y.ok ? kmOf(y) : 0), left = sum(mine, y => !y.ok && y.day >= now ? y.x.km : 0), said = got ? left ? `${got} of ${got + left} km` : got + " km" : left ? left + " km planned" : "";
-      let bars = "";
-      for (let day = m + "-01"; day.startsWith(m); day = plus(day, 1)) {
-        const l = by[day], big = l && [...l].sort((a, b) => km(b) - km(a))[0];
-        bars += l ? `<i class="${big.x ? tone(big.x) : big.run.name ? "k-hard" : big.run.km >= 13 ? "k-long" : "k-easy"}${l.some(y => y.ok) ? "" : " ahead"}" style="height:${Math.max(8, Math.min(100, l.reduce((a, y) => a + km(y), 0) / top * 100))}%"></i>` : "<i></i>";
-      }
-      h += `<a class="strip" href="#month-${m}" aria-label="${month(m + "-15")} ${year}, ${said || "no runs"}"><b>${month(m + "-15")}</b><small>${said}</small><span>${bars}</span></a>`;
-    }
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header>${h}${foot().replace('<a href="#timeline">timeline</a>', "")}`;
+    const l = every(d).map(y => y.day.slice(0, 4)), y = d.now.slice(0, 4);
+    yearScreen(y < l[0] ? l[0] : y > l.at(-1) ? l.at(-1) : y);
   }
   // Distance or time, kept for the month and the year together, is yearOf below.
   // A month is two graphs over the same days: how far with how fast on top of it, and how it adds up next to the month before. A finger reads both, and a tap opens the run.
@@ -281,9 +268,9 @@
     const key = y + yearBy, today_ = yearBars.findIndex(b => now >= b.from && now <= b.to), some = yearBars.findLastIndex(b => b.got);
     if (yearOn.key !== key) yearOn = { key, i: today_ >= 0 ? today_ : Math.max(0, some) };
     const top = Math.max(1, ...yearBars.map(b => b.got + b.left)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, all_ = [add(mine.filter(x => x.ok), ran), add(mine.filter(x => !x.ok && x.day >= now), ahead)], said = all_[0] ? all_[1] ? `${timed ? hours(all_[0]) : all_[0]} of ${words(all_[0] + all_[1])}` : words(all_[0]) : all_[1] ? words(all_[1]) + " planned" : "no runs";
-    app.innerHTML = `<header class="top"><a href="#timeline">‹ timeline</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav><small>${said}</small></div>${opener(y, now)}
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav><small>${said}</small></div>${opener(y, now)}
       <section class="span chart k-easy ${yearBy}"><div class="read" aria-live="polite"></div><div class="bars slide">${yearBars.map(b => `<a href="#month-${b.month}" draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}">${b.left ? `<i class="ahead" style="height:${b.left / top * 100}%"></i>` : ""}${b.got ? `<i style="height:${b.got / top * 100}%"></i>` : ""}${b.got + b.left ? "" : "<i class=\"rest\"></i>"}</a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>
-      <div class="switches">${[["distance", "time"], ["months", "weeks"]].map(l => `<div class="lens">${l.map(w => `<button data-by="${w}" aria-pressed="${w === yearBy || w === yearOf}">${w}</button>`).join("")}</div>`).join("")}</div></section>${foot()}`;
+      <div class="switches">${[["distance", "time"], ["months", "weeks"]].map(l => `<div class="lens">${l.map(w => `<button data-by="${w}" aria-pressed="${w === yearBy || w === yearOf}">${w}</button>`).join("")}</div>`).join("")}</div></section>${y === now.slice(0, 4) ? foot().replace('<a href="#timeline">timeline</a>', "") : foot()}`;
     slider = { n: yearBars.length, read: readBar, on: () => yearOn.i, open: () => "#month-" + yearBars[yearOn.i].month };
     readBar(yearOn.i);
   }
