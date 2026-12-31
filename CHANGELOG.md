@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 · Your plan (2026-12-31)
+## 0.7.0 · Your plan, and a shorter timeline (2026-12-31)
 
 What we're testing: whether a plan you can bend in two taps gets followed more often than one you can't.
 
@@ -9,6 +9,7 @@ What we're testing: whether a plan you can bend in two taps gets followed more o
 - Tap a letter to run on that day in every week shown. Next week comes first, or choose some weeks, a date or an event.
 - Tap a number, or an empty day, to set that one run: easy, long, tempo, intervals or rest, with km, pace or time.
 - Varv says so, once, when a change is a bigger step than it looks. It never stops you.
+- The timeline is one strip for each month, with a bar for each day, so a year fits in about two screens. Tap a month for its days, paces and week numbers.
 - Wrapped: the big numbers have room, so their tops aren't cut off.
 
 Known gaps: the plan is still built for one race. A new plan for another event comes next.
