@@ -11,6 +11,15 @@ What we're testing: whether a new comparison each time makes the next wrapped wo
 
 Known gaps: a month with only a few km gets one comparison or none. The walk from Bag End is an estimate, since Tolkien never gave the distances. The 1 in Space still looks flat in large numbers outside wrapped.
 
+## 0.14.1 · Numbers that stay put (2026-12-31)
+
+What we're testing: nothing new, this is a fix.
+
+**What's new for you**
+- The month's numbers stay in place when you switch between distance and time.
+
+Known gaps: none new.
+
 ## 0.14.0 · Distance and time together (2026-12-31)
 
 What we're testing: whether seeing both at once says more about a year than switching between them.
