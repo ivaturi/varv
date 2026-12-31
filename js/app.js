@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a year in one graph), a month, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.14.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.15.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -141,8 +141,10 @@
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
       <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${x.reps && !ran ? "min" : "km"}</span><em>${x.kind}</em></a>
       ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${ran?.tread && !ran.fixed ? `<a class="sub twice" href="#run-${x.day}">on a treadmill? put in the real distance</a>` : ""}${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : watch ? "your run shows here once garmin has it" : "")}</p>${got.run ? "" : `<a class="sub twice" href="#add-${x.day}">type in km and time</a>`}${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
-        : `<p class="at">${how(x, plan)}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? doneFor(x.day, "done") : ""}`}</section>${foot()}`;
+        : `<p class="at">${how(x, plan)}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? doneFor(x.day, "done") : ""}`}</section>${!did && x.day > now ? quote(Quotes.of(i)) : ""}${foot()}`;
   }
+  // On the days before a run, a quote sits at the foot. On the day itself the run stands alone.
+  const quote = ([words, who, work]) => `<figure class="quote"><blockquote>${words.split("|").map(t => `<span>${esc(t)}</span>`).join(" ")}</blockquote><figcaption>${esc(who)}, ${esc(work)}</figcaption></figure>`;
   // With a watch the run comes by itself. Without one you type it in.
   const doneFor = (day, t) => Store.watch() ? `<button class="do" data-done="${day}"><span>${t}</span></button>` : `<a class="do" href="#add-${day}"><span>${t}</span></a>`;
   const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
@@ -577,6 +579,7 @@
       <p class="s-print">The advice on steps follows <a href="https://pubmed.ncbi.nlm.nih.gov/20581720/" target="_blank" rel="noopener">Heiderscheit and others</a>. None of this is medical advice.</p>
       <p class="s-print">Runs are typed in, or come from Garmin with the sleep, for personal use, through a job in your own private repo. The coach is Claude, asked by the same job. It gets your Garmin runs, sleep, plan and what you tell it, and nothing from Strava. Its advice is judgment, not medicine. Varv isn't connected with Garmin or Strava.</p>
       <p class="s-print">The <a href="https://github.com/ivaturi/varv" target="_blank" rel="noopener">code</a> is MIT licensed. The typefaces are <a href="/fonts/Lora-OFL.txt">Lora</a>, <a href="/fonts/SpaceGrotesk-OFL.txt">Space Grotesk</a> and <a href="fonts/Inter-OFL.txt">Inter</a> (SIL Open Font License).</p>
+      <p class="s-print">The quotes are out of copyright, except short lines by J.R.R. Tolkien (© The Tolkien Estate) and Eric Thomas, which the MIT license doesn't cover.</p>
       <p class="s-print">Nothing you do here is counted, or sent anywhere except to your own GitHub.</p></div>`;
   }
   function syncScreen(message = "", asks) {

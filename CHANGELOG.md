@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 · A line before the run (2026-12-31)
+
+What we're testing: whether a good line makes the next run something to look forward to.
+
+**What's new for you**
+- On the days before a run, home shows a quote at the foot, a new one for each run.
+- There are 46: Tolkien, Kipling, Thoreau, Karin Boye, Eric Thomas and more.
+- On the day itself the quote is gone, and only the run is left.
+
+Known gaps: after the last quote they start over. If the plan moves, a quote can come back sooner.
+
 ## 0.14.0 · Distance and time together (2026-12-31)
 
 What we're testing: whether seeing both at once says more about a year than switching between them.

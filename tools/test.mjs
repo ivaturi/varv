@@ -98,8 +98,11 @@ assert.equal(say_([[1, 1.5, 60], [2, 3, -60], [6, 6.5, 60], [7, 8, -60]]).main, 
 assert.equal(Hills.up([0, 1, 0, 1, 0, 1, 0]), 0); assert.equal(Hills.up([0, 10, 8, 20, 0]), 20); assert.equal(Hills.up([-5, 5]), 10);
 assert.equal(Hills.gpx(file(shape([[6, 7, 70]]), "rtept")).up > 60, true); assert.throws(() => Hills.gpx(file(shape([]), "trkpt", false)), /no heights/); assert.throws(() => Hills.gpx("<html>"), /isn't a GPX/); assert.throws(() => Hills.gpx("<gpx></gpx>"), /no route/);
 
+// Every run of a long plan gets a quote, never the same twice in a row, short enough for a small phone
+const Quotes = require("../js/quotes.js"); assert.equal(new Set(Quotes.map(q => q[0])).size, Quotes.length); assert.equal(Quotes.of(1), Quotes[0]); assert.equal(Quotes.of(0), Quotes.at(-1)); assert.equal(Quotes.of(Quotes.length + 1), Quotes[0]);
+Quotes.forEach((q, i) => { assert(q.length === 3 && q.every(t => t && t === t.trim()) && q[0].length < 140, q[0]); assert.notEqual(q[1], Quotes.of(i + 2)[1], q[0]); });
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
 assert.deepEqual([...new Set(text("index.html").match(/\?v=[\d.]+/g))], [`?v=${version}`]);
 assert.equal(text("CHANGELOG.md").match(/^## (\S+) · /m)[1], version);
-for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "js/chart.js", "js/hills.js", "js/wrapped.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
+for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "js/chart.js", "js/hills.js", "js/wrapped.js", "js/quotes.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
 console.log("All good.");
