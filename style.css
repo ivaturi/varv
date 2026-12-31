@@ -47,7 +47,10 @@ a { color: inherit; text-decoration: none; }
 .do span { position: relative; } .do.on::before { transform: none; }
 .quiet { min-height: 44px; color: var(--soft); }
 .now-run .sub { text-wrap: balance; } .quote { margin-top: 1.2rem; text-align: center; color: var(--soft); } .quote span { display: block; font: 500 .9375rem/1.45 var(--title); text-wrap: balance; } .quote figcaption { margin-top: .3rem; font-size: .8125rem; }
+/* On a low screen the run lies down, so that the quote fits under it, and sooner on the day itself, with its button. */
 @media (max-height: 620px) { .now-run:has(+ .quote) { .huge { font-size: 4.6rem; } .huge span, .huge em { display: inline; margin: 0 0 0 .35rem; font-size: 1.25rem; } .at { font-size: 1.25rem; } } .quote { margin-top: .8rem; } }
+@media (max-height: 760px) { .now-run:has(+ .quote):has(.do) { .huge { font-size: 4.6rem; } .huge span, .huge em { display: inline; margin: 0 0 0 .35rem; font-size: 1.25rem; } .at { font-size: 1.25rem; } } }
+@media (max-height: 620px) { .now-run:has(+ .quote):has(.do) { .huge { margin: 0; font-size: 3.6rem; } .do { min-height: 48px; margin-top: .7rem; } } .now-run:has(.do) + .quote { margin-top: .5rem; font-size: .875rem; } .now-run:has(.do) + .quote span { font-size: .875rem; line-height: 1.35; } }
 
 /* Timeline: a row for each day or month, and a bar as long as the run */
 .month { display: flex; justify-content: space-between; align-items: baseline; margin: 2.6rem 0 .5rem; font: 600 1.75rem/1.2 var(--title); letter-spacing: -.03em; }

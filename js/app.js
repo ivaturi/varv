@@ -141,9 +141,9 @@
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
       <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${x.reps && !ran ? "min" : "km"}</span><em>${x.kind}</em></a>
       ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${ran?.tread && !ran.fixed ? `<a class="sub twice" href="#run-${x.day}">on a treadmill? put in the real distance</a>` : ""}${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : watch ? "your run shows here once garmin has it" : "")}</p>${got.run ? "" : `<a class="sub twice" href="#add-${x.day}">type in km and time</a>`}${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
-        : `<p class="at">${how(x, plan)}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? doneFor(x.day, "done") : ""}`}</section>${!did && x.day > now ? quote(Quotes.of(i)) : ""}${foot()}`;
+        : `<p class="at">${how(x, plan)}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? doneFor(x.day, "done") : ""}`}</section>${!did ? quote(Quotes.of(i)) : ""}${foot()}`;
   }
-  // On the days before a run, a quote sits at the foot. On the day itself the run stands alone.
+  // Until the run is done, a quote sits at the foot.
   const quote = ([words, who, work]) => `<figure class="quote"><blockquote>${words.split("|").map(t => `<span>${esc(t)}</span>`).join(" ")}</blockquote><figcaption>${esc(who)}, ${esc(work)}</figcaption></figure>`;
   // With a watch the run comes by itself. Without one you type it in.
   const doneFor = (day, t) => Store.watch() ? `<button class="do" data-done="${day}"><span>${t}</span></button>` : `<a class="do" href="#add-${day}"><span>${t}</span></a>`;

@@ -1,4 +1,4 @@
-// A line for the days before a run: [the words, who, where from]. "|" breaks a line. Each one is a whole thought, checked word for word, and all but those of Tolkien and Eric Thomas are out of copyright.
+// A line until the run is done: [the words, who, where from]. "|" breaks a line. Each one is a whole thought, checked word for word, and all but those of Tolkien and Eric Thomas are out of copyright.
 const Quotes = [
   ["If you can fill the unforgiving minute|With sixty seconds’ worth of distance run,|Yours is the Earth and everything that’s in it","Rudyard Kipling","If—"],
   ["It’s the job that’s never started as takes longest to finish.","J.R.R. Tolkien","The Fellowship of the Ring"],
