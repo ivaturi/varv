@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a strip of bars for each month), a month, a year, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.9.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.10.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };

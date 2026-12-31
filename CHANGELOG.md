@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0 · One graph (2026-12-31)
+
+What we're testing: whether seeing pace over the hills explains a run better than separate graphs do.
+
+**What's new for you**
+- A run's graphs are now one. Tap the names to pick the lines, such as pace over the hills, and slide a finger along to read them all at once.
+- See each graph opens all of them, one below another.
+- Green to red shows how hard each part was, for pace, heart rate, hills and laps.
+- Stride length has a line of its own on outdoor runs.
+
+Known gaps: each line has its own scale, so compare where they rise and fall, not how high they sit. With several lines, only one goes from green to red. All seven at once is hard to read.
+
 ## 0.9.0 · Hills (2026-12-31)
 
 What we're testing: whether knowing the one climb that matters changes how you run a race.
