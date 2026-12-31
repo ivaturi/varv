@@ -55,6 +55,25 @@ const Plan = (() => {
     const main = hot ? `Too fast for an easy day: ${pace(all)}, not ${pace(plan.paces.easy)}.` : far ? `Further than planned: ${run.km} km, not ${planned.km}.` : calm && jump < 25 && gap < 20 ? "That's what easy looks like." : "";
     return main ? { main, why: shape + (kick ? " " + why : ""), next } : { main: shape, why, next };
   }
-  return { at, iso, plus, week, pace, kph, days, match, read };
+  // One sentence for each graph of a run. track: [metres, seconds, heart rate, steps, bounce, ground] for each stretch; usual: this runner's averages.
+  function remarks(track, plan, usual = {}) {
+    const l = track.filter(x => x[0] > 0 && x[1] > 0), out = {};
+    if (l.length < 3) return out;
+    const p = x => Math.min(900, x[1] / x[0] * 1000), mean = (k, f) => { const ok = k.filter(x => f(x) > 0), w = ok.reduce((a, x) => a + x[1], 0); return w ? ok.reduce((a, x) => a + f(x) * x[1], 0) / w : 0; };
+    const n = Math.max(1, Math.round(l.length / 4)), start = l.slice(0, n), end = l.slice(-n), order = [...l].sort((a, b) => p(a) - p(b)), fast = order.slice(0, n), slow = order.slice(-n), wide = mean(slow, p) - mean(fast, p), drift = mean(end, p) - mean(start, p);
+    out.pace = wide < 25 ? "Nearly flat, which is what steady looks like." : drift >= 20 && drift > wide * .6 ? `You slowed down along the way: ${pace(mean(start, p))} at first, ${pace(mean(end, p))} at the end.` : drift <= -20 && -drift > wide * .6 ? `You sped up along the way: ${pace(mean(start, p))} at first, ${pace(mean(end, p))} at the end.` : `Up and down: about ${pace(mean(fast, p))} in the fast parts, ${pace(mean(slow, p))} in the slow ones.`;
+    const h = x => x[2], timed = l.filter(x => h(x) > 0), over = Math.round(timed.filter(x => h(x) > plan.ceiling).reduce((a, x) => a + x[1], 0) / 60), all = Math.round(timed.reduce((a, x) => a + x[1], 0) / 60), late = l.slice(n), climb = mean(end, h) - mean(late.slice(0, n), h);
+    if (timed.length) out.heart = (over ? `Above ${plan.ceiling} for ${over} of ${all} minutes.` : `Under ${plan.ceiling} all the way.`) + (climb >= 8 ? " It kept climbing." : climb <= 4 && l.length > 20 ? " Level once you were warm." : "");
+    // The rest follows from speed, so it is read against speed: the fastest quarter of the run and the slowest.
+    const follow = (i, d, same, moves, fmt) => { const a = mean(fast, x => x[i]), b = mean(slow, x => x[i]); return a && b ? wide < 25 || Math.abs(a - b) < d ? same : moves(fmt(a), fmt(b), a > b) : undefined; };
+    const near = (v, u, d, unit, fmt) => u ? Math.abs(v - u) < d ? " Normal for you." : ` Your usual is ${fmt(u)}${unit}.` : "", int = v => String(Math.round(v)), one = v => v.toFixed(1);
+    out.steps = follow(3, 5, "A steady rhythm all the way.", (a, b, up) => up ? `${a} when fast, ${b} when slow. Try to keep the rhythm and shorten the step.` : `${a} when fast, ${b} when slow.`, int);
+    out.bounce = follow(4, .5, "The same at every speed.", (a, b) => `${a} cm when fast, ${b} cm when slow.`, one);
+    if (out.bounce) out.bounce += near(mean(l, x => x[4]), usual.bounce, .4, " cm", one);
+    out.ground = follow(5, 15, "The same at every speed.", (a, b) => `${a} ms when fast, ${b} ms when slow.`, int);
+    if (out.ground) out.ground += near(mean(l, x => x[5]), usual.ground, 12, " ms", int);
+    return out;
+  }
+  return { at, iso, plus, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

@@ -32,6 +32,9 @@ const k = (...paces) => paces.map(p => [p, 135, 150, 1000]), easy = { kind: "eas
 assert.match(read(k(400, 405, 450, 480)).main, /^You faded/); assert.match(read(k(420, 400, 395, 390)).main, /^You got faster/); assert.match(read(k(400, 402, 401, 400)).main, /^Steady/); assert.match(read(k(360, 440, 350, 450)).main, /^Stop and go/);
 assert.match(read(k(400, 400, 400, 400), easy).main, /^Too fast/); assert.equal(read(k(482, 485, 480, 484), easy).main, "That's what easy looks like."); assert.match(read(k(482, 485, 480, 484, 482, 483), easy).main, /^Further/); assert.match(read(k(480, 400, 480, 400), { kind: "tempo", km: 4 }).main, /^Your fastest/); assert.match(read(k(400)).main, /^Too short/);
 
+const flat = Array.from({ length: 12 }, () => [250, 120, 130, 150, 8.5, 300]), gears = flat.map((x, i) => i % 4 < 2 ? [250, 90, 150, 160, 9.5, 280] : x), fade = flat.map((x, i) => [250, 100 + i * 4, 130 + i * 2, 150, 8.5, 300]);
+assert.match(Plan.remarks(flat, plan).pace, /^Nearly flat/); assert.equal(Plan.remarks(flat, plan).heart, "Under 140 all the way."); assert.match(Plan.remarks(gears, plan).pace, /^Up and down: about 6:00 .* 8:00/); assert.match(Plan.remarks(gears, plan).steps, /^160 when fast, 150/); assert.match(Plan.remarks(fade, plan).pace, /^You slowed/); assert.match(Plan.remarks(fade, plan, { bounce: 9.6 }).bounce, /usual is 9\.6 cm/); assert.deepEqual(Plan.remarks([], plan), {});
+
 const guide = Guide(plan);
 for (const [id, g] of Object.entries(guide.kinds)) for (const x of [null, days.find(d => d.kind === id)]) { assert.ok(g.quick(x || null).rows.length && g.steps(x || null).every(s => s.length === 3), id); assert.doesNotMatch(JSON.stringify([g.quick(x || null), g.steps(x || null), g.trap, g.watch]), /undefined|NaN/, id); }
 const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, changedAt: "2" }, two = { done: { a: { on: false, at: "3" } }, more: { on: true, at: "1" }, changedAt: "3" };
