@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a month or a year), a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.5.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.5.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -11,11 +11,11 @@
   function all() {
     const plan = Store.plan();
     if (!plan) return null;
-    const now = today(), runs = Store.runs(), ticks = Store.done(), more = Store.more();
+    const now = today(), runs = Store.runs(), ticks = Store.done(), more = Store.more(), picks = Object.fromEntries(Object.entries(ticks).flatMap(([day, t]) => t.run ? [[day, t.run]] : []));
     // The plan moves with what's done, and what's done is matched to the plan: twice is enough to settle it, since the days stay the same.
     let days = Plan.days(plan, {}, plan.start, more), done = {};
     for (let i = 0; i < 2; i++) {
-      const { by, used } = Plan.match(days, runs);
+      const { by, used } = Plan.match(days, runs, picks);
       done = Object.fromEntries(days.flatMap(x => { const t = ticks[x.day], r = by[x.day]; return r ? [[x.day, { run: r, km: r.km, feel: t?.feel, note: t?.note }]] : t?.on ? [[x.day, { feel: t.feel, note: t.note }]] : []; }));
       days = Plan.days(plan, done, now, more);
       var extra = runs.filter(r => !used.has(r.id));
@@ -39,7 +39,7 @@
     const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, ran = got?.run, big = ran ? +ran.km.toFixed(1) : x.reps ? x.reps.join("×") : x.km;
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
       <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${x.reps && !ran ? "min" : "km"}</span><em>${x.kind}</em></a>
-      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : "your run shows here once garmin has it")}</p>${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
+      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : "your run shows here once garmin has it")}</p>${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
         : `<p class="at">${at2(aim(x, plan))}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? `<button class="do" data-done="${x.day}"><span>done</span></button>` : ""}`}</section>${foot()}`;
   }
   const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
@@ -178,18 +178,30 @@
       ${coach ? analysis(coach) : run.splits?.length && said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
       ${graphs(run, d.plan, run.name ? "race" : x?.kind)}`;
   }
-  const link = run => /^https:\/\//.test(run.link || "") ? `<a class="out" href="${esc(run.link)}" target="_blank" rel="noopener">open on ${run.link.includes("strava") ? "strava" : "garmin"} ↗</a>` : "";
+  // Where else the run is. Garmin comes first, and Strava only for a run that was brought over from there.
+  const link = run => {
+    const garmin = /^garmin:\d+$/.test(run.garmin || run.id) && (run.garmin || run.id).slice(7), strava = /^strava:\d+$/.test(run.id) && run.id.slice(7), out = (url, name) => `<a class="out" href="${url}" target="_blank" rel="noopener">open on ${name} ↗</a>`;
+    return `<div class="outs">${garmin ? out("https://connect.garmin.com/modern/activity/" + garmin, "garmin") : ""}${strava ? out("https://www.strava.com/activities/" + strava, "strava") : ""}</div>`;
+  };
   // What only you know about a run: how hard it was, your notes, and the shoes. key is the planned day, or the run's id when it wasn't in the plan.
   function yours(d, key, run, cls) {
     const e = d.ticks[key] || {}, on = run && Plan.shoeOf(run, e, d.shoes), pairs = Object.entries(d.shoes).filter(([id, x]) => !x.gone || id === on), worn = d.shoeKm[on], s = d.shoes[on];
     return `<div class="${cls}"><h3>how hard did it feel?</h3>${feels(key, e)}<h3><label for="tell">notes</label></h3><form id="tell-form" data-day="${esc(key)}"><textarea id="tell" rows="2" maxlength="4000" placeholder="how it went, for you and your coach">${esc(e.note ?? run?.words ?? "")}</textarea><button hidden>save</button></form>
       ${run && pairs.length ? `<h3>shoes</h3><div class="chips">${pairs.map(([id, x]) => `<button data-shoe="${esc(id)}" data-day="${esc(key)}" aria-pressed="${id === on}">${esc(x.name)}</button>`).join("")}</div>${s && worn > s.limit ? `<p class="src">${Math.round(worn)} km on these. Time to look for a new pair.</p>` : ""}` : ""}</div>`;
   }
+  // The runs that could be this planned one: what it has now, and those from the day itself or a day off that belong to no other.
+  const couldBe = (d, day) => [...(d.done[day]?.run ? [d.done[day].run] : []), ...d.extra.filter(r => r.day >= plus(day, -1) && r.day <= plus(day, 1))].sort((a, b) => a.day + (a.at || "") < b.day + (b.at || "") ? -1 : 1);
+  function which(d, day) {
+    const l = couldBe(d, day), on = d.done[day]?.run?.id, none = d.ticks[day]?.run === "none";
+    if (l.length < 2 && !(none && l.length)) return "";
+    return `<h3>which run was this?</h3><div class="chips">${l.map(r => `<button data-pick="${esc(r.id)}" data-day="${day}" aria-pressed="${r.id === on}">${r.day === day ? "" : say(r.day, { weekday: "short" }) + " "}${r.at ? r.at + ", " : ""}${+r.km.toFixed(1)} km</button>`).join("")}<button data-pick="none" data-day="${day}" aria-pressed="${none}">none of these</button></div>`;
+  }
   function runScreen(day) {
     const d = all(), x = d?.days.find(y => y.day === day);
     if (!x) return location.replace("#home");
     const got = d.done[day], ask = got ? yours(d, day, got.run, tone(x)) : "";
     app.innerHTML = `${back()}<h1 class="big">${esc(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got?.run ? `, ran ${got.run.km} km` : got ? ", done" : ""}</p>${got ? "" : `<p class="at">${at2(aim(x, d.plan))}</p>`}
+      <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got?.run ? measured(got.run, d, x) + ask + link(got.run) : ask}
       <div class="${tone(x)}">${got ? "" : card(x.kind, x, d.guide)}${!got && day <= d.now ? `<button class="do" data-done="${day}"><span>${day < d.now ? "i did run it" : "done"}</span></button>` : ""}${got && !got.run ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, d.guide)}</div>`;
   }
@@ -297,6 +309,7 @@
     if (s.done) { b.disabled = true; b.classList.add("on"); b.firstElementChild.textContent = "✓"; setTimeout(() => { Store.tick(s.done, true); if (location.hash.startsWith("#run-") && s.done === today()) location.hash = "#home"; else route(true); if (s.done >= plus(today(), -1)) look(s.done); }, 800); }
     else if (s.undo) { Store.tick(s.undo, false); route(true); }
     else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => lately(s.day) && look(s.day)); route(true); }
+    else if (s.pick) { Store.pick(s.day, s.pick).then(() => lately(s.day) && look(s.day)); route(true); }
     else if (s.shoe) { Store.wore(s.day, s.shoe); route(true); }
     else if (s.wear) { Store.shoe(s.wear, { since: today(), gone: false }); route(true); }
     else if (s.retire) { Store.shoe(s.retire, { gone: true, since: "" }); route(true); }

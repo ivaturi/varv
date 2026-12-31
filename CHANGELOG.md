@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1 · Which run was it? (2026-12-31)
+
+What we're testing: nothing new, just fewer surprises on days with two runs.
+
+**What's new for you**
+- When more than one run could be the planned one, its page asks which. Varv still picks one by itself, so you only answer when it's wrong.
+- Every run your watch measured has a link to Garmin.
+
+Known gaps: it looks a day either way, no further.
+
 ## 0.5.0 · Wrapped (2026-12-31)
 
 What we're testing: whether looking back at a month makes you want the next one.

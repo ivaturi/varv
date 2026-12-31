@@ -30,12 +30,15 @@ const Plan = (() => {
     return out;
   }
   // Which measured run belongs to which planned day: the same day, or else the day before or after when nothing else was run that day.
-  function match(planned, runs) {
+  // picks: what you chose yourself, { day: a run's id, or "none" }. That always wins.
+  function match(planned, runs, picks = {}) {
     const by = {}, used = new Set(), from = planned[0]?.day || "9999";
     const take = (day, run) => { by[day] = run; used.add(run.id); };
+    for (const x of planned) { const run = runs.find(r => r.id === picks[x.day]); if (run && !used.has(run.id)) take(x.day, run); }
+    const open = day => !by[day] && picks[day] !== "none";
     const free = runs.filter(r => r.day >= plus(from, -1)).sort((a, b) => b.km - a.km);
-    for (const r of free) if (!by[r.day] && planned.some(x => x.day === r.day)) take(r.day, r);
-    for (const r of free) if (!used.has(r.id) && !planned.some(x => x.day === r.day)) { const x = planned.find(x => !by[x.day] && (x.day === plus(r.day, 1) || x.day === plus(r.day, -1))); if (x) take(x.day, r); }
+    for (const r of free) if (!used.has(r.id) && open(r.day) && planned.some(x => x.day === r.day)) take(r.day, r);
+    for (const r of free) if (!used.has(r.id) && !planned.some(x => x.day === r.day)) { const x = planned.find(x => open(x.day) && (x.day === plus(r.day, 1) || x.day === plus(r.day, -1))); if (x) take(x.day, r); }
     return { by, used };
   }
 

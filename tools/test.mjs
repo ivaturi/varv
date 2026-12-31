@@ -28,6 +28,9 @@ assert.equal(Plan.match(days, [run("a", "2030-01-08")]).by["2030-01-07"].id, "a"
 assert.deepEqual([...Plan.match(days, [run("a", "2029-12-01")]).used], []);
 assert.equal(Plan.match(days, [run("a", "2030-01-12", 1), run("b", "2030-01-12", 5)]).by["2030-01-12"].id, "b", "the longest of the day");
 
+const twice = [run("a", "2030-01-12", 1), run("b", "2030-01-12", 5), run("c", "2030-01-13", 4)];
+assert.equal(Plan.match(days, twice, { "2030-01-12": "a" }).by["2030-01-12"].id, "a", "your pick wins"); assert.equal(Plan.match(days, twice, { "2030-01-12": "c" }).by["2030-01-12"].id, "c"); assert.equal(Plan.match(days, twice, { "2030-01-12": "none" }).by["2030-01-12"], undefined); assert.equal(Plan.match(days, twice, { "2030-01-12": "gone" }).by["2030-01-12"].id, "b", "a pick that no longer exists is ignored");
+
 const k = (...paces) => paces.map(p => [p, 135, 150, 1000]), easy = { kind: "easy", km: 4 }, read = (splits, planned) => Plan.read({ km: splits.length, splits }, { plan, planned });
 assert.match(read(k(400, 405, 450, 480)).main, /^You faded/); assert.match(read(k(420, 400, 395, 390)).main, /^You got faster/); assert.match(read(k(400, 402, 401, 400)).main, /^Steady/); assert.match(read(k(360, 440, 350, 450)).main, /^Stop and go/);
 assert.match(read(k(400, 400, 400, 400), easy).main, /^Too fast/); assert.equal(read(k(482, 485, 480, 484), easy).main, "That's what easy looks like."); assert.match(read(k(482, 485, 480, 484, 482, 483), easy).main, /^Further/); assert.match(read(k(480, 400, 480, 400), { kind: "tempo", km: 4 }).main, /^Your fastest/); assert.match(read(k(400)).main, /^Too short/);
