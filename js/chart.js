@@ -30,6 +30,9 @@ const Chart = (() => {
     fig.querySelector("b").textContent = c.shown; fig.querySelector("small").textContent = c.under;
     const dot = fig.querySelector("u"), q = c.xy.at(-1); if (dot) { dot.hidden = c.average; dot.style.cssText = `left:${q.px}%;top:${q.py}%`; } fig.querySelectorAll(".on").forEach(b => b.classList.remove("on"));
   }
+  // Holding a finger on a graph reads it. It must not select text or open a menu.
+  addEventListener("contextmenu", e => { if (e.target.closest?.(".chart")) e.preventDefault(); });
+  addEventListener("selectstart", e => { if ((e.target.closest ? e.target : e.target.parentElement)?.closest(".chart")) e.preventDefault(); });
   addEventListener("pointerdown", touch); addEventListener("pointermove", touch);
   document.addEventListener("pointerout", e => { const plot = e.target.closest?.(".plot"); if (plot && !plot.contains(e.relatedTarget)) leave(e); });
   return { draw };

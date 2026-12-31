@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a month or a year), a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.5.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.5.2", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -39,7 +39,7 @@
     const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, ran = got?.run, big = ran ? +ran.km.toFixed(1) : x.reps ? x.reps.join("×") : x.km;
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
       <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${x.reps && !ran ? "min" : "km"}</span><em>${x.kind}</em></a>
-      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : "your run shows here once garmin has it")}</p>${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
+      ${did ? `<p class="at">${got.run ? at2(ran.s / ran.km) : "done"}</p>${ran?.tread && !ran.fixed ? `<a class="sub twice" href="#run-${x.day}">on a treadmill? put in the real distance</a>` : ""}${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : "your run shows here once garmin has it")}</p>${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}`
         : `<p class="at">${at2(aim(x, plan))}</p><p class="sub">${tip(d, x) || line(x, plan)}</p>${x.day === now ? `<button class="do" data-done="${x.day}"><span>done</span></button>` : ""}`}</section>${foot()}`;
   }
   const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
@@ -119,11 +119,14 @@
   const deep = (kind, x, guide) => { const k = guide.kinds[kind], p = (t, s) => `<h3>${t}</h3><p>${s}</p>`; return `<div class="more">${p("why", k.why)}${k.steps(x).map(([a, b, c]) => p(`${a}: ${b[0].toLowerCase() + b.slice(1)}`, c)).join("")}${p("on your watch", k.watch)}${p("the trap", k.trap)}${p("before you go", k.before)}<p class="src">${k.from}</p></div>`; };
   const back = () => `<header class="top"><a href="#${from}">‹ ${from === "home" ? "home" : "timeline"}</a></header>`;
 
+  // Words in a note that say the pace was meant to change
+  const WORKOUT = /on.?offs?|\breps?\b|repeat|ladder|stair|progression|tempo|up.?downs?|variation|\bhill|interval|benchmark|kickstart/i;
   // The run's own graphs. A run from before the watch's finer data has a point for each km.
   function graphs(run, plan, kind) {
     const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
     let gone = 0;
     const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
+    if (run.tread) delete say.pace;
     return `<div class="charts">${Chart.draw(id("pace"), { title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
       ${Chart.draw(id("heart"), { title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
       ${Chart.draw(id("steps"), { title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
@@ -138,13 +141,13 @@
     let km = 0; const up = runs.map(r => ({ x: t(r.day), y: km += r.km, at: date(r.day) })); up.push({ x: t(d.now), y: km, at: "today" });
     const monday = day => plus(day, -((at(day).getDay() + 6) % 7)), last = monday(d.now), weeks = Array.from({ length: 26 }, (_, i) => plus(last, -7 * (25 - i))).filter(w => w >= monday(runs[0].day)), inWeek = (w, day) => day >= w && day < plus(w, 7);
     const wk = weeks.map(w => ({ x: t(w), y: runs.filter(r => inWeek(w, r.day)).reduce((a, r) => a + r.km, 0), at: `week ${Plan.week(w)}, from ${dm(w)}` })), nights = weeks.map(w => { const l = Object.entries(d.sleep).filter(([day]) => inWeek(w, day)).map(([, n]) => n.min); return { x: t(w), y: l.length > 3 ? mean(l) : 0, at: `week ${Plan.week(w)}, from ${dm(w)}` }; });
-    const secs = runs.reduce((a, r) => a + r.s, 0), beat = r => r.km * 1000 / (r.s / 60) / r.hr, withHr = own.filter(r => r.hr), steps = own.filter(r => r.spm), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`, m2 = v => v.toFixed(2) + " m";
+    const secs = runs.reduce((a, r) => a + r.s, 0), beat = r => r.km * 1000 / (r.s / 60) / r.hr, sure = r => !r.tread || r.fixed, paced = runs.filter(sure), withHr = own.filter(r => r.hr), beats = withHr.filter(sure), steps = own.filter(r => r.spm), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`, m2 = v => v.toFixed(2) + " m";
     // What to make of each graph, from the last four runs or weeks against the four before
-    const turn = (l, f) => l.length < 8 ? 0 : mean(l.slice(-4).map(f)) / mean(l.slice(-8, -4).map(f)) - 1, away = Math.round(t(d.now) - t(runs.at(-1).day)), often = wk.filter(w => w.y).length / wk.length, b4 = turn(withHr, beat), s4 = turn(steps, r => r.spm), high = withHr.slice(-8).filter(r => r.hr > d.plan.ceiling).length, rest = nights.filter(n => n.y).slice(-4);
+    const turn = (l, f) => l.length < 8 ? 0 : mean(l.slice(-4).map(f)) / mean(l.slice(-8, -4).map(f)) - 1, away = Math.round(t(d.now) - t(runs.at(-1).day)), often = wk.filter(w => w.y).length / wk.length, b4 = turn(beats, beat), s4 = turn(steps, r => r.spm), high = withHr.slice(-8).filter(r => r.hr > d.plan.ceiling).length, rest = nights.filter(n => n.y).slice(-4);
     const says = {
       km: away > 10 ? "The next run matters more than any run on this graph." : "",
       week: often < .6 ? "You've had the big weeks. What's missing is the small ones in between." : "This is what fitness is made of.",
-      pace: mean(runs.slice(-4).map(r => r.s / r.km)) < d.plan.paces.easy - 40 ? "You only have a fast gear. The easy runs should pull this down, and that's progress." : "Slow on purpose. Keep it that way on easy days.",
+      pace: mean(paced.slice(-4).map(r => r.s / r.km)) < d.plan.paces.easy - 40 ? "You only have a fast gear. The easy runs should pull this down, and that's progress." : "Slow on purpose. Keep it that way on easy days.",
       beat: `How far one heartbeat carries you. ${b4 > .03 ? "Your engine is growing." : b4 < -.03 ? "A dip can be heat, tiredness or short nights. Give it a few weeks." : "This is the one to watch as the easy km add up."}`,
       heart: high > 2 ? "Too many runs turn into hard ones. Break that habit first." : "Your easy days are easy. Good.",
       steps: s4 > .02 ? "Quicker steps, less load on your knees. Keep that." : "Quicker, shorter steps would take load off your knees.",
@@ -153,8 +156,8 @@
       <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div><div class="charts">
       ${Chart.draw("t-km", { title: "distance, added up", points: up, fmt: v => Math.round(v) + " km", sub: `${runs.length} runs`, note: says.km })}
       ${Chart.draw("t-week", { title: "km each week", points: wk, fmt: v => Math.round(v) + " km", bars: true, sub: "this week", note: says.week })}
-      ${Chart.draw("t-pace", { gap: 21, title: "pace", points: per(runs, r => r.s / r.km), fmt: pace, down: true, span: 60, note: says.pace })}
-      ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(withHr, beat), fmt: m2, span: .3, note: says.beat })}
+      ${Chart.draw("t-pace", { gap: 21, title: "pace", points: per(paced, r => r.s / r.km), fmt: pace, down: true, span: 60, note: says.pace })}
+      ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(beats, beat), fmt: m2, span: .3, note: says.beat })}
       ${Chart.draw("t-heart", { gap: 21, title: "heart rate", points: per(withHr, r => r.hr), fmt: Math.round, span: 30, note: says.heart, line: d.plan.ceiling })}
       ${Chart.draw("t-steps", { gap: 21, title: "steps a minute", points: per(steps, r => r.spm), fmt: Math.round, span: 20, note: says.steps })}
       ${Chart.draw("t-feel", { gap: 21, title: "how hard it felt", points: runs.map(r => ({ x: t(r.day), y: d.ticks[d.key(r)]?.feel || 0, at: date(r.day) })), fmt: v => Math.round(v) + " of 10", span: 6 })}
@@ -168,15 +171,22 @@
     if (!c) return location.replace("#timeline");
     app.innerHTML = `${back()}<h1 class="big">week ${Plan.week(monday)}</h1><p class="sub">${dm(monday)} to ${dm(plus(monday, 6))}</p><p class="says">${esc(c.head)}</p><p>${esc(c.brief)}</p>${analysis(c)}`;
   }
+  // A treadmill run: the watch guesses, you know
+  function treadmill(run) {
+    if (!run.tread) return "";
+    const form = `<form id="tread" data-id="${esc(run.id)}" data-s="${run.s}"><label><input id="tread-km" inputmode="decimal" autocomplete="off" value="${run.fixed ? +run.km.toFixed(2) : ""}" placeholder="–">km</label><span>or</span><label><input id="tread-kph" inputmode="decimal" autocomplete="off" value="${run.fixed ? kph(run.s / run.km) : ""}" placeholder="–">kph</label><button>save</button></form>`;
+    return run.fixed ? `<details class="map"><summary>treadmill, by your numbers</summary>${form}</details>` : `<h3>what did the treadmill say?</h3><p class="src" style="margin:.2rem 0 0">Indoors your watch only guesses the distance.</p>${form}`;
+  }
   // A run that was measured: the numbers, what they say, its shape.
   function measured(run, d, x) {
-    const coach = d.coach.runs[run.id], said = Plan.read(run, { planned: x, plan: d.plan }), night = d.sleep[run.day];
+    const coach = d.coach.runs[run.id], guess = run.tread && !run.fixed, said = guess ? {} : Plan.read(run, { planned: x, plan: d.plan }), night = d.sleep[run.day];
     const stat = (v, l) => v ? `<div><b>${v}</b><span>${l}</span></div>` : "";
     return `<div class="stats">${stat(clock(run.s), "time")}${stat(pace(run.s / run.km), kph(run.s / run.km) + " kph")}${stat(run.hr, "heart rate")}${stat(night && slept(night.min), "slept")}</div>
+      ${treadmill(run)}
       ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
       ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : said.verdict ? `<p class="says">${said.main}</p>` : ""}
       ${coach ? analysis(coach) : run.splits?.length && said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
-      ${graphs(run, d.plan, run.name ? "race" : x?.kind)}`;
+      ${graphs(run, d.plan, run.name ? "race" : x?.kind || (WORKOUT.test(d.ticks[d.key(run)]?.note ?? run.words ?? "") ? "tempo" : "easy"))}`;
   }
   // Where else the run is. Garmin comes first, and Strava only for a run that was brought over from there.
   const link = run => {
@@ -301,7 +311,7 @@
     looking = ""; quietly();
   }
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (!/^(tell|shoe-)/.test(document.activeElement?.id || "") && /^(home|timeline|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (!/^(tell|shoe-|tread-)/.test(document.activeElement?.id || "") && /^(home|timeline|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|month-)/.test(location.hash)) spots[location.hash.slice(1)] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
@@ -325,9 +335,12 @@
     else if (s.sec) { secs = Math.max(150, Math.min(1200, secs + Number(s.sec))); kmh = 3600 / secs; route(true); }
     else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
   });
+  const num = v => parseFloat(String(v).replace(",", "."));
+  addEventListener("input", e => { const v = num(e.target.value), s = Number(e.target.form?.dataset.s); if (e.target.id === "tread-km") $("#tread-kph").value = v > 0 ? (v / s * 3600).toFixed(1) : ""; if (e.target.id === "tread-kph") $("#tread-km").value = v > 0 ? +(v * s / 3600).toFixed(2) : ""; });
   const lately = key => /^\d{4}-/.test(key) && key >= plus(today(), -3);
   app.addEventListener("submit", e => {
     if (e.target.id === "tell-form") { e.preventDefault(); const { day } = e.target.dataset, text = $("#tell").value.trim(); $("#tell").blur(); $("#tell-form button").textContent = "saved"; Store.note(day, text).then(() => lately(day) && look(day)); }
+    if (e.target.id === "tread") { e.preventDefault(); const km = num($("#tread-km").value); if (!(km > .2 && km < 100)) return $("#tread-km").focus(); const { id } = e.target.dataset; Store.distance(id, Math.round(km * 100) / 100).then(() => { const d = all(), key = d && d.key({ id }); if (key && lately(key)) look(key); }); document.activeElement?.blur(); route(true); }
     if (e.target.id === "new-shoe") { e.preventDefault(); const name = $("#shoe-name").value.trim(), km = parseFloat($("#shoe-km").value.replace(",", ".")) || 0; if (!name) return $("#shoe-name").focus(); Store.shoe("s" + Date.now(), { name, base: Math.max(0, km), since: today(), limit: 700 }); route(true); }
   });
   addEventListener("input", e => { if (e.target.id === "tell") { const b = $("#tell-form button"); b.hidden = false; b.textContent = "save"; e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; } });

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.2 · The treadmill (2026-12-31)
+
+What we're testing: whether indoor runs can be trusted once you correct them.
+
+**What's new for you**
+- After a treadmill run, Varv asks for the distance or the speed that the treadmill showed. Pace, graphs, totals and shoes follow it.
+- Until then it doesn't judge your pace, because the watch only guesses it indoors.
+- Trends leave out paces that the watch only guessed, and a workout that was meant to go up and down isn't told off for it.
+- On the home screen, km has its own row under the number.
+- Holding a graph no longer selects the text.
+
+Known gaps: if you changed speed on the treadmill, the shape of the pace graph is still the watch's guess.
+
 ## 0.5.1 · Which run was it? (2026-12-31)
 
 What we're testing: nothing new, just fewer surprises on days with two runs.

@@ -58,6 +58,12 @@ const Plan = (() => {
     const main = hot ? `Too fast for an easy day: ${pace(all)}, not ${pace(plan.paces.easy)}.` : far ? `Further than planned: ${run.km} km, not ${planned.km}.` : calm && jump < 25 && gap < 20 ? "That's what easy looks like." : "";
     return main ? { main, verdict: true, why: shape + (kick ? " " + why : ""), next } : { main: shape, why, next };
   }
+  // On a treadmill the watch guesses the distance. entry.km is what the treadmill said, and everything measured in metres follows it.
+  function adjust(run, entry) {
+    if (!(entry?.km > 0) || !run.km) return run;
+    const f = entry.km / run.km, m = v => Math.round(v * f);
+    return { ...run, km: entry.km, fixed: true, watchKm: run.km, splits: (run.splits || []).map(([s, h, c, d]) => [s, h, c, m(d)]), ...(run.track && { track: run.track.map(([d, ...rest]) => [m(d), ...rest]) }), ...(run.stride && { stride: Math.round(run.stride * f * 100) / 100 }) };
+  }
   // Shoes: { id: { name, base, since, limit, gone } }. base is what was on them before the log. A run is in the pair picked for it, or else in the pair worn since the latest day.
   const shoeOf = (run, entry, shoes) => entry?.shoe ?? run.shoe ?? Object.entries(shoes).filter(([, s]) => s.since && s.since <= run.day).sort(([, a], [, b]) => a.since < b.since ? 1 : a.since > b.since ? -1 : a.at < b.at ? 1 : -1)[0]?.[0];
   function shoeKm(runs, entryOf, shoes) {
@@ -80,6 +86,6 @@ const Plan = (() => {
     if (usual.ground && mean(l, x => x[5]) - usual.ground >= 15) out.ground = "Heavier feet than usual. That can be tiredness.";
     return out;
   }
-  return { at, iso, plus, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
+  return { at, iso, plus, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;
