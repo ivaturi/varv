@@ -122,6 +122,13 @@
   }
   // ---- Wrapped ----
   const opener = (key, now) => Wrapped.ready(key, now) && Store.runs().some(r => r.day.startsWith(key)) ? `<a class="open-wrap" href="#wrapped-${key}">${key.length === 4 ? key : month(key + "-15")} wrapped &nbsp;→</a>` : "";
+  // The latest year and month that are ready
+  const latest = now => { const l = [...new Set(Store.runs().flatMap(r => [r.day.slice(0, 4), r.day.slice(0, 7)]))].filter(k => Wrapped.ready(k, now)).sort(); return [l.filter(k => k.length === 4).at(-1), l.filter(k => k.length === 7).at(-1)].filter(Boolean); };
+  // Bars for what adds up. Pace doesn't, so it gets dots, and higher is faster.
+  const monthRows = rows => rows.map(({ label, values, at: best, text }) => {
+    const have = values.filter(v => v > 0), hi = Math.max(...have), lo = Math.min(...have), dots = label === "pace";
+    return `<figure class="best"><figcaption><span>${label}</span><b>${esc(text)}</b></figcaption><div class="${dots ? "dots" : "cols"}" role="img" aria-label="${label} for each month, best in ${esc(text)}">${values.map((v, i) => `<i${i === best ? ' class="on"' : ""} style="--y:${!v ? 0 : dots ? 10 + (hi > lo ? (hi - v) / (hi - lo) : 1) * 80 : Math.max(3, v / hi * 100)}%"${v ? "" : " hidden"}></i>`).map(c => `<span>${c}</span>`).join("")}</div></figure>`;
+  }).join("") + `<div class="best-names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>`;
   function wrapped(key) {
     const d = all();
     if (!d) return start();
@@ -131,7 +138,7 @@
     wrap.i = Math.max(0, Math.min(list.length - 1, wrap.i));
     const c = list[wrap.i], n = c.big.length, last = wrap.i === list.length - 1, home = key.length === 4 ? "year-" + key : "month-" + key;
     app.innerHTML = `<header class="top"><a href="#${home}">‹ ${key.length === 4 ? key : month(key + "-15")}</a></header><div class="ticks" aria-hidden="true">${list.map((_, i) => `<i${i <= wrap.i ? ' class="on"' : ""}></i>`).join("")}</div>
-      <section class="wrap k-${c.tone}" aria-live="polite"><small>${esc(c.top)}</small><p class="wrap-big" style="font-size:${n > 60 ? 1.7 : n > 40 ? 2.1 : n > 22 ? 2.6 : n > 13 ? 3 : n > 8 ? 3.7 : 5}rem">${esc(c.big)}</p><p class="wrap-text">${esc(c.text)}</p></section>
+      <section class="wrap k-${c.tone}" aria-live="polite"><small>${esc(c.top)}</small>${c.rows ? monthRows(c.rows) : `<p class="wrap-big" style="font-size:${n > 60 ? 1.7 : n > 40 ? 2.1 : n > 22 ? 2.6 : n > 13 ? 3 : n > 8 ? 3.7 : 5}rem">${esc(c.big)}</p><p class="wrap-text">${esc(c.text)}</p>`}</section>
       <div class="wrap-nav"><button data-step="-1"${wrap.i ? "" : " disabled"}>back</button>${last ? `<a href="#${home}">done</a>` : `<button data-step="1">next</button>`}</div>`;
   }
   function yearScreen(y) {
@@ -183,7 +190,7 @@
       steps: s4 > .02 ? "Quicker steps, less load on your knees. Keep that." : "Quicker, shorter steps would take load off your knees.",
       sleep: rest.length && mean(rest.map(n => n.y)) < 390 ? "Probably your cheapest way to get fitter, even if the watch misses a few hours." : "" };
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">trends</h1><p class="sub">since ${date(runs[0].day)}. touch a graph</p>
-      <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div><div class="charts">
+      <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div>${latest(d.now).map(k => opener(k, d.now)).join("")}<div class="charts">
       ${Chart.draw("t-km", { title: "distance, added up", points: up, fmt: v => Math.round(v) + " km", sub: `${runs.length} runs`, note: says.km })}
       ${Chart.draw("t-week", { title: "km each week", points: wk, fmt: v => Math.round(v) + " km", bars: true, sub: "this week", note: says.week })}
       ${Chart.draw("t-pace", { gap: 21, title: "pace", points: per(paced, r => r.s / r.km), fmt: pace, down: true, span: 60, note: says.pace })}

@@ -54,7 +54,8 @@ assert.equal(Store.merge({ shoes }, { shoes: { a: { base: 1, at: "2" } } }).shoe
 
 const Wrapped = require("../js/wrapped.js"), year = [["2029-01-01", 5, "Great morning. I finally made it!"], ["2029-01-03", 8], ["2029-01-06", 6], ["2029-03-02", 7, "I'm back now!"], ["2029-05-05", 12, "Plan: 5 x 1k, 1k rest."]].map(([day, km, words], id) => ({ id, day, km, s: km * 400, at: "05:10", words }));
 const about = { plan, now: "2029-12-31" }, tops = key => Wrapped.cards(year, key, about).map(c => c.top);
-assert.deepEqual(tops("2029"), ["2029", "you ran", "your month", "your longest", "your words, 1 january", "your day", "the quiet part", "next year"]); assert.deepEqual(tops("2029-02"), []); assert.deepEqual(tops("2029-05"), ["may", "you ran", "the quiet part"]);
+assert.deepEqual(tops("2029"), ["2029", "you ran", "your best months", "your longest", "your words, 1 january", "your day", "the quiet part", "next year"]); assert.deepEqual(tops("2029-02"), []); assert.deepEqual(tops("2029-05"), ["may", "you ran", "the quiet part"]);
+assert.deepEqual(Wrapped.cards(year, "2029", about)[2].rows.map(r => [r.label, r.text]), [["distance", "january, 19 km"], ["time", "january, 2:06 h"], ["pace", "january, 6:40 per km"]]);
 assert.equal(Wrapped.line("Plan: 5 x 1k, 1k rest."), null); assert.equal(Wrapped.line("My foot hurt a lot today!"), null); assert.ok(Wrapped.ready("2029-12", "2029-12-31") && Wrapped.ready("2029", "2029-12-31") && !Wrapped.ready("2029", "2029-12-30") && !Wrapped.ready("2030-01", "2030-01-30"));
 for (const c of Wrapped.cards(year, "2029", about)) assert.doesNotMatch(JSON.stringify(c), /undefined|NaN/);
 

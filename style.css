@@ -70,6 +70,9 @@ a { color: inherit; text-decoration: none; }
 .ticks { display: flex; gap: 4px; margin-top: .6rem; } .ticks i { flex: 1; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 18%, var(--paper)); } .ticks .on { background: var(--ink); }
 .wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 22rem; cursor: pointer; } .wrap small { font-size: 1.0625rem; color: var(--soft); }
 .wrap-big { margin: .8rem 0 1.1rem; font-family: var(--title); font-weight: 600; line-height: 1.05; letter-spacing: -.045em; overflow-wrap: break-word; color: var(--c); } .wrap-text { max-width: 24rem; font-size: 1.25rem; line-height: 1.45; }
+.best { margin-top: 1.6rem; } .best figcaption { display: flex; justify-content: space-between; align-items: baseline; color: var(--soft); } .best b { font: 600 1.25rem var(--title); letter-spacing: -.02em; color: var(--long); }
+.cols, .dots, .best-names { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; } .cols, .dots { height: 84px; margin-top: .6rem; } .cols span, .dots span { position: relative; } .cols i { position: absolute; inset: auto 0 0; height: var(--y); border-radius: 4px; background: color-mix(in srgb, var(--easy) var(--dim), var(--paper)); } .dots i { position: absolute; left: 50%; bottom: var(--y); width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: color-mix(in srgb, var(--easy) 60%, var(--paper)); } .cols .on { background: var(--long); } .dots .on { width: 14px; height: 14px; margin: 0 0 -7px -7px; background: var(--long); }
+.best-names { margin-top: .7rem; text-align: center; font-size: .75rem; color: var(--soft); }
 .wrap-nav { position: fixed; z-index: 2; inset: auto 0 0; display: flex; justify-content: space-between; max-width: 34rem; margin: 0 auto; padding: 0 1.5rem calc(1rem + env(safe-area-inset-bottom)); } .wrap-nav :is(a, button) { min-width: 44px; min-height: 44px; line-height: 44px; font-weight: 600; } .wrap-nav :disabled { visibility: hidden; }
 
 /* A run, a kind of run, and looking things up */
@@ -122,5 +125,5 @@ details summary { display: flex; justify-content: space-between; align-items: ce
 .message:empty { display: none; }
 .row { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; } .row button { min-height: 48px; } .row .main { font-weight: 600; color: var(--ink); } button:disabled { opacity: .6; cursor: default; }
 .version { margin-top: 1.6rem; } .version h2 { display: flex; gap: .8rem; font-size: .95rem; font-weight: 600; } .v-date { margin-left: auto; font-weight: 400; color: var(--soft); } .version ul { list-style: none; } .version li { margin-top: .4rem; font-size: .9rem; color: var(--soft); }
-@media (max-height: 600px) { .huge { font-size: 5.6rem; } .do { min-height: 54px; margin-top: 1rem; } }
+@media (max-height: 640px) { .cols, .dots { height: 48px; margin-top: .3rem; } .best { margin-top: .9rem; } .best b { font-size: 1.0625rem; } .wrap { min-height: 18rem; } .huge { font-size: 5.6rem; } .do { min-height: 54px; margin-top: 1rem; } }
 @media (prefers-reduced-motion: reduce) { .do::before { transition: none; } }

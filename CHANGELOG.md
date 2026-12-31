@@ -9,6 +9,7 @@ What we're testing: whether having the next event in sight makes the small runs 
 - The next one that you're signed up for is at the top of the home screen. Tap it to see it, and all the others.
 - Connect a run to an event, from either side. A run on the day of an event is connected by itself.
 - Events show in the timeline.
+- Wrapped opens from trends too, and a year's shows distance, time and pace for each month, with your best ones.
 
 Known gaps: a new event doesn't change the plan, which is still built for one race.
 

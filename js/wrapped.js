@@ -1,4 +1,4 @@
-// The cards of a month's or a year's wrapped. No screens here, so tools/test.mjs can try it. A card is { top, big, text, tone }, and only what stood out gets one.
+// The cards of a month's or a year's wrapped. No screens here, so tools/test.mjs can try it. A card is { top, big, text, tone }, or { top, rows } for the months of a year, and only what stood out gets one.
 const Wrapped = (() => {
   const { at, plus, pace } = Plan, round = Math.round, one = v => String(+v.toFixed(1)), sum = (l, f) => l.reduce((a, x) => a + (f(x) || 0), 0);
   const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], word = n => WORDS[n] || String(n), times = n => n === 2 ? "twice" : word(n) + " times", cap = s => s[0].toUpperCase() + s.slice(1);
@@ -23,9 +23,11 @@ const Wrapped = (() => {
     const laps = Math.floor(km / plan.race.km), before = year ? 0 : sum(all.filter(r => r.day.startsWith(plus(key + "-01", -1).slice(0, 7))), r => r.km);
     add("easy", "you ran", round(km) + " km", laps > 1 ? `That's ${plan.race.name} ${times(laps)}.` : before && km > before + 5 ? `${round(km) - round(before)} more than the month before.` : `At ${pace(secs / km)} per km.`);
     if (year) {
-      const by = {}; for (const r of l) by[r.day.slice(0, 7)] = (by[r.day.slice(0, 7)] || 0) + r.km;
-      const [m, most] = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
-      if (Object.keys(by).length > 2) add("long", "your month", month(m + "-15").toLowerCase(), `${round(most)} km.`);
+      // Distance, time and pace for each month, with the best of each. Pace only counts where it was measured, and over at least 10 km.
+      const of = Array.from({ length: 12 }, (_, i) => l.filter(r => Number(r.day.slice(5, 7)) === i + 1)), sure = k => k.filter(r => !r.tread || r.fixed), names = of.map((_, i) => month(`${key}-${String(i + 1).padStart(2, "0")}-15`).toLowerCase());
+      const row = (label, values, fmt, best = Math.max) => { const have = values.filter(v => v > 0); if (!have.length) return null; const top = best(...have), at = values.indexOf(top); return { label, values, at, text: `${names[at]}, ${fmt(top)}` }; };
+      const rows = [row("distance", of.map(k => sum(k, r => r.km)), v => round(v) + " km"), row("time", of.map(k => sum(k, r => r.s)), v => clock(v) + " h"), row("pace", of.map(k => { const m = sure(k), d = sum(m, r => r.km); return d >= 10 ? sum(m, r => r.s) / d : 0; }), v => pace(v) + " per km", Math.min)].filter(Boolean);
+      if (of.filter(k => k.length).length > 2) out.push({ top: "your best months", big: "", text: "", tone: "long", rows });
     }
     const far = [...l].sort((a, b) => b.km - a.km)[0], earlier = all.filter(r => r.day < far.day), record = !year && earlier.length > 5 && far.km > Math.max(...earlier.map(r => r.km));
     if (l.length > 1) add("hard", "your longest", one(far.km) + " km", `${far.name ? cap(far.name) + ", " : ""}${dm(far.day)}. ${far.s >= 3600 ? clock(far.s) + " on your feet." : ""}${record ? " The furthest you had run so far." : ""}`.trim());
