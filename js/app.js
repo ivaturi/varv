@@ -244,7 +244,7 @@
   }
   // A year is one graph, with a bar for each month or each week. A finger along it reads one bar in large, and a tap opens its month.
   const YEAR = "varv.year";
-  let yearBy = (() => { try { return localStorage.getItem(YEAR) === "weeks" ? "weeks" : "months"; } catch (e) { return "months"; } })(), yearOn = { key: "", i: 0 }, yearBars = [], slid = null;
+  let [yearBy, yearOf] = (() => { try { const l = (localStorage.getItem(YEAR) || "").split(" "); return [l.includes("weeks") ? "weeks" : "months", l.includes("time") ? "time" : "distance"]; } catch (e) { return ["months", "distance"]; } })(), yearOn = { key: "", i: 0 }, yearBars = [], slid = null;
   function yearScreen(y) {
     const d = all();
     if (!d) return start();
@@ -253,24 +253,27 @@
     const parts = [], long = o => say(o.day, o.month ? { day: "numeric", month: "long" } : { day: "numeric" });
     if (yearBy === "months") for (let m = y + "-01"; m.startsWith(y); m = next(m, 1)) parts.push({ from: m + "-01", to: m + "-31", name: month(m + "-15"), month: m });
     else for (let a = y + "-01-01"; a.startsWith(y);) { const w = plus(a, 6 - (at(a).getDay() + 6) % 7), to = w.startsWith(y) ? w : y + "-12-31"; parts.push({ from: a, to, name: a === to ? long({ day: a, month: true }) : `${long({ day: a, month: a.slice(0, 7) !== to.slice(0, 7) })} to ${long({ day: to, month: true })}`, month: a.slice(0, 7) }); a = plus(to, 1); }
+    // Distance or time. The time of what's ahead comes from the plan's paces, which can still be a guess.
+    const timed = yearOf === "time", ran = y => timed ? y.run?.s || 0 : kmOf(y), ahead = y => timed ? y.x.km * aim(y.x, d.plan) : y.x.km, add = (l, f) => timed ? l.reduce((a, y) => a + f(y), 0) : sum(l, f), words = v => timed ? hours(v) : v + " km";
+    const big = v => { const m = Math.round(v / 60); return !timed ? `${v}<span>km</span>` : m < 60 ? `${m}<span>min</span>` : `${Math.floor(m / 60)}<span>h</span> ${String(m % 60).padStart(2, "0")}`; };
     yearBars = parts.map(p => {
-      const l = mine.filter(x => x.day >= p.from && x.day <= p.to), ok = l.filter(x => x.ok), todo = l.filter(x => !x.ok && x.day >= now), got = sum(ok, kmOf), left = sum(todo, x => x.x.km), n = ok.length, runs = k => k === 1 ? "1 run" : k + " runs";
-      return { ...p, got, left, big: n ? got : left, ahead: !n && left > 0, sub: n ? runs(n) + (left ? `, ${left} km to go` : "") : left ? `${runs(todo.length)} planned` : "no runs" };
+      const l = mine.filter(x => x.day >= p.from && x.day <= p.to), ok = l.filter(x => x.ok), todo = l.filter(x => !x.ok && x.day >= now), got = add(ok, ran), left = add(todo, ahead), n = ok.length, runs = k => k === 1 ? "1 run" : k + " runs";
+      return { ...p, got, left, big: big(n ? got : left), said: words(n ? got : left), ahead: !n && left > 0, sub: n ? runs(n) + (left ? `, ${words(left)} to go` : "") : left ? `${runs(todo.length)} planned${timed && d.plan.guess ? ", roughly" : ""}` : "no runs" };
     });
     // It opens on today, or in another year on the last bar with a run
     const key = y + yearBy, today_ = yearBars.findIndex(b => now >= b.from && now <= b.to), some = yearBars.findLastIndex(b => b.got);
     if (yearOn.key !== key) yearOn = { key, i: today_ >= 0 ? today_ : Math.max(0, some) };
-    const top = Math.max(1, ...yearBars.map(b => b.got + b.left)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, said = total(mine);
-    app.innerHTML = `<header class="top"><a href="#timeline">‹ timeline</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav><small>${said ? said + " km" : "no runs"}</small></div>${opener(y, now)}
-      <section class="span chart k-easy ${yearBy}"><div class="read" aria-live="polite"></div><div class="bars">${yearBars.map(b => `<a href="#month-${b.month}" draggable="false" aria-label="${b.name}, ${b.big} km, ${b.sub}">${b.left ? `<i class="ahead" style="height:${b.left / top * 100}%"></i>` : ""}${b.got ? `<i style="height:${b.got / top * 100}%"></i>` : ""}${b.got + b.left ? "" : "<i class=\"rest\"></i>"}</a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>
-      <div class="lens">${["months", "weeks"].map(w => `<button data-by="${w}" aria-pressed="${w === yearBy}">${w}</button>`).join("")}</div></section>${foot()}`;
+    const top = Math.max(1, ...yearBars.map(b => b.got + b.left)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, all_ = [add(mine.filter(x => x.ok), ran), add(mine.filter(x => !x.ok && x.day >= now), ahead)], said = all_[0] ? all_[1] ? `${timed ? hours(all_[0]) : all_[0]} of ${words(all_[0] + all_[1])}` : words(all_[0]) : all_[1] ? words(all_[1]) + " planned" : "no runs";
+    app.innerHTML = `<header class="top"><a href="#timeline">‹ timeline</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav><small>${said}</small></div>${opener(y, now)}
+      <section class="span chart k-easy ${yearBy}"><div class="read" aria-live="polite"></div><div class="bars">${yearBars.map(b => `<a href="#month-${b.month}" draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}">${b.left ? `<i class="ahead" style="height:${b.left / top * 100}%"></i>` : ""}${b.got ? `<i style="height:${b.got / top * 100}%"></i>` : ""}${b.got + b.left ? "" : "<i class=\"rest\"></i>"}</a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div>
+      <div class="switches">${[["distance", "time"], ["months", "weeks"]].map(l => `<div class="lens">${l.map(w => `<button data-by="${w}" aria-pressed="${w === yearBy || w === yearOf}">${w}</button>`).join("")}</div>`).join("")}</div></section>${foot()}`;
     readBar(yearOn.i);
   }
   function readBar(i) {
     const b = yearBars[i], box = $(".span");
     if (!b || !box) return;
     yearOn.i = i;
-    box.querySelector(".read").innerHTML = `<b${b.ahead ? ' class="soft"' : ""}>${b.big}<span>km</span></b><p>${b.name}</p><p class="sub">${b.sub}</p>`;
+    box.querySelector(".read").innerHTML = `<b${b.ahead ? ' class="soft"' : ""}>${b.big}</b><p>${b.name}</p><p class="sub">${b.sub}</p>`;
     box.querySelectorAll(".bars a").forEach((a, k) => a.classList.toggle("on", k === i));
     box.querySelectorAll(".names span").forEach((s, k) => s.classList.toggle("on", k === Number(b.month.slice(5)) - 1));
   }
@@ -659,7 +662,7 @@
     else if (s.slept) { Store.slept(s.day, Number(s.slept)); route(true); }
     else if ("flip" in s) { mill = !mill; route(true); }
     else if (s.show) { show = s.show; route(true); }
-    else if (s.by) { yearBy = s.by; try { localStorage.setItem(YEAR, yearBy); } catch (e) {} route(true); $(`[data-by=${yearBy}]`).focus({ preventScroll: true }); }
+    else if (s.by) { if (/distance|time/.test(s.by)) yearOf = s.by; else yearBy = s.by; try { localStorage.setItem(YEAR, `${yearBy} ${yearOf}`); } catch (e) {} route(true); $(`[data-by=${s.by}]`).focus({ preventScroll: true }); }
     else if ("today" in s) { if ($(".r.now")) toToday(true); else { came = false; location.hash = "#month-" + thisMonth(); } }
     else if (s.step) { wrap.i += Number(s.step); wrapped(wrap.key); app.querySelector(`[data-step="${s.step}"]:not(:disabled), .wrap-nav a`)?.focus({ preventScroll: true }); }
     else if (s.sec) { secs = Math.max(150, Math.min(1200, secs + Number(s.sec))); kmh = 3600 / secs; route(true); }
