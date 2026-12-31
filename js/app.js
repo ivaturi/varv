@@ -5,7 +5,7 @@
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
   const today = () => iso(new Date()), slept = min => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}`;
-  let from = "home", mill = false, show = "km", secs = 0, kmh = 0, km = 10, came = true, spots = {}, looking = "", wrap = { key: "", i: 0 };
+  let from = "home", mill = false, show = "km", secs = 0, kmh = 0, km = 10, came = true, spots = {}, looking = "", last = "", wrap = { key: "", i: 0 };
 
   // The plan, with paces from your own runs when it started from a guess
   const thePlan = () => { const t = Store.done(); return Plan.tune(Store.plan(), Store.runs(), r => (t[r.id] || t[r.day])?.feel || 0); };
@@ -275,8 +275,8 @@
   // The lines you last picked for a run's graph. Kept on this device only.
   const LINES = "varv.lines";
   let picked = (() => { try { const l = JSON.parse(localStorage.getItem(LINES)); return Array.isArray(l) && l.length ? l : 0; } catch (e) { return 0; } })() || ["hills", "pace"];
-  // The run's own graph, over its length. A run from before the watch's finer data has a point for each km.
-  function graphs(run, plan, kind) {
+  // The run's own graphs, over its length: one with the lines you pick, or each on its own, one below another. A run from before the watch's finer data has a point for each km.
+  function graphs(run, plan, kind, apart) {
     const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
     let gone = 0, lap = 0;
     // Where each lap ended, on the same metres as the graphs
@@ -294,9 +294,11 @@
       !run.tread && line("stride", "stride", x => x[3] > 0 ? x[0] / (x[1] / 60 * x[3]) : 0, v => v.toFixed(2) + " m", .15, (run.stride || run.km * 1000 / (run.s / 60 * run.spm)).toFixed(2) + " m", { sub: "each step, on average" }),
       fine && line("bounce", "bounce", x => x[4], v => v.toFixed(1) + " cm", 2, run.bounce + " cm"),
       fine && line("ground", "ground", x => x[5], v => Math.round(v) + " ms", 40, run.ground + " ms", { sub: "time on the ground each step, on average" })].filter(Boolean);
+    const long = { heart: "heart rate", steps: "steps a minute", stride: "stride length", ground: "time on the ground" }, each = { hills: { value: h?.value, sub: "up in all" }, steps: { sub: "average" }, stride: { sub: "average" }, ground: { sub: "average, each step" } };
+    if (apart) return `<div class="charts">${lines.map(l => Chart.draw("run-" + l.key, { ...l, title: long[l.key] || l.title, marks, ...each[l.key] })).join("")}</div>`;
     // A pick on a run without some of the lines leaves those as they were for the next run
     const pick = on => { picked = [...picked.filter(k => !lines.some(l => l.key === k)), ...on]; try { localStorage.setItem(LINES, JSON.stringify(picked)); } catch (e) {} };
-    return `<div class="charts">${Chart.many("run", { lines, on: picked, to: full, marks, pick })}</div>`;
+    return `<div class="charts">${Chart.many("run", { lines, on: picked, to: full, marks, pick })}<a class="each" href="#graphs-${esc(run.id)}">see each graph ›</a></div>`;
   }
   // How far back trends look. Kept on this device only.
   const RANGE = "varv.trends";
@@ -353,6 +355,7 @@
     const form = `<form id="tread" data-id="${esc(run.id)}" data-s="${run.s}"><label><input id="tread-km" inputmode="decimal" autocomplete="off" value="${run.fixed ? +run.km.toFixed(2) : ""}" placeholder="–">km</label><span>or</span><label><input id="tread-kph" inputmode="decimal" autocomplete="off" value="${run.fixed ? kph(run.s / run.km) : ""}" placeholder="–">kph</label><button>save</button></form>`;
     return run.fixed ? `<details class="map"><summary>treadmill, by your numbers</summary>${form}</details>` : `<h3>what did the treadmill say?</h3><p class="src" style="margin:.2rem 0 0">Indoors your watch only guesses the distance.</p>${form}`;
   }
+  const kindOf = (run, d, x) => run.name ? "race" : x?.kind || (WORKOUT.test(d.ticks[d.key(run)]?.note ?? run.words ?? "") ? "tempo" : "easy");
   // A run that was measured: the numbers, what they say, its shape.
   function measured(run, d, x) {
     const coach = d.coach.runs[run.id], guess = run.tread && !run.fixed, said = guess ? {} : Plan.read(run, { planned: x, plan: d.plan }), night = d.sleep[run.day];
@@ -363,7 +366,7 @@
       ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : said.verdict ? `<p class="says">${said.main}</p>` : ""}
       ${coach ? analysis(coach) : run.splits?.length && said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
       ${laps(run)}
-      ${graphs(run, d.plan, run.name ? "race" : x?.kind || (WORKOUT.test(d.ticks[d.key(run)]?.note ?? run.words ?? "") ? "tempo" : "easy"))}`;
+      ${graphs(run, d.plan, kindOf(run, d, x))}`;
   }
   // Where else the run is. Garmin comes first, and Strava only for a run that was brought over from there.
   const link = run => {
@@ -401,6 +404,13 @@
       <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got?.run ? measured(got.run, d, x) + ask + link(got.run) : ask}
       <div class="${tone(x)}">${got ? "" : card(x.kind, x, guideFor(x, d.plan))}${!got && day <= d.now ? doneFor(day, day < d.now ? "i did run it" : "done") + (Store.watch() ? `<a class="sub twice" href="#add-${day}">or type in km and time</a>` : "") : ""}${got && !got.run ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, guideFor(x, d.plan))}</div>`;
+  }
+  // Every graph of a run, one below another
+  function graphScreen(id) {
+    const d = all(), run = d && Store.runs().find(r => r.id === id);
+    if (!run) return location.replace("#home");
+    const key = d.key(run);
+    app.innerHTML = `<header class="top"><a href="#${key === id ? "log" : "run"}-${esc(key)}">‹ run</a></header><h1 class="big">graphs</h1><p class="sub">${wd(run.day)} ${dm(run.day)}, ${run.km.toFixed(1)} km</p>${graphs(run, d.plan, kindOf(run, d, d.days.find(x => x.day === key)), true)}`;
   }
   function logScreen(id) {
     const d = all(), run = d && Store.runs().find(r => r.id === id);
@@ -537,10 +547,13 @@
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
     if (keep !== true) { trouble = ""; editing = draft = null; reachOpen = false; }
-    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add)-(.+)$/) || [], y = scrollY;
+    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
+    // A run opens at its top, but coming back from its graphs you are where you left
+    if (/^(run|log)$/.test(kind) && !last.startsWith("graphs-") && keep !== true) delete spots[hash];
+    last = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen })[kind](id); else ({ timeline, lookup, trends, shoes, events, new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: graphScreen })[kind](id); else ({ timeline, lookup, trends, shoes, events, new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else if (kind === "month" && !came) { came = true; toToday(); } else scrollTo(0, spots[hash] || 0);
   }
@@ -559,7 +572,7 @@
   // Redraws without a word, but not a screen you may be typing or reading in.
   const quietly = () => { if (!/^(tell|shoe-|tread-|ev-|pl-|until)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|trends|shoes|events|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
-  addEventListener("scroll", () => { if (/^#(timeline|month-)/.test(location.hash)) spots[location.hash.slice(1)] = scrollY; }, { passive: true });
+  addEventListener("scroll", () => { if (/^#(timeline|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
   app.addEventListener("click", e => {
     if (e.target.closest("[data-shut]")) { editing = draft = null; return route(true); }
