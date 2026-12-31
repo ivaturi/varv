@@ -105,37 +105,44 @@
   const back = () => `<header class="top"><a href="#${from}">‹ ${from === "home" ? "home" : "timeline"}</a></header>`;
 
   // The run's own graphs. A run from before the watch's finer data has a point for each km.
-  function graphs(run, plan) {
+  function graphs(run, plan, kind) {
     const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
     let gone = 0;
-    const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") });
-    return `<div class="charts">${Chart.draw(id("pace"), { title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average, up is faster" })}
-      ${Chart.draw(id("heart"), { title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, lineNote: "The dashed line is your ceiling on easy runs.", value: run.hr, sub: "average" })}
+    const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
+    return `<div class="charts">${Chart.draw(id("pace"), { title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
+      ${Chart.draw(id("heart"), { title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
       ${Chart.draw(id("steps"), { title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
-      ${fine ? Chart.draw(id("bounce"), { title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average, lower wastes less" }) + Chart.draw(id("ground"), { title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "each step, shorter is springier" }) : ""}</div>`;
+      ${fine ? Chart.draw(id("bounce"), { title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average" }) + Chart.draw(id("ground"), { title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "average, each step" }) : ""}</div>`;
   }
   function trends() {
     const d = all();
     if (!d) return start();
     const runs = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : 1), t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, own = runs.filter(r => r.from === "garmin"), date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4));
     if (runs.length < 2) { app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">trends</h1><p class="sub">They start after a few runs.</p>`; return; }
-    const moved = (l, f, fmt) => l.length >= 8 ? `Last four runs ${fmt(mean(l.slice(-4).map(f)))}, the four before ${fmt(mean(l.slice(-8, -4).map(f)))}.` : "", per = (l, f) => l.map(r => ({ x: t(r.day), y: f(r), at: date(r.day) }));
+    const per = (l, f) => l.map(r => ({ x: t(r.day), y: f(r), at: date(r.day) }));
     let km = 0; const up = runs.map(r => ({ x: t(r.day), y: km += r.km, at: date(r.day) })); up.push({ x: t(d.now), y: km, at: "today" });
     const monday = day => plus(day, -((at(day).getDay() + 6) % 7)), last = monday(d.now), weeks = Array.from({ length: 26 }, (_, i) => plus(last, -7 * (25 - i))).filter(w => w >= monday(runs[0].day)), inWeek = (w, day) => day >= w && day < plus(w, 7);
     const wk = weeks.map(w => ({ x: t(w), y: runs.filter(r => inWeek(w, r.day)).reduce((a, r) => a + r.km, 0), at: `week ${Plan.week(w)}, from ${dm(w)}` })), nights = weeks.map(w => { const l = Object.entries(d.sleep).filter(([day]) => inWeek(w, day)).map(([, n]) => n.min); return { x: t(w), y: l.length > 3 ? mean(l) : 0, at: `week ${Plan.week(w)}, from ${dm(w)}` }; });
     const secs = runs.reduce((a, r) => a + r.s, 0), beat = r => r.km * 1000 / (r.s / 60) / r.hr, withHr = own.filter(r => r.hr), steps = own.filter(r => r.spm), box = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`, m2 = v => v.toFixed(2) + " m";
-    const since = Math.round(t(d.now) - t(runs.at(-1).day)), month30 = runs.filter(r => r.day > plus(d.now, -30)).reduce((a, r) => a + r.km, 0), best = wk.reduce((a, w) => w.y > a.y ? w : a), slept4 = nights.filter(n => n.y), high = withHr.slice(-8).filter(r => r.hr > d.plan.ceiling).length;
-    const says = { km: since > 10 ? `Flat for ${since} days, since your run on ${date(runs.at(-1).day)}.` : `${Math.round(month30)} km of it in the last 30 days.`, week: `You ran in ${wk.filter(w => w.y).length} of these ${wk.length} weeks. The biggest was ${Math.round(best.y)} km, in ${best.at.split(",")[0]}. A steady row beats one tall bar.`,
-      heart: `${high} of your last ${Math.min(8, withHr.length)} runs averaged above ${d.plan.ceiling}. Easy running belongs below it.`, sleep: slept4.length >= 8 ? `The last four weeks average ${slept(Math.round(mean(slept4.slice(-4).map(n => n.y))))}, the four before ${slept(Math.round(mean(slept4.slice(-8, -4).map(n => n.y))))}.` : "" };
+    // What to make of each graph, from the last four runs or weeks against the four before
+    const turn = (l, f) => l.length < 8 ? 0 : mean(l.slice(-4).map(f)) / mean(l.slice(-8, -4).map(f)) - 1, away = Math.round(t(d.now) - t(runs.at(-1).day)), often = wk.filter(w => w.y).length / wk.length, b4 = turn(withHr, beat), s4 = turn(steps, r => r.spm), high = withHr.slice(-8).filter(r => r.hr > d.plan.ceiling).length, rest = nights.filter(n => n.y).slice(-4);
+    const says = {
+      km: away > 10 ? "The next run matters more than any run on this graph." : "",
+      week: often < .6 ? "You've had the big weeks. What's missing is the small ones in between." : "This is what fitness is made of.",
+      pace: mean(runs.slice(-4).map(r => r.s / r.km)) < d.plan.paces.easy - 40 ? "You only have a fast gear. The easy runs should pull this down, and that's progress." : "Slow on purpose. Keep it that way on easy days.",
+      beat: `How far one heartbeat carries you. ${b4 > .03 ? "Your engine is growing." : b4 < -.03 ? "A dip can be heat, tiredness or short nights. Give it a few weeks." : "This is the one to watch as the easy km add up."}`,
+      heart: high > 2 ? "Too many runs turn into hard ones. Break that habit first." : "Your easy days are easy. Good.",
+      steps: s4 > .02 ? "Quicker steps, less load on your knees. Keep that." : "Quicker, shorter steps would take load off your knees.",
+      sleep: rest.length && mean(rest.map(n => n.y)) < 390 ? "Probably your cheapest way to get fitter, even if the watch misses a few hours." : "" };
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">trends</h1><p class="sub">since ${date(runs[0].day)}. touch a graph</p>
       <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div><div class="charts">
       ${Chart.draw("t-km", { title: "distance, added up", points: up, fmt: v => Math.round(v) + " km", sub: `${runs.length} runs`, note: says.km })}
       ${Chart.draw("t-week", { title: "km each week", points: wk, fmt: v => Math.round(v) + " km", bars: true, sub: "this week", note: says.week })}
-      ${Chart.draw("t-pace", { gap: 21, title: "pace", points: per(runs, r => r.s / r.km), fmt: pace, down: true, span: 60, note: `Up is faster. ${moved(runs, r => r.s / r.km, pace)} On easy days, slower is fine.` })}
-      ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(withHr, beat), fmt: m2, span: .3, note: `How far one heartbeat carries you. If it rises over weeks, you're getting fitter. ${moved(withHr, beat, m2)}` })}
-      ${Chart.draw("t-heart", { gap: 21, title: "heart rate", points: per(withHr, r => r.hr), fmt: Math.round, span: 30, note: says.heart, line: d.plan.ceiling, lineNote: "That's the dashed line." })}
-      ${Chart.draw("t-steps", { gap: 21, title: "steps a minute", points: per(steps, r => r.spm), fmt: Math.round, span: 20, note: `${moved(steps, r => r.spm, Math.round)} More, shorter steps are easier on the knees.` })}
-      ${Chart.draw("t-sleep", { title: "sleep a night, by week", points: nights, fmt: v => slept(Math.round(v)), span: 120, note: `${says.sleep} The watch sometimes misses part of a night, so the real number may be higher.` })}</div>${foot().replace('<a href="#trends">trends</a>', "")}`;
+      ${Chart.draw("t-pace", { gap: 21, title: "pace", points: per(runs, r => r.s / r.km), fmt: pace, down: true, span: 60, note: says.pace })}
+      ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(withHr, beat), fmt: m2, span: .3, note: says.beat })}
+      ${Chart.draw("t-heart", { gap: 21, title: "heart rate", points: per(withHr, r => r.hr), fmt: Math.round, span: 30, note: says.heart, line: d.plan.ceiling })}
+      ${Chart.draw("t-steps", { gap: 21, title: "steps a minute", points: per(steps, r => r.spm), fmt: Math.round, span: 20, note: says.steps })}
+      ${Chart.draw("t-sleep", { title: "sleep a night, by week", points: nights, fmt: v => slept(Math.round(v)), span: 120, note: says.sleep })}</div>${foot().replace('<a href="#trends">trends</a>', "")}`;
   }
 
   // What the coach wrote, in full
@@ -153,7 +160,7 @@
       ${night && night.min < 300 && !night.at ? `<div class="ask"><p>Garmin says you slept ${slept(night.min)}. Right?</p><button data-slept="${night.min}" data-day="${run.day}">yes</button>${[4, 5, 6, 7, 8].filter(n => n * 60 > night.min).map(n => `<button data-slept="${n * 60}" data-day="${run.day}">${n}h</button>`).join("")}</div>` : ""}
       ${coach ? `<p class="says">${esc(coach.head)}</p><p>${esc(coach.brief)}</p>` : `<p class="says">${said.main}</p>${said.why ? `<p>${said.why}</p>` : ""}`}
       ${coach ? analysis(coach) : said.next ? `<h3>try this</h3><p>${said.next}</p>` : ""}
-      ${graphs(run, d.plan)}
+      ${graphs(run, d.plan, run.name ? "race" : x?.kind)}
       ${run.words ? `<p class="says" style="font-size:1.125rem">“${esc(run.words)}”</p><p class="src" style="margin-top:.2rem">your words</p>` : ""}`;
   }
   const link = run => /^https:\/\//.test(run.link || "") ? `<a class="out" href="${esc(run.link)}" target="_blank" rel="noopener">open on ${run.link.includes("strava") ? "strava" : "garmin"} ↗</a>` : "";

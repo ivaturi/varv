@@ -3,7 +3,7 @@ const Chart = (() => {
   const store = {}, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   // points: [{ x, y, at }], where `at` says when or where. span is the smallest range shown, so that a small wobble doesn't look like a cliff.
   // gap: each point gets a dot, and the line breaks where two are further apart than this, since nothing was measured there.
-  function draw(id, { title, points, fmt = String, down, span = 0, line, lineNote, bars, note, value, sub, gap }) {
+  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap }) {
     const p = points.filter(q => q.y != null && isFinite(q.y) && (bars || q.y > 0));
     if (p.length < 2) return "";
     let lo = bars ? 0 : Math.min(...p.map(q => q.y)), hi = Math.max(...p.map(q => q.y), bars ? 1 : -Infinity);
@@ -15,7 +15,7 @@ const Chart = (() => {
     return `<figure class="chart" data-chart="${id}"><figcaption><span>${esc(title)}</span><b>${esc(shown)}</b><small>${esc(under)}</small></figcaption>
       <div class="plot${bars ? " bars" : ""}" role="img" aria-label="${esc(title)}: from ${esc(fmt(p[0].y))} to ${esc(fmt(p.at(-1).y))}, between ${esc(fmt(Math.min(...p.map(q => q.y))))} and ${esc(fmt(Math.max(...p.map(q => q.y))))}">${bars ? xy.map(q => `<i style="height:${q.y ? Math.max(2, 100 - q.py) : 0}%"></i>`).join("")
       : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}<path d="${xy.map((q, i) => (i && !(gap && q.x - xy[i - 1].x > gap) ? "L" : "M") + q.px.toFixed(2) + " " + q.py.toFixed(2)).join("")}"/>${gap ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/>` : ""}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
-      ${note || ref && lineNote ? `<p>${[note, ref && lineNote].filter(Boolean).join(" ")}</p>` : ""}</figure>`;
+      ${note ? `<p>${note}</p>` : ""}</figure>`;
   }
   function touch(e) {
     const plot = e.target.closest?.(".plot"), fig = plot?.closest("[data-chart]"), c = fig && store[fig.dataset.chart];

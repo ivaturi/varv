@@ -14,9 +14,10 @@ Varv gets one runner out of the door. It shows the goal and the next run, and sa
 2. The plan bends and says why. Nothing to work out at four in the morning.
 3. Two levels for every run: a glance on the treadmill, a read the night before. *(Abhi, 2026-12-30)*
 4. Say one thing about a run, one reason, and one thing to try.
-5. Say what is evidence and what is a rule of thumb.
-6. The code counts, the coach judges. A number the app didn't measure or work out is never shown.
-7. Personal data stays in the private repository, never in this one. *(Abhi, 2026-12-31)*
+5. Never describe a graph. Say what it means or what to do, or say nothing. *(Abhi, 2026-12-31)*
+6. Say what is evidence and what is a rule of thumb.
+7. The code counts, the coach judges. A number the app didn't measure or work out is never shown.
+8. Personal data stays in the private repository, never in this one. *(Abhi, 2026-12-31)*
 
 ## Persona
 

@@ -6,7 +6,7 @@ What we're testing: whether an honest read of each run makes you look forward to
 
 **What's new for you**
 - After each run the coach gives you a short read, with graphs of your pace, heart rate, steps, bounce and time on the ground. Tap "the full analysis" for the long one.
-- Trends are a screen of their own: distance added up, km each week, pace, metres per heartbeat, heart rate, steps and sleep. Touch a graph to read it. Every graph has a line on what to see in it.
+- Trends are a screen of their own: distance added up, km each week, pace, metres per heartbeat, heart rate, steps and sleep. Touch a graph to read it. Where a graph means something for you, a line says what.
 - The timeline is calmer, with one number for each day, and each month and year adds up distance, hours and average pace.
 - Its advice waits on the main page when the next run comes up.
 - When a week is over, the coach does the same for the week. It is on the timeline, under Sunday.
