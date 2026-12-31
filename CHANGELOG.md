@@ -9,6 +9,7 @@ What we're testing: whether a plan you can bend in two taps gets followed more o
 - Tap a letter to run on that day in every week shown. Next week comes first, or choose some weeks, a date or an event.
 - Tap a number, or an empty day, to set that one run: easy, long, tempo, intervals or rest, with km, pace or time.
 - Varv says so, once, when a change is a bigger step than it looks. It never stops you.
+- Wrapped: the big numbers have room, so their tops aren't cut off.
 
 Known gaps: the plan is still built for one race. A new plan for another event comes next.
 

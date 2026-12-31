@@ -40,7 +40,9 @@
     if (first > end) { app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">plan</h1><p class="sub">${now > plan.race.day ? "This plan is done." : "Race week. Nothing left to plan."}</p>${foot().replace('<a href="#plan">plan</a>', "")}`; return; }
     const ahead = Store.events().filter(e => e.day >= first && e.day <= plan.race.day), weeksTo = day => Math.max(1, Math.round((at(mondayOf(day)) - at(first)) / 6048e5) + 1), most = weeksTo(plan.race.day);
     const n = Math.min(most, reach.how === "next" ? 1 : reach.how === "weeks" ? reach.n : reach.how === "date" ? weeksTo(reach.date || first) : weeksTo(ahead.find(e => e.id === reach.how)?.day || plan.race.day));
-    const mondays = Array.from({ length: n }, (_, i) => plus(first, i * 7)), at_ = Object.fromEntries(days.map(x => [x.day, x])), picked = m => d.own.weeks[m]?.days || [...new Set(days.filter(x => x.day >= m && x.day <= plus(m, 6) && !x.own).map(x => (at(x.day).getDay() + 6) % 7))], cur = picked(mondays[0]);
+    // The days you run on, without the single days you changed: one rest day doesn't switch off its letter
+    const under = Plan.days(plan, done, now, { ...d.own, runs: {} });
+    const mondays = Array.from({ length: n }, (_, i) => plus(first, i * 7)), at_ = Object.fromEntries(days.map(x => [x.day, x])), picked = m => d.own.weeks[m]?.days || [...new Set(under.filter(x => x.day >= m && x.day <= plus(m, 6)).map(x => (at(x.day).getDay() + 6) % 7))], cur = picked(mondays[0]), sets = Object.fromEntries(mondays.map(m => [m, picked(m)])), full = mondays.filter(m => m !== end), every = i => (full.length ? full : mondays).every(m => sets[m].includes(i));
     const label = reach.how === "next" ? "for next week" : reach.how === "weeks" ? `for ${n} weeks` : reach.how === "date" ? `until ${dm(reach.date)}` : `until ${ahead.find(e => e.id === reach.how)?.name || plan.race.name}`, far = Math.min(most, reach.n);
     const cell = day => {
       const x = at_[day], got = done[day], run = got?.run, extra = !x && Store.runs().find(r => r.day === day), t = x ? run ? +run.km.toFixed(1) : x.reps ? x.reps.join("×") : x.km : extra ? +extra.km.toFixed(1) : "", what = `${wd(day)} ${dm(day)}, ${x ? nameOf(x, plan) : extra ? "a run" : "rest"}`;
@@ -51,11 +53,11 @@
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header>${goal ? `<a class="goal" href="#event-plan"><span><b>${target(goal)}</b>${esc(goal.name)}</span><span>${dm(goal.day)}</span></a>` : ""}
       <button class="far" data-reach aria-expanded="${reachOpen}">${esc(label)} <em>${reachOpen ? "–" : "+"}</em></button>
       ${reachOpen ? `<div class="ranges"><button data-how="next" aria-pressed="${reach.how === "next"}">next week</button><div><button data-how="weeks" aria-pressed="${reach.how === "weeks"}">${far} weeks</button><span><button data-how="weeks" data-n="${Math.max(2, far - 1)}" aria-label="fewer weeks">−</button><button data-how="weeks" data-n="${Math.min(most, far + 1)}" aria-label="more weeks">+</button></span></div><label>until a date<input id="until" type="date" min="${first}" max="${plan.race.day}" value="${reach.date}"></label>${ahead.map(e => `<button data-how="${esc(e.id)}" aria-pressed="${reach.how === e.id}"><span>until ${esc(e.name)}</span><span>${weeksTo(e.day)} ${weeksTo(e.day) === 1 ? "week" : "weeks"}</span></button>`).join("")}</div>` : ""}
-      <div class="grid"><small></small>${[...DAYS].map((c, i) => `<button class="col" data-col="${i}" aria-pressed="${cur.includes(i)}" aria-label="${say(plus(first, i), { weekday: "long" })}">${c}</button>`).join("")}${days.some(x => x.day >= now && x.day < first) ? rowOf(this_, ' class="soft"') : ""}${mondays.map(m => rowOf(m)).join("")}</div>
+      <div class="grid"><small></small>${[...DAYS].map((c, i) => `<button class="col" data-col="${i}" aria-pressed="${every(i)}" aria-label="${say(plus(first, i), { weekday: "long" })}">${c}</button>`).join("")}${days.some(x => x.day >= now && x.day < first) ? rowOf(this_, ' class="soft"') : ""}${mondays.map(m => rowOf(m)).join("")}</div>
       <p class="sub count">${counsel(cur.length, d)}</p>${editing && at_[editing]?.kind !== "race" ? sheet(editing, at_[editing], d) : foot().replace('<a href="#plan">plan</a>', "")}`;
-    wantMondays = mondays; wantDays = cur;
+    want = { sets, every };
   }
-  let wantMondays = [], wantDays = [];
+  let want = null;
   // How many days, said once and honestly. Fresh means few runs in the last six weeks.
   const fresh = d => Store.runs().filter(r => r.day > plus(d.now, -42)).length < 12;
   const counsel = (n, d) => { const g = d.plan.race.goal; return n === 1 ? `One day keeps you running. It won't get you to ${g}.` : n === 2 ? `Two days are enough to finish. For ${g} you want three.` : n === 3 ? `Three days are right for ${g}.` : n === 4 ? fresh(d) ? "Four days are good once three feel easy. Give it a few weeks." : "Four days are good, if you sleep." : fresh(d) ? "That's a lot this soon after a break. Your legs need the gaps." : "That's a lot. Your legs need the gaps to get stronger."; };
@@ -448,7 +450,11 @@
     else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => lately(s.day) && look(s.day)); route(true); }
     else if ("reach" in s) { reachOpen = !reachOpen; route(true); }
     else if (s.how) { reach = { ...reach, how: s.how, ...(s.n && { n: Number(s.n) }) }; if (s.how !== "weeks") reachOpen = false; route(true); }
-    else if (s.col) { const i = Number(s.col), to = wantDays.includes(i) ? wantDays.filter(x => x !== i) : [...wantDays, i].sort((a, z) => a - z); if (to.length) { Store.setWeeks(wantMondays, to, wantMondays.map(m => plus(m, i))); route(true); } }
+    else if (s.col) {
+      // Only this day changes, and each week keeps its other days. A week never loses its last one.
+      const i = Number(s.col), off = want.every(i), next = Object.entries(want.sets).map(([m, l]) => [m, off ? l.filter(x => x !== i) : [...new Set([...l, i])].sort((a, z) => a - z)]).filter(([, l]) => l.length);
+      if (next.length) { Store.setWeeks(Object.fromEntries(next), next.map(([m]) => plus(m, i))); route(true); }
+    }
     else if (s.edit) { editing = s.edit; draft = null; route(true); app.querySelector(".sheet .kinds [aria-pressed=true]")?.focus({ preventScroll: true }); }
     else if (s.kind) { const was = draft.kind, plan = Store.plan(), blocks = k => ["tempo", "intervals"].includes(k); draft.kind = s.kind; if (s.kind !== "rest" && s.kind !== was) { draft.pace = aim({ kind: s.kind }, plan); if (blocks(s.kind) && !blocks(was)) draft.reps = s.kind === "tempo" ? [4, 3] : [5, 3]; } route(true); }
     else if (s.backTo) { Store.setRun(s.backTo, null); editing = draft = null; route(true); }

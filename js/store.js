@@ -79,7 +79,7 @@ const Store = (() => {
     // What you changed in the plan. A day that is taken back is kept as { none }, so that two devices agree on it.
     own: () => { const p = load(); return { more: !!p.more?.on, weeks: p.weeks, runs: p.runs }; },
     setRun: (day, run) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), at }; }),
-    setWeeks: (mondays, days, free) => change((p, at) => { for (const m of mondays) p.weeks[m] = { days, at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, at }; }),
+    setWeeks: (weeks, free) => change((p, at) => { for (const [m, days] of Object.entries(weeks)) p.weeks[m] = { days, at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, at }; }),
     // Asks the repository's job to look for the run now. A token without the right to start it still works: the job runs by itself a few times a day.
     fetchRun: () => gh(`/actions/workflows/${JOB}/dispatches`, { method: "POST", body: { ref: "main" } }).then(() => true, () => false),
     async connect(value) {
