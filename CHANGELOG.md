@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0 · Disconnect clears the device (2026-12-31)
+
+What we're testing: whether disconnecting now does what you expect it to.
+
+**What's new for you**
+- Disconnecting from GitHub sync now clears your runs, plan and sleep from this device. They stay in your repo.
+- Changes that aren't on GitHub yet are saved first. If that fails, you choose whether to stay connected or delete them.
+- If you disconnected before this version, the sync page has a button to clear what was left.
+- Your theme and typeface stay.
+
+Known gaps: "disconnect" for Varv in the launchpad still leaves your runs on the device. Clear them on Varv's sync page.
+
 ## 0.12.0 · A month on one screen (2026-12-31)
 
 What we're testing: whether a month reads better on one screen than in a list you scroll.

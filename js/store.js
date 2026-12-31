@@ -2,9 +2,10 @@
 //
 // "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, runs, the runs you set yourself, by day, log, runs you typed in, by id, and plan, one made in the app, which goes before plan.json. The newest `at` wins, so two devices add up.
 // "varv.saved.v1" is the last copy of the repository's files, so that the app opens without a network. runs.json, sleep.json and coach.json are written by the repository's own job.
+// "varv.aside.<repo>" is what was here from another repository. Disconnecting clears all of it, and only the look ("varv.look.v1") stays.
 const Store = (() => {
   // The repository is the one that the token opens. A device that was connected before that was asked keeps the first one.
-  let REPO = localStorage.getItem("varv.repo.name") || "ivaturi/varv-log"; const NAME = "varv.repo.name", JOB = "garmin.yml";
+  const FIRST = "ivaturi/varv-log"; let REPO = localStorage.getItem("varv.repo.name") || FIRST; const NAME = "varv.repo.name", JOB = "garmin.yml";
   const NS = "varv.", KEY = NS + "progress.v1", SAVED = NS + "saved.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced";
   const FILES = { "plan.json": "plan", "runs.json": "runs", "sleep.json": "sleep", "coach.json": "coach", "shoes.json": "shoes", "events.json": "events", "progress.json": "progress" };
   const get = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }, set = (key, v) => localStorage.setItem(key, JSON.stringify(v));
@@ -32,11 +33,15 @@ const Store = (() => {
     if (!res.ok) throw Object.assign(new Error("GitHub " + res.status), { status: res.status });
     return res.status === 204 ? null : raw ? res.text() : res.json();
   }
+  // A sync that was under way when you disconnected may not put anything back
+  const still = t => { if (token() !== t) throw Object.assign(new Error("disconnected"), { status: -1 }); };
   const base64 = s => { let out = ""; for (const b of new TextEncoder().encode(s)) out += String.fromCharCode(b); return btoa(out); };
   async function run(again = true) {
+    const mark = token();
     // 409 is a repository with nothing in it yet. The first save fills it.
     const { tree } = await gh("/git/trees/HEAD").catch(e => { if (e.status === 409) return { tree: [] }; throw e; }), saved = get(SAVED), shas = { ...saved.shas };
     for (const { path, sha } of tree) if (FILES[path] && shas[path] !== sha) { saved[FILES[path]] = JSON.parse(await gh("/git/blobs/" + sha, { raw: true })); shas[path] = sha; }
+    still(mark);
     const mine = merge(load(), saved.progress);
     set(KEY, mine);
     if (text(mine) !== text(normal(saved.progress))) {
@@ -45,6 +50,7 @@ const Store = (() => {
         saved.progress = mine; shas["progress.json"] = res.content.sha;
       } catch (e) { if (again && (e.status === 409 || e.status === 422)) return run(false); throw e; }   // another device saved at the same moment
     }
+    still(mark);
     set(SAVED, { ...saved, shas });
     localStorage.setItem(SYNCED, new Date().toISOString());
   }
@@ -68,6 +74,9 @@ const Store = (() => {
     for (const e of events()) { const r = Plan.runOf(e, list); if (r) names[r.id] = e.name; }
     return list.map(({ name, ...r }) => names[r.id] ? { ...r, name: names[r.id] } : r);
   }
+  // What GitHub doesn't have: "here", changes since the last sync, or "aside", those for another repository, which this token can't save.
+  const differ = (p, saved) => text(normal(p)) !== text(normal(saved?.progress)), ASIDE = NS + "aside.", keys = () => Object.keys(localStorage).filter(k => k.startsWith(NS)), asides = () => keys().filter(k => k.startsWith(ASIDE) && k !== ASIDE + REPO);
+  const unsaved = () => differ(load(), get(SAVED)) ? "here" : asides().some(k => differ(...Object.values(get(k)))) ? "aside" : "";
   let last = Promise.resolve();
   const sync = () => last = last.catch(() => {}).then(() => token() ? run() : undefined);
 
@@ -112,7 +121,16 @@ const Store = (() => {
         await sync();
       } catch (e) { localStorage.removeItem(TOKEN); throw e; }
     },
-    disconnect() { [TOKEN, SYNCED].forEach(k => localStorage.removeItem(k)); }
+    unsaved,
+    // Runs from a repository that is no longer connected: before 0.13.0 disconnecting left them, and the launchpad's "disconnect" still does
+    left: () => !token() && keys().some(k => k === SAVED || k.startsWith(ASIDE)),
+    // Clears this device, after saving what GitHub doesn't have yet. If that can't be done it changes nothing and throws, unless `anyway`.
+    async disconnect(anyway) {
+      if (!anyway && token() && unsaved() === "here") await sync();
+      if (!anyway && unsaved()) throw Object.assign(new Error("unsaved"), { unsaved: unsaved() });
+      keys().filter(k => k !== NS + "look.v1").forEach(k => localStorage.removeItem(k));
+      REPO = FIRST;
+    }
   };
 })();
 if (typeof module !== "undefined") module.exports = Store;
