@@ -2,6 +2,7 @@
 (() => {
   const VERSION = "0.16.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
   const today = () => iso(new Date()), slept = min => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}`;
@@ -458,7 +459,7 @@
     const d = all(), x = d?.days.find(y => y.day === day);
     if (!x) return location.replace("#home");
     const got = d.done[day], ask = got ? yours(d, day, got.run, tone(x)) : "";
-    app.innerHTML = `${back()}<h1 class="big">${esc(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got?.run ? `, ran ${got.run.km} km` : got ? ", done" : ""}</p>${got ? "" : `<p class="at">${how(x, d.plan)}</p>`}
+    app.innerHTML = `${back()}<h1 class="big">${figures(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got?.run ? `, ran ${got.run.km} km` : got ? ", done" : ""}</p>${got ? "" : `<p class="at">${how(x, d.plan)}</p>`}
       <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got?.run ? measured(got.run, d, x) + ask + link(got.run) : ask}
       <div class="${tone(x)}">${got ? "" : card(x.kind, x, guideFor(x, d.plan))}${!got && day <= d.now ? doneFor(day, day < d.now ? "i did run it" : "done") + (Store.watch() ? `<a class="sub twice" href="#add-${day}">or type in km and time</a>` : "") : ""}${got && !got.run ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, guideFor(x, d.plan))}</div>`;
@@ -473,7 +474,7 @@
   function logScreen(id) {
     const d = all(), run = d && Store.runs().find(r => r.id === id);
     if (!run) return location.replace("#home");
-    app.innerHTML = `${back()}<h1 class="big">${run.name ? esc(run.name) : run.km.toFixed(1) + " km"}</h1><p class="sub">${wd(run.day)} ${dm(run.day)} ${run.day.slice(0, 4)}${run.name ? `, ${run.km.toFixed(1)} km` : ""}</p>${measured(run, d)}${yours(d, d.key(run), run, "k-easy")}${link(run)}`;
+    app.innerHTML = `${back()}<h1 class="big">${run.name ? esc(run.name) : figures(run.km.toFixed(1) + " km")}</h1><p class="sub">${wd(run.day)} ${dm(run.day)} ${run.day.slice(0, 4)}${run.name ? `, ${run.km.toFixed(1)} km` : ""}</p>${measured(run, d)}${yours(d, d.key(run), run, "k-easy")}${link(run)}`;
   }
 
   function lookup() {

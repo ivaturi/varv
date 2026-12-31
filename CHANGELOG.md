@@ -7,17 +7,9 @@ What we're testing: whether a good line makes the next run something to look for
 **What's new for you**
 - Home shows a quote at the foot until you finish the run, and a new one for each run.
 - There are 46: Tolkien, Kipling, Thoreau, Karin Boye, Eric Thomas and more.
+- With the typeface space, big numbers on every screen are in a clearer one, as in Wrapped. They no longer look cut off at the top.
 
 Known gaps: after the last quote they start over. If the plan moves, a quote can come back sooner.
-
-## 0.14.1 · Numbers that stay put (2026-12-31)
-
-What we're testing: nothing new, this is a fix.
-
-**What's new for you**
-- The month's numbers stay in place when you switch between distance and time.
-
-Known gaps: none new.
 
 ## 0.15.0 · What it was like (2026-12-31)
 
@@ -29,6 +21,15 @@ What we're testing: whether a new comparison each time makes the next wrapped wo
 - With the Space typeface, wrapped shows its big numbers in Inter, so a 1 no longer looks cut off at the top.
 
 Known gaps: a month with only a few km gets one comparison or none. The walk from Bag End is an estimate, since Tolkien never gave the distances. The 1 in Space still looks flat in large numbers outside wrapped.
+
+## 0.14.1 · Numbers that stay put (2026-12-31)
+
+What we're testing: nothing new, this is a fix.
+
+**What's new for you**
+- The month's numbers stay in place when you switch between distance and time.
+
+Known gaps: none new.
 
 ## 0.14.0 · Distance and time together (2026-12-31)
 
