@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.0 · A month on one screen (2026-12-31)
+
+What we're testing: whether a month reads better on one screen than in a list you scroll.
+
+**What's new for you**
+- A month now fits on one screen. Slide a finger along the graph to read a day, and tap to open the run.
+- Pace lies over the bars as dots with a soft line. Higher is faster.
+- Below it, see how the month adds up next to the month before.
+- Switch between distance and time at the top right, in the month and the year.
+- Timeline opens the year straight away.
+
+Known gaps: sleep and heart rate are no longer in the month; heart rate is still on each run. Only the coach's latest weekly remark shows. With a short, fast run in a month the pace line gets flatter, and a very short run may have no dot.
+
 ## 0.11.0 · A year in one graph (2026-12-31)
 
 What we're testing: whether one graph shows how your year grew better than twelve rows did.
