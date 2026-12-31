@@ -20,8 +20,9 @@ const Chart = (() => {
   // points: [{ x, y, at }], where `at` says when or where. span is the smallest range shown, so that a small wobble doesn't look like a cliff.
   // marks: where a lap ended. A thin upright line stands there, and each lap of the curve has a color of its own.
   // gap: the points are runs. Each gets a faint dot, and the line is the average of the last four. It breaks where two runs are further apart than this.
-  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft, marks = [] }) {
-    const p = (soft ? soften(points) : points).filter(q => q.y != null && isFinite(q.y) && (bars || q.y > 0));
+  // any: heights can be zero or below. climbs: [from, to] on the x axis, each filled and in the color of hard work.
+  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft, marks = [], any, climbs = [] }) {
+    const p = (soft ? soften(points) : points).filter(q => q.y != null && isFinite(q.y) && (bars || any || q.y > 0));
     if (p.length < 2) return "";
     let lo = bars ? 0 : Math.min(...p.map(q => q.y)), hi = Math.max(...p.map(q => q.y), bars ? 1 : -Infinity);
     if (hi - lo < span) { const mid = (hi + lo) / 2; lo = mid - span / 2; hi = mid + span / 2; }
@@ -33,11 +34,12 @@ const Chart = (() => {
       const ends = [0, ...marks.map(k => (k - x0) / (x1 - x0) * 100).filter(k => k > 0 && k < 100), 100], n = marks.length + 1;
       return ends.slice(1, -1).map(k => `<path class="mark-line" d="M${k.toFixed(2)} 0V100"/>`).join("") + ends.slice(1).map((b, i) => { const a = ends[i], steps = Math.max(2, Math.ceil((b - a) * 2)); return `<path class="lap-line" style="stroke:${tint(i, n)}" d="${Array.from({ length: steps + 1 }, (_, k) => { const x = a + (b - a) * k / steps; return (k ? "L" : "M") + x.toFixed(2) + " " + height(l, x).toFixed(2); }).join("")}"/>`; }).join("");
     })(xy.map(q => [q.px, q.py]));
+    const hill = climbs.map(([a, b]) => { const l = xy.filter(q => q.x >= a - .5 && q.x <= b + .5).map(q => `${q.px.toFixed(2)} ${q.py.toFixed(2)}`); return l.length < 2 ? "" : `<path class="hill" d="M${l[0].split(" ")[0]} 100L${l.join("L")}L${l.at(-1).split(" ")[0]} 100Z"/><path class="climb" d="M${l.join("L")}"/>`; }).join("");
     store[id] = { xy, fmt, shown, under, average: value != null };
     const ends = bars ? "" : `<span class="hi">${fmt(down ? lo : hi)}</span><span class="lo">${fmt(down ? hi : lo)}</span>`, ref = line != null && line > lo && line < hi;
     return `<figure class="chart" data-chart="${id}"><figcaption><span>${esc(title)}</span><b>${esc(shown)}</b><small>${esc(under)}</small></figcaption>
       <div class="plot${bars ? " bars" : ""}" role="img" aria-label="${esc(title)}: from ${esc(fmt(p[0].y))} to ${esc(fmt(p.at(-1).y))}, between ${esc(fmt(Math.min(...p.map(q => q.y))))} and ${esc(fmt(Math.max(...p.map(q => q.y))))}">${bars ? xy.map(q => `<i style="height:${q.y ? Math.max(2, 100 - q.py) : 0}%"></i>`).join("")
-      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}${line2}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
+      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}${line2}${hill}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
       ${note ? `<p>${note}</p>` : ""}</figure>`;
   }
   function touch(e) {

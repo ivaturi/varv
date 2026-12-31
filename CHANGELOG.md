@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0 · Hills (2026-12-31)
+
+What we're testing: whether knowing the one climb that matters changes how you run a race.
+
+**What's new for you**
+- Add the course to an event, from a GPX file. You see its hills, the climb to save yourself for, and what to do when you get there.
+- If you've already run the course with your watch, take its hills from that run instead.
+- Every outdoor run from Garmin shows its hills, under the pace.
+
+Known gaps: the coach doesn't know the course yet. A file made from a map can be some metres off in a forest. Walking the steepest hills is a rule of thumb.
+
 ## 0.8.0 · Varv for anyone (2026-12-31)
 
 What we're testing: whether someone without a watch, and without a plan written for them, gets to a first run in a couple of minutes.

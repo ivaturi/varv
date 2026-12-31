@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a strip of bars for each month), a month, a year, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.8.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.9.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
@@ -104,6 +104,15 @@
       <label>link<input id="ev-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="the event's page" value="${esc(e.link || "")}"></label><label>sign-up details<textarea id="ev-details" rows="4" maxlength="3000" placeholder="start number, start group, where to pick it up…">${esc(e.details || "")}</textarea></label><p class="message" role="status"></p><button class="do k-easy"><span>save</span></button></form>`;
   // A shorter one before the race you train for is part of that plan. Any other can have a plan of its own.
   const inside = (e, p) => p.race && e.day < p.race.day && e.km < p.race.km ? (r => r && !r.none && r.km === e.km ? `<p class="sub">It's in your plan.</p>` : `<button class="out" data-inplan="${esc(e.id)}">put it in your plan</button>`)(Store.own().runs[e.day]) : `<a class="out" href="#new-${esc(e.id)}">make a plan for it</a>`;
+  // The course of an event: its hills, and what to do about the biggest climb while there is still time.
+  let trouble = "";
+  function course(e, ahead) {
+    if (!e.course) return trouble ? `<p class="message course" role="status">${esc(trouble)}</p>` : "";
+    const say = ahead && Hills.advice(e.course), off = Math.abs(e.course.km - e.km) > e.km * .15;
+    return `<div class="charts">${Chart.draw("course", hills(e.course, { climbs: Hills.big(e.course).map(c => [c.from, c.to]) }))}</div>${off ? `<p class="message course">This course is ${+e.course.km.toFixed(1)} km, and the event ${e.km}. Is it the right one?</p>` : ""}${say ? `<p class="says">${say.main}</p><p>${say.why}</p>` : ""}`;
+  }
+  // Your own runs that are about as long, for when you have already run the course
+  const ranIt = e => Store.runs().filter(r => r.hills && !r.tread && Math.abs(r.km - e.km) <= e.km * .15).slice(-4).reverse();
   function eventScreen(id) {
     const plan = Store.plan();
     if (!plan) return start();
@@ -115,10 +124,12 @@
     app.innerHTML = `${top}<h1 class="big">${esc(e.name)}</h1><p class="sub">${wd(e.day)} ${dm(e.day)} ${e.day.slice(0, 4)}${e.day >= now ? ", " + until(e.day) : ""}</p>
       <div class="stats"><div><b>${e.km}</b><span>km</span></div>${run ? `<div><b>${clock(run.s)}</b><span>your time</span></div><div><b>${pace(run.s / run.km)}</b><span>per km</span></div>` : e.pace ? `<div><b>${target(e)}</b><span>target</span></div><div><b>${pace(e.pace)}</b><span>${kph(e.pace)} kph</span></div>` : ""}</div>${run && e.pace ? `<p class="says">${won ? "You made it." : `The target was ${target(e)}.`}</p>` : ""}
       ${e.day >= now ? `<div class="chips k-easy">${[["interested", "interested"], ["in", "signed up"]].map(([v, t]) => `<button data-status="${v}" data-event="${esc(id)}" aria-pressed="${(e.status || "interested") === v}">${t}</button>`).join("")}</div>` : ""}
+      ${course(e, e.day >= now)}
       ${e.details ? `<h3>sign-up details</h3><p class="lines">${esc(e.details)}</p>` : ""}
-      ${e.day > now && !mine ? inside(e, p) : ""}<div class="outs">${/^https?:\/\//.test(e.link || "") ? `<a class="out" href="${esc(e.link)}" target="_blank" rel="noopener">event page ↗</a>` : ""}${mine && !run ? `<a class="out" href="#run-${e.day}">how to run it</a>` : ""}${run ? `<a class="out" href="#log-${esc(run.id)}">the run</a>` : ""}</div>
+      ${e.day > now && !mine ? inside(e, p) : ""}<div class="outs">${e.day >= now && !e.course ? `<label class="out file"><input type="file" data-course="${esc(id)}">add the course (GPX)</label>` : ""}${/^https?:\/\//.test(e.link || "") ? `<a class="out" href="${esc(e.link)}" target="_blank" rel="noopener">event page ↗</a>` : ""}${mine && !run ? `<a class="out" href="#run-${e.day}">how to run it</a>` : ""}${run ? `<a class="out" href="#log-${esc(run.id)}">the run</a>` : ""}</div>
       ${e.day <= now && near.length ? `<details class="map k-easy"${run || e.run === "none" ? "" : " open"}><summary>${run ? `your run on ${dm(run.day)}` : "connect a run"}</summary><div class="chips">${near.map(r => `<button data-evrun="${esc(r.id)}" data-event="${esc(id)}" aria-pressed="${r.id === run?.id}">${dm(r.day)}, ${+r.km.toFixed(1)} km</button>`).join("")}<button data-evrun="none" data-event="${esc(id)}" aria-pressed="${e.run === "none"}">none of these</button></div></details>` : ""}
-      <details class="edit"><summary>${mine ? "change target" : "edit"}</summary>${mine ? `<p class="src">A new target moves the race pace, and the 10 km test when there is one. Your easy runs stay, since they follow what you can do now. For another date or distance, make a new plan.</p>` : ""}${form(e, mine)}${mine ? "" : `<button class="quiet" data-drop="${esc(id)}">remove this event</button>`}</details>`;
+      ${e.day >= now && !e.course && ranIt(e).length ? `<details class="map k-easy"><summary>or take the course from a run</summary><div class="chips">${ranIt(e).map(r => `<button data-ranit="${esc(r.id)}" data-event="${esc(id)}">${dm(r.day)}, ${+r.km.toFixed(1)} km</button>`).join("")}</div></details>` : ""}
+      <details class="edit"><summary>${mine ? "change target" : "edit"}</summary>${mine ? `<p class="src">A new target moves the race pace, and the 10 km test when there is one. Your easy runs stay, since they follow what you can do now. For another date or distance, make a new plan.</p>` : ""}${form(e, mine)}${e.course ? `<button class="quiet" data-nocourse="${esc(id)}">remove the course</button><br>` : ""}${mine ? "" : `<button class="quiet" data-drop="${esc(id)}">remove this event</button>`}</details>`;
   }
 
   function home() {
@@ -259,6 +270,8 @@
     const p = x => x[0] / x[3] * 1000, beat = run.tread, of = l.map(x => beat ? x[1] : -Math.min(900, p(x))), hi = Math.max(...of), lo = Math.min(...of), big = l.map((x, i) => x[3] >= 400 ? of[i] : -Infinity), top = beat ? -1 : big.indexOf(Math.max(...big)), long = x => x[3] >= 950 && x[3] <= 1050;
     return `<div class="laps"><h3>laps</h3>${l.map((x, i) => `<div class="lap${i === top ? " on" : ""}"><span>${l.every((y, j) => long(y) || j === l.length - 1) && long(x) ? i + 1 : (x[3] / 1000).toFixed(x[3] < 995 || x[3] > 1005 ? 2 : 0) + " km"}</span><span><i style="background:${Chart.tint(i, l.length)};width:${(30 + (hi > lo ? (of[i] - lo) / (hi - lo) : 1) * 70).toFixed(0)}%"></i></span><b>${beat ? clock(x[0]) : pace(p(x))}</b><em>${x[1] || ""}</em></div>`).join("")}<p class="lap-key"><span></span><span></span><span>${beat ? "time" : "per km"}</span><span>heart</span></p></div>`;
   }
+  // Heights along the way, for a run or a course
+  const hills = (c, more) => ({ any: true, title: "hills", span: 30, points: c.h.map((y, i, l) => ({ x: i * c.km * 1000 / (l.length - 1), y, at: `at ${(i * c.km / (l.length - 1)).toFixed(1)} km` })), fmt: v => Math.round(v) + " m", value: c.up + " m", sub: "up in all", ...more });
   // The run's own graphs. A run from before the watch's finer data has a point for each km.
   function graphs(run, plan, kind) {
     const fine = run.track, l = fine || (run.splits || []).filter(x => x[3] >= 100).map(([s, h, c, m]) => [m, s, h, c]);
@@ -268,6 +281,7 @@
     const pts = l.map(x => { const at = gone + x[0] / 2; gone += x[0]; return { x: at, at: `${marks.length ? `lap ${marks.filter(m => m <= at).length + 1}, ` : ""}at ${(at / 1000).toFixed(1)} km`, v: x }; }), of = f => pts.map(p => ({ x: p.x, at: p.at, y: f(p.v) })), id = n => "run-" + n, own = Store.runs().filter(r => r.from === "garmin" && r.bounce && r.id !== run.id), usual = f => own.length > 3 ? own.reduce((a, r) => a + r[f], 0) / own.length : 0, say = Plan.remarks(l, plan, { bounce: usual("bounce"), ground: usual("ground") }, kind);
     if (run.tread) delete say.pace;
     return `<div class="charts">${run.tread ? "" : Chart.draw(id("pace"), { soft: true, marks, title: "pace", points: of(x => Math.min(900, x[1] / x[0] * 1000)), fmt: pace, down: true, span: 60, note: say.pace, value: pace(run.s / run.km), sub: "average" })}
+      ${run.hills && !run.tread ? Chart.draw(id("hills"), hills(run.hills, { marks })) : ""}
       ${Chart.draw(id("heart"), { soft: true, marks, title: "heart rate", points: of(x => x[2]), fmt: Math.round, span: 30, note: say.heart, line: plan.ceiling, value: run.hr, sub: `average, easy up to ${plan.ceiling}` })}
       ${Chart.draw(id("steps"), { soft: true, marks, title: "steps a minute", points: of(x => x[3]), fmt: Math.round, span: 20, note: say.steps, value: run.spm, sub: "average" })}
       ${fine ? Chart.draw(id("bounce"), { soft: true, marks, title: "bounce", points: of(x => x[4]), fmt: v => v.toFixed(1) + " cm", span: 2, note: say.bounce, value: run.bounce + " cm", sub: "average" }) + Chart.draw(id("ground"), { soft: true, marks, title: "time on the ground", points: of(x => x[5]), fmt: v => Math.round(v) + " ms", span: 40, note: say.ground, value: run.ground + " ms", sub: "average, each step" }) : ""}</div>`;
@@ -510,7 +524,7 @@
   function route(keep) {
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
-    if (keep !== true) { editing = draft = null; reachOpen = false; }
+    if (keep !== true) { trouble = ""; editing = draft = null; reachOpen = false; }
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     app.className = "";
@@ -565,6 +579,8 @@
     else if (s.range) { range = { kind: s.range, ...(s.n && { n: Number(s.n) }) }; try { localStorage.setItem(RANGE, JSON.stringify(range)); } catch (e) {} if (!s.n) rangeOpen = false; route(true); }
     else if (s.status) { Store.event(s.event, { status: s.status }); route(true); }
     else if (s.evrun) { Store.event(s.event, { run: s.evrun }); route(true); }
+    else if (s.ranit) { const r = Store.runs().find(x => x.id === s.ranit); if (r?.hills) { trouble = ""; Store.event(s.event, { course: r.hills }); route(true); } }
+    else if (s.nocourse) { Store.event(s.nocourse, { course: null }); route(true); }
     else if (s.drop) { if (b.dataset.sure) { Store.event(s.drop, { gone: true }); location.hash = "#events"; } else { b.dataset.sure = "1"; b.textContent = "tap again to remove it"; } }
     else if (s.pick) { Store.pick(s.day, s.pick).then(() => lately(s.day) && look(s.day)); route(true); }
     else if (s.shoe) { Store.wore(s.day, s.shoe); route(true); }
@@ -601,6 +617,14 @@
     if (e.target.id === "pl-m") k.reps = [k.reps[0], v || 0];
     if (e.target.id === "pl-min") { k.km = v > 0 ? Math.round(v * 60 / k.pace * 10) / 10 : 0; $("#pl-km").value = k.km || ""; } else if ($("#pl-min")) $("#pl-min").value = k.km ? Math.round(k.km * k.pace / 60) : "";
     $(".warn").textContent = warn(k, all());
+  });
+  // The file is read here on the phone. Only the hills in it are kept.
+  addEventListener("change", async e => {
+    const id = e.target.dataset?.course, file = id && e.target.files[0], here = location.hash;
+    if (!file) return;
+    try { if (file.size > 3e7) throw new Error("That file is too big to be a course."); const c = Hills.gpx(await file.text()); trouble = ""; Store.event(id, { course: c }); }
+    catch (x) { trouble = /^(That|There)/.test(x.message) ? x.message : "That file couldn't be read."; }
+    if (location.hash === here) route(true);
   });
   addEventListener("change", e => { if (e.target.id === "until" && e.target.value) { reach = { ...reach, how: "date", date: e.target.value }; reachOpen = false; e.target.blur(); route(true); } });
   addEventListener("keydown", e => { if (e.key === "Escape" && editing) { editing = draft = null; route(true); } });

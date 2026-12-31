@@ -86,8 +86,20 @@ const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, chan
 assert.deepEqual(Store.merge(one, two), Store.merge(two, one)); assert.equal(Store.merge(one, two).done.a.on, false);
 assert.deepEqual(Store.merge({ sleep: { a: { min: 1, at: "1" } } }, { sleep: { a: { min: 2, at: "2" } } }).sleep.a.min, 2);
 
+// Hills: a made-up course at sea level, with a wobble in the heights. Nothing of where it is stays.
+const Hills = require("../js/hills.js"), shape = (bumps, n = 1000) => Array.from({ length: n + 1 }, (_, i) => { const km = i * 10 / n; return [km * 1000, bumps.reduce((h, [from, to, m]) => h + m * Math.min(1, Math.max(0, (km - from) / (to - from))), 0) + Math.sin(i * 1.7)]; });
+const file = (l, tag = "trkpt", ele = true) => `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>${l.map(([d, h]) => `<${tag} lon="0" lat="${d / 111195}">${ele ? `<ele>${h.toFixed(1)}</ele>` : ""}</${tag}>`).join("")}</trkseg></trk></gpx>`;
+const one_ = Hills.gpx(file(shape([[2, 3, 40], [3, 4, -40], [6, 6.6, 75], [7, 9, -75]])));
+assert.deepEqual(Object.keys(one_), ["km", "up", "h"]); assert(Math.abs(one_.km - 10) < .02 && one_.h.length >= 200 && Math.abs(one_.up - 115) <= 4, one_.km + " " + one_.up);
+assert.deepEqual(Hills.climbs(one_).map(c => [Math.round(c.from / 1000), Math.round(c.gain / 10)]), [[2, 4], [6, 7]]); assert.equal(Hills.big(one_).length, 1);
+assert.equal(Hills.advice(one_).main, "Save yourself for the climb at about 6 km."); assert.match(Hills.advice(one_).why, /^Walk/);
+const say_ = b => Hills.advice(Hills.profile(shape(b))); assert.equal(say_([]).main, "No climb to save yourself for."); assert.match(say_([[.1, 1, 60]]).main, /early, right at the start/); assert.match(say_([[4, 6, 90]]).why, /^Slow down/);
+assert.equal(say_([[1, 1.5, 60], [2, 3, -60], [6, 6.5, 60], [7, 8, -60]]).main, "Save yourself for the last big climb, at about 6 km.");
+assert.equal(Hills.up([0, 1, 0, 1, 0, 1, 0]), 0); assert.equal(Hills.up([0, 10, 8, 20, 0]), 20); assert.equal(Hills.up([-5, 5]), 10);
+assert.equal(Hills.gpx(file(shape([[6, 7, 70]]), "rtept")).up > 60, true); assert.throws(() => Hills.gpx(file(shape([]), "trkpt", false)), /no heights/); assert.throws(() => Hills.gpx("<html>"), /isn't a GPX/); assert.throws(() => Hills.gpx("<gpx></gpx>"), /no route/);
+
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
 assert.deepEqual([...new Set(text("index.html").match(/\?v=[\d.]+/g))], [`?v=${version}`]);
 assert.equal(text("CHANGELOG.md").match(/^## (\S+) · /m)[1], version);
-for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "js/chart.js", "js/wrapped.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
+for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "js/chart.js", "js/hills.js", "js/wrapped.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
 console.log("All good.");
