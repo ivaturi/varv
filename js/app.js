@@ -365,12 +365,29 @@
     const pick = (kind, text) => `<button data-range="${kind}" aria-pressed="${range.kind === kind}">${text}</button>`, count = kind => { const n = range.kind === kind ? range.n : kind === "years" ? 2 : 3; return `<div class="${range.kind === kind ? "on" : ""}"><button data-range="${kind}" data-n="${n}" aria-pressed="${range.kind === kind}">the last ${n} ${n === 1 ? kind.slice(0, -1) : kind}</button><span><button data-range="${kind}" data-n="${Math.max(1, n - 1)}" aria-label="fewer ${kind}">−</button><button data-range="${kind}" data-n="${Math.min(kind === "years" ? 10 : 24, n + 1)}" aria-label="more ${kind}">+</button></span></div>`; };
     return `<button class="far" data-ranges aria-expanded="${rangeOpen}">${rangeName(range)} <em>${rangeOpen ? "–" : "+"}</em></button>${rangeOpen ? `<div class="ranges">${pick("month", "this month")}${pick("year", "this year")}${count("months")}${count("years")}</div>` : ""}`;
   }
+  // Weight: the average of the last four weeks, so that one day never counts for much. No goal and no verdict.
+  let weighing = null;
+  const heavy = v => v.toFixed(1) + " kg";
+  function weightGraph(from, x, date) {
+    const l = Plan.steady(Store.weights()), shown = l.filter(w => w.day >= from), last = l.at(-1), four = last && last.day > plus(today(), -28), log = `<button class="out" data-weigh>log weight</button>`;
+    const now = last && heavy(last.mean), sub = !last ? "" : l.filter(w => w.day > plus(last.day, -28)).length === 1 ? date(last.day) : four ? "average, last 4 weeks" : `average, 4 weeks to ${date(last.day)}`;
+    return Chart.draw("t-weight", { title: "weight", points: shown.map(w => ({ x: x(w.day), y: w.kg, mean: w.mean, at: date(w.day) })), fmt: heavy, span: 6, value: now, sub, key: "weight", after: log })
+      || `<figure class="chart"><figcaption><span>weight</span><b>${now || ""}</b><small>${sub}</small></figcaption>${log}</figure>`;
+  }
+  // Starts at the last one, so that most days take a tap or two. The number can be typed too.
+  function weighSheet() {
+    const w = weighing, own = Store.weights().some(x => x.day === w.day && x.own);
+    return `<div class="shade" data-shut></div><form id="kg-form" class="sheet k-easy" role="dialog" aria-label="log weight" novalidate><div class="sheet-top"><input id="kg-day" type="date" max="${today()}" value="${w.day}" aria-label="date">${own ? `<button type="button" data-unweigh="${w.day}">remove</button>` : ""}</div>
+      <div class="conv"><button type="button" data-kg="-0.1" aria-label="less">−</button><label><input id="kg-now" inputmode="decimal" autocomplete="off" maxlength="6" value="${esc(w.kg)}" aria-label="weight in kg"><span>kg</span></label><button type="button" data-kg="0.1" aria-label="more">+</button></div>
+      <p class="warn" role="status"></p><button class="do"><span>save</span></button></form>`;
+  }
+  const weighAt = day => { const l = Store.weights(), on = l.find(w => w.day === day), near = on || l.filter(w => w.day <= day).at(-1) || l[0]; return { day, kg: near ? near.kg.toFixed(1) : "" }; };
   function trends() {
     const d = all();
     if (!d) return start();
-    const t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4)), top = `<header class="top"><a href="#home">‹ home</a></header><div class="titled"><h1 class="big">trends</h1>${latest(d.now).slice(0, 1).map(k => `<a href="#wrapped-${k}">${k.length === 4 ? k : month(k + "-15")} wrapped</a>`).join("")}</div>${ranges()}`, bottom = foot().replace('<a href="#trends">trends</a>', "");
+    const t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4)), top = `<header class="top"><a href="#home">‹ home</a></header><div class="titled"><h1 class="big">trends</h1>${latest(d.now).slice(0, 1).map(k => `<a href="#wrapped-${k}">${k.length === 4 ? k : month(k + "-15")} wrapped</a>`).join("")}</div>${ranges()}`, bottom = weighing ? weighSheet() : foot().replace('<a href="#trends">trends</a>', "");
     const every = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : 1), start0 = Plan.since(range, d.now), from = every[0]?.day > start0 && range.kind.endsWith("s") ? every[0].day : start0, runs = every.filter(r => r.day >= from), own = runs.filter(r => r.from === "garmin");
-    if (runs.length < 2) { app.innerHTML = `${top}<p class="sub">${runs.length ? "One run so far." : "No runs yet."} Graphs start at two.</p>${bottom}`; return; }
+    if (runs.length < 2) { app.innerHTML = `${top}<p class="sub">${runs.length ? "One run so far." : "No runs yet."} Graphs start at two.</p><div class="charts">${weightGraph(start0, t, date)}</div>${bottom}`; return; }
     const per = (l, f) => l.map(r => ({ x: t(r.day), y: f(r), at: date(r.day) }));
     let km = 0; const up = [{ x: t(from), y: 0, at: date(from) }, ...runs.map(r => ({ x: t(r.day), y: km += r.km, at: date(r.day) }))]; up.push({ x: t(d.now), y: km, at: "today" });
     const parts = Plan.pieces(from, d.now), unit = parts[0].unit, inside = (w, day) => day >= w.from && day <= w.to, named = w => unit === "day" ? date(w.from) : unit === "week" ? `week ${Plan.week(w.from)}, from ${dm(w.from)}` : `${month(w.from)} ${w.from.slice(0, 4)}`;
@@ -390,6 +407,7 @@
       <div class="stats sum">${box(Math.round(km), "km")}${box(hours(secs), "running")}${box(pace(secs / km), "per km")}</div><div class="charts">
       ${Chart.draw("t-km", { title: "distance, added up", points: up, fmt: v => Math.round(v) + " km", sub: `${runs.length} runs`, note: says.km })}
       ${Chart.draw("t-week", { title: `km each ${unit}`, points: wk, fmt: v => Math.round(v) + " km", bars: true, sub: unit === "day" ? "today" : "this " + unit, note: says.week })}
+      ${weightGraph(start0, t, date)}
       ${Chart.draw("t-pace", { gap: 21, title: "pace", sub: "each dot is a run, the line is their average", points: per(paced, r => r.s / r.km), fmt: pace, down: true, span: 60, note: says.pace })}
       ${Chart.draw("t-beat", { gap: 21, title: "metres per heartbeat", points: per(beats, beat), fmt: m2, span: .3, note: says.beat })}
       ${Chart.draw("t-heart", { gap: 21, title: "heart rate", points: per(withHr, r => r.hr), fmt: Math.round, span: 30, note: says.heart, line: d.plan.ceiling })}
@@ -610,7 +628,7 @@
   function route(keep) {
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
-    if (keep !== true) { trouble = ""; editing = draft = null; reachOpen = false; }
+    if (keep !== true) { trouble = ""; editing = draft = weighing = null; reachOpen = false; }
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     // A run opens at its top, but coming back from its graphs you are where you left
@@ -635,12 +653,12 @@
   // After disconnecting: nothing of the last runs stays in the open page either
   const forget = () => { round++; looking = ""; from = "home"; spots = {}; range = {}; picked = ["hills", "pace"]; [yearBy, yearOf] = ["months", "distance"]; };
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (!/^(tell|shoe-|tread-|ev-|pl-|until)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|trends|shoes|events|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (!/^(tell|shoe-|tread-|ev-|pl-|kg-|until)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|trends|shoes|events|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
   app.addEventListener("click", e => {
-    if (e.target.closest("[data-shut]")) { editing = draft = null; return route(true); }
+    if (e.target.closest("[data-shut]")) { editing = draft = weighing = null; return route(true); }
     if (e.target.closest(".wrap")) { const go = e.clientX < innerWidth / 3 ? -1 : 1; wrap.i += go; return wrapped(wrap.key); }
     const b = e.target.closest("button"), s = b?.dataset;
     if (!s) return;
@@ -677,6 +695,9 @@
     else if (s.wear) { Store.shoe(s.wear, { since: today(), gone: false }); route(true); }
     else if (s.retire) { Store.shoe(s.retire, { gone: true, since: "" }); route(true); }
     else if (s.slept) { Store.slept(s.day, Number(s.slept)); route(true); }
+    else if ("weigh" in s) { weighing = weighAt(today()); route(true); if (!weighing.kg) $("#kg-now").focus({ preventScroll: true }); }
+    else if (s.kg) { const v = num($("#kg-now").value); if (!(v > 0)) return $("#kg-now").focus(); $("#kg-now").value = weighing.kg = (Math.round(v * 10 + Number(s.kg) * 10) / 10).toFixed(1); $(".warn").textContent = ""; }
+    else if (s.unweigh) { Store.weigh(s.unweigh, null); weighing = null; route(true); }
     else if ("flip" in s) { mill = !mill; route(true); }
     else if (s.by) { if (/distance|time/.test(s.by)) yearOf = s.by; else yearBy = s.by; try { localStorage.setItem(YEAR, `${yearBy} ${yearOf}`); } catch (e) {} route(true); $(`[data-by=${s.by}]`).focus({ preventScroll: true }); }
     else if (s.step) { wrap.i += Number(s.step); wrapped(wrap.key); app.querySelector(`[data-step="${s.step}"]:not(:disabled), .wrap-nav a`)?.focus({ preventScroll: true }); }
@@ -716,7 +737,9 @@
     if (location.hash === here) route(true);
   });
   addEventListener("change", e => { if (e.target.id === "until" && e.target.value) { reach = { ...reach, how: "date", date: e.target.value }; reachOpen = false; e.target.blur(); route(true); } });
-  addEventListener("keydown", e => { if (e.key === "Escape" && editing) { editing = draft = null; route(true); } });
+  addEventListener("keydown", e => { if (e.key === "Escape" && (editing || weighing)) { editing = draft = weighing = null; route(true); } });
+  addEventListener("input", e => { if (e.target.id === "kg-now" && weighing) { weighing.kg = e.target.value; $(".warn").textContent = ""; } });
+  addEventListener("change", e => { if (e.target.id === "kg-day" && weighing) { const day = e.target.value; if (day && day <= today()) weighing = weighAt(day); e.target.blur(); route(true); } });
   // Pace and time follow each other
   addEventListener("input", e => {
     const km = num($("#ev-km")?.value), p = $("#ev-pace"), t = $("#ev-time"), m = p?.value.match(/^(\d+)[:.]([0-5]\d)$/);
@@ -745,6 +768,11 @@
       if (!ok) return;
       document.activeElement?.blur();
       Store.setRun(k.day, k.kind === "rest" ? { rest: true } : ["tempo", "intervals"].includes(k.kind) ? { kind: k.kind, reps: k.reps, pace: k.pace } : { kind: k.kind, km: k.km, pace: k.pace }); editing = draft = null; route(true);
+    }
+    if (e.target.id === "kg-form") {
+      e.preventDefault(); const kg = Math.round(num($("#kg-now").value) * 10) / 10;
+      if (!(kg >= 20 && kg <= 300)) { $(".warn").textContent = "It needs a weight in kg."; return $("#kg-now").focus(); }
+      document.activeElement?.blur(); Store.weigh(weighing.day, kg); weighing = null; route(true);
     }
     if (e.target.id === "event-form") {
       e.preventDefault();

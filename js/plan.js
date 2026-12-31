@@ -144,6 +144,8 @@ const Plan = (() => {
     if (usual.ground && mean(l, x => x[5]) - usual.ground >= 15) out.ground = "Heavier feet than usual. That can be tiredness.";
     return out;
   }
-  return { at, iso, plus, since, pieces, duration, target, tune, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
+  // Each weight with the average of the four weeks up to it
+  const steady = list => list.map((w, i) => { const l = list.slice(0, i + 1).filter(x => x.day > plus(w.day, -28)); return { ...w, mean: l.reduce((a, x) => a + x.kg, 0) / l.length }; });
+  return { at, iso, plus, steady, since, pieces, duration, target, tune, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

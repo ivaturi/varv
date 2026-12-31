@@ -29,7 +29,8 @@ const Chart = (() => {
   // marks: where a lap ended. A thin upright line stands there. grade(point): how hard it was there, from 0 to 1, for a line from green to red. key: whose color it has otherwise.
   // gap: the points are runs. Each gets a faint dot, and the line is the average of the last four. It breaks where two runs are further apart than this.
   // any: heights can be zero or below. climbs: [from, to] on the x axis, each filled and in the color of hard work.
-  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft, marks = [], any, climbs = [], grade, key }) {
+  // points with a mean: each gets a faint dot, and the line goes through the means. At rest the big dot stands where the line ends.
+  function draw(id, { title, points, fmt = String, down, span = 0, line, bars, note, value, sub, gap, soft, marks = [], any, climbs = [], grade, key, after = "" }) {
     const p = (soft ? soften(points) : points).filter(q => q.y != null && isFinite(q.y) && (bars || any || q.y > 0));
     if (p.length < 2) return "";
     let lo = bars ? 0 : Math.min(...p.map(q => q.y)), hi = Math.max(...p.map(q => q.y), bars ? 1 : -Infinity);
@@ -38,14 +39,15 @@ const Chart = (() => {
     const xy = p.map((q, i) => ({ ...q, px: X(q, i), py: Y(q.y) })), shown = value ?? fmt(p.at(-1).y), under = sub ?? p.at(-1).at;
     // The runs in stretches without a long break, each with its running average
     const parts = []; xy.forEach((q, i) => { if (!i || gap && q.x - xy[i - 1].x > gap) parts.push([]); parts.at(-1).push(q); });
-    const line2 = bars ? "" : gap ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/>` + parts.filter(l => l.length > 4).map(l => `<path d="${curve(l.map((q, i) => { const k = l.slice(Math.max(0, i - 3), i + 1); return [q.px, k.reduce((a, z) => a + z.py, 0) / k.length]; }))}"/>`).join("") : marks.map(k => (k - x0) / (x1 - x0) * 100).filter(k => k > 0 && k < 100).map(k => `<path class="mark-line" d="M${k.toFixed(2)} 0V100"/>`).join("") + (grade ? graded(xy, grade) : `<path${key ? ` class="l-${key}"` : ""} d="${curve(xy.map(q => [q.px, q.py]))}"/>`);
+    const means = p.every(q => q.mean) ? xy.map(q => ({ px: q.px, py: Y(q.mean) })) : null, end = means ? means.at(-1) : xy.at(-1);
+    const line2 = bars ? "" : means ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/><path class="l-${key}" d="${curve(means.map(q => [q.px, q.py]))}"/>` : gap ? `<path class="dots" d="${xy.map(q => `M${q.px.toFixed(2)} ${q.py.toFixed(2)}h0`).join("")}"/>` + parts.filter(l => l.length > 4).map(l => `<path d="${curve(l.map((q, i) => { const k = l.slice(Math.max(0, i - 3), i + 1); return [q.px, k.reduce((a, z) => a + z.py, 0) / k.length]; }))}"/>`).join("") : marks.map(k => (k - x0) / (x1 - x0) * 100).filter(k => k > 0 && k < 100).map(k => `<path class="mark-line" d="M${k.toFixed(2)} 0V100"/>`).join("") + (grade ? graded(xy, grade) : `<path${key ? ` class="l-${key}"` : ""} d="${curve(xy.map(q => [q.px, q.py]))}"/>`);
     const hill = climbs.map(([a, b]) => { const l = xy.filter(q => q.x >= a - .5 && q.x <= b + .5).map(q => `${q.px.toFixed(2)} ${q.py.toFixed(2)}`); return l.length < 2 ? "" : `<path class="hill" d="M${l[0].split(" ")[0]} 100L${l.join("L")}L${l.at(-1).split(" ")[0]} 100Z"/><path class="climb" d="M${l.join("L")}"/>`; }).join("");
-    store[id] = { xy, fmt, shown, under, average: value != null, tone: grade ? q => shade(grade(q)) : key ? () => `var(--l-${key})` : null };
+    store[id] = { xy, fmt, shown, under, average: value != null && !means, end, tone: grade ? q => shade(grade(q)) : key ? () => `var(--l-${key})` : null };
     const ends = bars ? "" : `<span class="hi">${fmt(down ? lo : hi)}</span><span class="lo">${fmt(down ? hi : lo)}</span>`, ref = line != null && line > lo && line < hi;
     return `<figure class="chart" data-chart="${id}"><figcaption><span>${esc(title)}</span><b>${esc(shown)}</b><small>${esc(under)}</small></figcaption>
       <div class="plot${bars ? " bars" : ""}" role="img" aria-label="${esc(title)}: from ${esc(fmt(p[0].y))} to ${esc(fmt(p.at(-1).y))}, between ${esc(fmt(Math.min(...p.map(q => q.y))))} and ${esc(fmt(Math.max(...p.map(q => q.y))))}">${bars ? xy.map(q => `<i style="height:${q.y ? Math.max(2, 100 - q.py) : 0}%"></i>`).join("")
-      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}${line2}${hill}</svg><u${value == null ? "" : " hidden"} style="left:${xy.at(-1).px}%;top:${xy.at(-1).py}%"></u>${ends}`}</div>
-      ${note ? `<p>${note}</p>` : ""}</figure>`;
+      : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ref ? `<path class="ref" d="M0 ${Y(line)}H100"/>` : ""}${line2}${hill}</svg><u${value == null || means ? "" : " hidden"} style="left:${end.px}%;top:${end.py}%"></u>${ends}`}</div>
+      ${note ? `<p>${note}</p>` : ""}${after}</figure>`;
   }
   // One graph for a run, with the lines you pick. Each line has a scale of its own, so only its shape can be compared with another's: heights are written beside it when it stands alone.
   // Only one line goes from green to red: the latest pick that can. With several, a color has to say which line it is, so the others have one of their own. The hills are the ground under the rest, and are graded when alone.
@@ -104,7 +106,7 @@ const Chart = (() => {
     if (!c) return;
     if (c.many) return leaveMany(fig, c);
     fig.querySelector("b").textContent = c.shown; fig.querySelector("small").textContent = c.under;
-    const dot = fig.querySelector("u"), q = c.xy.at(-1); if (dot) { dot.hidden = c.average; dot.style.cssText = `left:${q.px}%;top:${q.py}%`; } fig.querySelectorAll(".on").forEach(b => b.classList.remove("on"));
+    const dot = fig.querySelector("u"), q = c.end; if (dot) { dot.hidden = c.average; dot.style.cssText = `left:${q.px}%;top:${q.py}%`; } fig.querySelectorAll(".on").forEach(b => b.classList.remove("on"));
   }
   // Holding a finger on a graph reads it. It must not select text or open a menu.
   addEventListener("contextmenu", e => { if (e.target.closest?.(".chart")) e.preventDefault(); });

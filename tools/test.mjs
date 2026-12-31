@@ -93,6 +93,10 @@ const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, chan
 assert.deepEqual(Store.merge(one, two), Store.merge(two, one)); assert.equal(Store.merge(one, two).done.a.on, false);
 assert.deepEqual(Store.merge({ sleep: { a: { min: 1, at: "1" } } }, { sleep: { a: { min: 2, at: "2" } } }).sleep.a.min, 2);
 
+// Weight: made-up numbers. The average looks back four weeks and no further, and the newest entry for a day wins.
+assert.deepEqual(Plan.steady([["2030-01-01", 80], ["2030-01-28", 82], ["2030-01-29", 84], ["2030-04-01", 70]].map(([day, kg]) => ({ day, kg }))).map(w => w.mean), [80, 81, 83, 70]); assert.deepEqual(Plan.steady([]), []);
+{ const w = (kg, at) => ({ weight: { "2030-01-01": kg ? { kg, at } : { none: true, at } } }); assert.equal(Store.merge(w(80, "1"), w(81, "2")).weight["2030-01-01"].kg, 81); assert.deepEqual(Store.merge(w(80, "1"), w(0, "3")), Store.merge(w(0, "3"), w(80, "1"))); assert.equal(Store.merge(w(80, "1"), w(0, "3")).weight["2030-01-01"].none, true); }
+
 // Hills: a made-up course at sea level, with a wobble in the heights. Nothing of where it is stays.
 const Hills = require("../js/hills.js"), shape = (bumps, n = 1000) => Array.from({ length: n + 1 }, (_, i) => { const km = i * 10 / n; return [km * 1000, bumps.reduce((h, [from, to, m]) => h + m * Math.min(1, Math.max(0, (km - from) / (to - from))), 0) + Math.sin(i * 1.7)]; });
 const file = (l, tag = "trkpt", ele = true) => `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>${l.map(([d, h]) => `<${tag} lon="0" lat="${d / 111195}">${ele ? `<ele>${h.toFixed(1)}</ele>` : ""}</${tag}>`).join("")}</trkseg></trk></gpx>`;
