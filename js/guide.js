@@ -1,4 +1,4 @@
-// The kinds of runs and the notes. The numbers come from the plan, so nothing here is about anyone in particular.
+// The kinds of runs. The numbers come from the plan, so nothing here is about anyone in particular.
 // quick: [how long, what, min per km, km per hour on a treadmill, hard?], or { times, rows } for a part that repeats. steps says the same in full.
 const Guide = P => {
   const { pace, kph } = Plan, G = !!P.guess, two = s => G ? ["", ""] : [pace(s), kph(s)], E = P.paces.easy, S = P.paces.slow, T = P.paces.tempo, X = P.paces.test, I = P.paces.intervals || T - 20, C = P.ceiling, [r1, r2, r3] = P.race?.paces || [P.paces.race + 5, P.paces.race, P.paces.race - 5], N = P.race?.km || 10, a = Math.max(1, Math.round(N * .24)), b = Math.max(a + 1, Math.round(N * .71));
@@ -41,17 +41,6 @@ const Guide = P => {
       watch: "Build it once as a workout in Garmin Connect, like the tempo run.", trap: "Going all out on the first one.", before: "Only when you've slept well and nothing hurts. Take an easy day on either side.", from: "Coaching practice." }
   };
   for (const [id, text] of Object.entries(P.traps || {})) if (kinds[id]) kinds[id].trap = text;
-  const [z1, z2, z3, z4] = P.zones || [];
-  const notes = [
-    ["how easy is easy?", "Say a full sentence out loud. If you have to break it up to breathe, you're going too fast. Slow down or walk.", "Fellrnr"],
-...(P.zones ? [["heart rate zones", [`to ${z1}: very easy`, `${z1 + 1} to ${z2}: easy runs live here`, `${z2 + 1} to ${z3}: the grey middle, try to avoid it`, `${z3 + 1} to ${z4}: tempo`, `${z4 + 1} and up: very hard`], "An estimate from your max heart rate. When it disagrees with the talk test, trust the talk test."]] : []),
-    ["steps per minute", "On easy runs, try about 5% more steps than you usually take, with shorter steps, not faster running. Think of a bike in a lower gear.", "Studies tested 5 to 10% above a runner's normal rate"],
-    ["sore, or hurt?", "A dull ache in both legs that fades as you warm up is normal. Stop if pain is sharp, sits in one spot, gets worse as you run or changes how you run. If it's still there after a few days, see a physio.", "General guidance, not a diagnosis"],
-    ["i missed a run", "A short one: let it go. The long run, or a whole week: the same week comes back. Two empty weeks: the plan goes back one more. You don't have to work it out, it moves by itself.", "Rule of thumb"],
-    ["i ran more, or less", "More: it's done, and the plan stays the same. You can't bank km. Less: it counts. The long run counts from three quarters of its distance.", "Rule of thumb"],
-    ["how fast can i build?", "Make one run longer or harder at a time. A single run much longer than anything in the past month is the risky kind.", "Fellrnr. Limited evidence"],
-    ["running and the gym", "Keep heavy squats and deadlifts away from the run that matters most that week.", "Fellrnr"],
-    ["dark and ice", "Wear something reflective and a headlamp. On ice use studded shoes, or take the treadmill. It counts.", "Common sense"]];
   // A planned run, block by block, for its picture: how long each takes at its pace, in minutes. lift is how high it stands: walking is low and hard is high.
   // The minutes are what the plan's paces add up to. A walk in the warm-up doesn't count towards the km, as on the watch.
   const blocks = (id, x) => {
@@ -59,6 +48,7 @@ const Guide = P => {
     const far = (from, to, sec, what, lift, color, more) => at(`km ${from + 1}${to > from + 1 ? " to " + (Number.isInteger(to) ? to : Math.ceil(to)) : ""}, ${what}`, (to - from) * sec / 60, sec, lift, color, { kph: "", ...more });
     if (id === "race") return [far(0, a, r1, "hold back", .55, EASY), far(a, b, r2, "settle", .75, MID, { main: 1 }), far(b, N, r3, "spend it", 1, HARD)];
     if (id === "test") return [at("jog 10 min", 10, E, .35, EASY), far(0, 2, X + 8, "hold back", .75, MID), far(2, 8, X, "hold it", .88, HARD, { main: 1 }), far(8, 10, X, "all in", 1, HARD, { pace: "" }), at("walk 5 min", 5, 0, .2, "", { walk: 1, kph: "5.5" })];
+    if (id === "strides") return [at("the end of an easy run", 5, E, .5, EASY), ...Array.from({ length: 5 }, () => [at("fast 20 sec", 1 / 3, 0, 1, HARD, { main: 1, pace: "" }), at("walk 90 sec", 1.5, 0, .2, "", { walk: 1, kph: "5.5" })]).flat()];
     const fast = { tempo: T, intervals: I }[id], out = []; let km = 0;
     // One step of the card, or what is left of it when the km run out
     const put = ([size, what, , , h], left = Infinity, mins = Infinity) => {
@@ -76,6 +66,6 @@ const Guide = P => {
     }
     return out;
   };
-  return { kinds, notes, guess: G, ceiling: C, blocks };
+  return { kinds, guess: G, ceiling: C, blocks };
 };
 if (typeof module !== "undefined") module.exports = Guide;

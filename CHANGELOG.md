@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.29.0 · Runs and pace (2027-01-01)
+
+What we're testing: whether a picture says what a kind of run is, and whether sliding beats tapping for a pace.
+
+**What's new for you**
+- The guide is now two short pages, runs and pace, and each fits on one screen.
+- Runs shows every kind of run as a small picture with its pace. Tap one for the same picture and steps as a planned run, and tap the sentence under it for the whole story.
+- Pace is a line you slide along. It gives the treadmill speed and how long 5 km, 10 km, a half and a whole marathon take, with your own paces marked on it.
+- The list of questions is gone.
+
+Known gaps: the line goes from a minute slower than your easy pace to a little faster than your race pace, not further.
+
 ## 0.28.0 · The plan in one graph (2027-01-01)
 
 What we're testing: whether the whole plan and one week fit on one page, and whether starting over feels safe.

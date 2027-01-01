@@ -95,9 +95,6 @@ html { --digits: var(--title); } html[data-font=space] { --digits: "Inter", sans
 
 /* A run, a kind of run, and looking things up */
 .big { margin-top: .4rem; font: 600 clamp(2.5rem, 11.2vw, 3.4rem)/1.05 var(--title); letter-spacing: -.05em; overflow-wrap: anywhere; }
-.unit { display: block; min-height: 44px; margin: .9rem 0 0 auto; font-size: .9375rem; color: var(--soft); }
-.q { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr) auto; align-items: baseline; gap: .4rem; padding: .42rem 0; font: 600 1.75rem/1.2 var(--title); letter-spacing: -.03em; } .q span { font-weight: 400; } .q em { font-style: normal; } .q.hard { color: var(--hard); }
-.loop { margin: .5rem -1rem; padding: .5rem 1rem; border-radius: 18px; background: color-mix(in srgb, var(--c, var(--easy)) 16%, var(--paper)); } .loop p { color: var(--soft); }
 .tell { margin-top: 1.1rem; font: 500 1.375rem/1.35 var(--title); }
 h3 { margin: 1.5rem 0 .2rem; font: 600 1.0625rem/1.4 var(--title); } .more { margin-top: 2.6rem; }
 .src { margin-top: 1.4rem; font-size: .8125rem; color: var(--soft); }
@@ -148,9 +145,7 @@ h3 { margin: 1.5rem 0 .2rem; font: 600 1.0625rem/1.4 var(--title); } .more { mar
 .pair { margin-top: 1.9rem; } .pair p { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; } .pair b { font: 600 1.375rem/1.3 var(--title); letter-spacing: -.02em; } .pair em { font: 500 1.0625rem var(--title); } .pair small { color: var(--soft); } .pair i { display: block; height: 6px; margin-top: .7rem; border-radius: 3px; background: linear-gradient(90deg, var(--easy) var(--f), color-mix(in srgb, var(--ink) 12%, var(--paper)) var(--f)); } .pair .old { --easy: var(--hard); } .pair .act { font-size: .875rem; color: var(--soft); } .pair .act button { min-height: 44px; } .pair .act span:first-child { margin-right: auto; } .pair.gone { margin-top: .7rem; color: var(--soft); } .pair.gone b { font-size: 1.0625rem; font-weight: 500; }
 #new-shoe { display: grid; grid-template-columns: 1fr 6rem auto; gap: 1rem; } #new-shoe input { width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: var(--ink); font: inherit; } #new-shoe button { font-weight: 600; }
 details summary { display: flex; justify-content: space-between; align-items: center; min-height: 52px; cursor: pointer; list-style: none; font: 500 1.25rem/1.3 var(--title); } summary::-webkit-details-marker { display: none; } summary::after { content: "+"; color: var(--soft); } [open] summary::after { content: "–"; } details .src { margin: .3rem 0 1rem; }
-.pick { display: block; min-height: 52px; padding: .7rem 0; font: 500 1.25rem/1.3 var(--title); } .pick small { font: 400 .9375rem "Inter", sans-serif; color: var(--soft); }
 .conv { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; margin-top: .6rem; text-align: center; } .conv button { height: 52px; text-align: center; font-size: 1.8rem; color: var(--hard); } .conv b { font: 600 2.4rem/1.1 var(--title); letter-spacing: -.04em; } .conv span { display: block; font-size: .875rem; color: var(--soft); }
-.dist { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.2rem; text-align: center; font-size: .875rem; color: var(--soft); } .dist input { width: 100%; border: 0; background: none; color: var(--ink); text-align: center; font: 600 2.4rem/1.2 var(--title); letter-spacing: -.04em; }
 
 .grid { display: grid; grid-template-columns: 1.5rem repeat(7, minmax(0, 1fr)); align-items: center; } .grid small { font-size: .6875rem; color: var(--soft); }
 .grid > :is(a, button, b) { justify-self: center; display: grid; place-items: center; width: 100%; max-width: 2.9rem; height: 2.75rem; border-radius: 12px; text-align: center; white-space: nowrap; font: 500 1.0625rem var(--title); font-variant-numeric: tabular-nums; color: var(--c, var(--soft)); } .grid i { width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 22%, var(--paper)); }
@@ -193,6 +188,13 @@ html { --m-steps: #566f93; --m-stride: #8c6685; --m-bounce: #4c7f83; --m-ground:
 .foot.few div { justify-content: flex-start; gap: 1.1rem; }
 .coached { margin-top: 1.2rem; font-size: .9375rem; line-height: 1.55; } .coached > p:first-child { margin-bottom: .5rem; } .coached summary { min-height: 44px; font-size: 1rem; } .coached details p { margin-bottom: .7rem; }
 
+/* Runs and pace */
+.views { display: flex; gap: 1.2rem; margin: .3rem 0 .3rem; } .views button { min-height: 48px; font: inherit; letter-spacing: inherit; color: color-mix(in srgb, var(--ink) 48%, var(--paper)); } .views [aria-pressed=true] { color: var(--ink); }
+.kinds-of a { display: flex; justify-content: space-between; align-items: center; gap: 1rem; height: clamp(50px, calc((100dvh - 276px) / 7), 68px); } .kinds-of b { display: block; font: 600 1.0625rem/1.4 var(--title); } .kinds-of small { font-size: .875rem; color: var(--soft); } .kinds-of i { display: flex; align-items: flex-end; gap: 1.5px; flex: none; width: min(216px, 62%); height: 60%; } .kinds-of u { min-width: 2px; border-radius: 1.5px; opacity: .42; } .kinds-of .walk { opacity: .28; }
+.pace-line { margin-top: .9rem; touch-action: pan-y; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .pace-line > * { pointer-events: none; } .both-ways { display: flex; justify-content: space-between; } .both-ways p + p { text-align: right; } .both-ways b { display: block; font: 600 3.1rem/1.15 var(--digits); letter-spacing: -.045em; font-variant-numeric: tabular-nums; } .both-ways span { font-size: .8125rem; color: var(--soft); }
+.pace-line svg { display: block; margin-top: 1rem; overflow: visible; } .pace-line text { font: 400 12px "Inter", sans-serif; fill: var(--soft); } .pace-line .own { font-size: 13px; font-weight: 500; } .pace-line .tick { stroke: color-mix(in srgb, var(--ink) 28%, var(--paper)); } .pace-line circle { fill: var(--ink); stroke: var(--paper); stroke-width: 3; }
+.takes { margin-top: 1.3rem; } .takes p, .miles { display: flex; justify-content: space-between; align-items: center; min-height: 38px; color: var(--soft); } .takes b { font: 600 1.0625rem var(--title); color: var(--ink); } .miles { min-height: 48px; margin-top: .6rem; } .miles input { field-sizing: content; width: 2.9rem; min-width: 1.2rem; max-width: 6rem; min-height: 44px; margin-right: .35rem; border: 0; border-radius: 0; background: none; color: var(--ink); font: 600 1.0625rem var(--title); } .miles label + span + label input { text-align: right; } @supports (field-sizing: content) { .miles input { width: auto; } }
+
 /* Sync and versions */
 .body { margin-top: .8rem; line-height: 1.6; color: var(--soft); } .body p + p { margin-top: .8rem; } .body a, .body .message { color: var(--ink); } .body a { text-decoration: underline 1px; text-underline-offset: .3em; }
 .opts { margin-top: 1rem; } .opt { display: block; width: 100%; min-height: 60px; padding: .65rem 0; } .opt b { display: block; font: 600 1.5rem/1.3 var(--title); letter-spacing: -.02em; color: var(--soft); } .opt small { font-size: .9375rem; color: var(--soft); } .opt[aria-pressed=true] b { color: var(--c); } .opts .chips { margin: .2rem 0 .6rem; }
@@ -207,6 +209,6 @@ html { --m-steps: #566f93; --m-stride: #8c6685; --m-bounce: #4c7f83; --m-ground:
 @media (prefers-reduced-motion: reduce) { .do::before { transition: none; } }
 
 /* The numbers that stand large, on every screen. Last, so that it wins over each one's own typeface. */
-:is(.huge, .goal b, .span .read b, .stats b, .conv b, .dist input, .big .num) { font-family: var(--digits); } .huge span { font-family: var(--title); }
+:is(.huge, .goal b, .span .read b, .stats b, .conv b, .big .num) { font-family: var(--digits); } .huge span { font-family: var(--title); }
 /* Its flat 4 reads as cut off when the strokes are thick, so the run's number and Wrapped's are set thinner. */
 [data-font=space] :is(.huge, .wrap-big.num) { font-weight: 400; } [data-font=space] .huge span { font-weight: 600; } .huge em { font-weight: 400; }

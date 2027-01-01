@@ -1,12 +1,12 @@
-// The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the guide, and settings with its pages.
+// The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.28.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.29.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
   const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), two = n => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
   const today = () => iso(new Date()), slept = min => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}`;
-  let from = "home", mill = false, secs = 0, kmh = 0, km = 10, spots = {}, looking = "", last = "", wrap = { key: "", i: 0 };
+  let from = "home", secs = 0, km = 10, kinds_ = "runs", spots = {}, looking = "", last = "", wrap = { key: "", i: 0 };
 
   // The plan, with paces from your own runs when it started from a guess
   const thePlan = () => { const t = Store.done(); return Plan.tune(Store.plan(), Store.runs(), r => (t[r.id] || t[r.day])?.feel || 0); };
@@ -232,7 +232,7 @@
   const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
   // The menu at the foot, in drawings. Each page says its own name, and the one you're on is marked.
   const MENU = ["plan", "timeline", "stats", "trends", "guide"];
-  const foot = on => `<nav class="foot" aria-label="pages"><div>${MENU.map(k => `<a href="#${k}" aria-label="${k}" title="${k}"${k === on ? ' aria-current="page"' : ""}>${drawn(k)}</a>`).join("")}</div></nav>`;
+  const foot = on => `<nav class="foot" aria-label="pages"><div>${MENU.map(k => `<a href="#${k}" aria-label="${k === "guide" ? "runs and pace" : k}" title="${k === "guide" ? "runs and pace" : k}"${k === on ? ' aria-current="page"' : ""}>${drawn(k)}</a>`).join("")}</div></nav>`;
   function start() {
     const on = Store.hasToken();
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">${on ? "Three questions, and your first run is waiting." : "Your plan and your runs live in a private GitHub repo of your own. Nobody else can see them."}</p><a class="do" href="${on ? "#new" : "#sync"}"><span>${on ? "make my plan" : "connect"}</span></a>${on ? "" : `<a class="sub twice" href="#new">start now, connect later</a>`}</section>`;
@@ -417,8 +417,6 @@
 
   // The guide with the pace you set for this run
   const guideFor = (x, plan) => Guide(x.pace ? { ...plan, paces: { ...plan.paces, [x.kind === "long" ? "easy" : x.kind]: x.pace, ...(x.kind === "long" && { slow: x.pace + 15 }) } } : plan);
-  const card = (kind, x, guide) => { const q = guide.kinds[kind].quick(x), row = ([a, b, o, m, h]) => `<div class="q${h ? " hard" : ""}"><b>${a}</b><span>${b}</span><em>${guide.guess ? "" : mill && !q.out ? m : o}</em></div>`;
-    return `${q.out || guide.guess ? "" : `<button class="unit" data-flip>${mill ? "kph, treadmill" : "min per km, outside"} ⇄</button>`}${q.rows.map(w => w.times ? `<div class="loop"><p>${w.times}</p>${w.rows.map(row).join("")}</div>` : row(w)).join("")}<p class="tell">${q.cue}</p>`; };
   const deep = (kind, x, guide) => { const k = guide.kinds[kind], p = (t, s) => `<h3>${t}</h3><p>${s}</p>`; return `<div class="more">${p("why", k.why)}${k.steps(x).map(([a, b, c]) => p(`${a}: ${b[0].toLowerCase() + b.slice(1)}`, c)).join("")}${Store.watch() ? p("on your watch", k.watch) : ""}${p("the trap", k.trap)}${p("before you go", k.before)}<p class="src">${k.from}</p></div>`; };
   const back = () => `<header class="top"><a href="#${from}">‹ ${from.startsWith("month-") ? month(from.slice(6) + "-15") : from}</a></header>`;
 
@@ -577,8 +575,8 @@
   }
   const titleOf = (x, plan) => x.kind === "race" ? `${esc(plan.race.name)}<span> ${plan.race.km} km</span>` : x.kind === "test" ? "10 km<span> test</span>" : `${x.reps ? `${x.reps[0]} × ${x.reps[1]} min` : x.min ? x.min + " min" : x.km + " km"}<span> ${x.kind}</span>`;
   // The run as a picture, and its steps in three or four lines. What repeats stands out.
-  function ahead(x, plan, guide, due) {
-    const q = guide.kinds[x.kind].quick(x), loops = q.rows.some(r => r.rows), l = guide.blocks(x.kind, x), usual = l.find(b => b.main)?.pace, calm = !hard(x.kind);
+  function ahead(x, plan, guide, due, as = x) {
+    const q = guide.kinds[x.kind].quick(as), loops = q.rows.some(r => r.rows), l = guide.blocks(x.kind, x), usual = l.find(b => b.main)?.pace, calm = !hard(x.kind) && x.kind !== "strides";
     const rows = q.rows.map(r => r.rows ? [r.rows.map(s => `${s[1]} ${s[0]}`).join(", "), r.times, 1] : [q.out && /^km/.test(r[0]) ? `${r[0]}: ${r[1]}` : `${r[1]} ${r[0]}`, r[2] && !guide.guess && (q.out || calm && r[2] !== usual) ? `at ${r[2]}` : "", q.out ? r[4] : !loops && r[1] === "jog"]);
     return Ran.planned(l, { up: calm && guide.ceiling, guess: guide.guess, how: how(x, plan), rows: rows.length + (due ? 4 : 0) }) + `<div class="ahead">${rows.map(([a, b, on]) => `<p${on ? ' class="on"' : ""}><span>${a}</span><span>${b}</span></p>`).join("")}</div>`;
   }
@@ -596,22 +594,38 @@
     ranScreen(d, run, key === id ? undefined : planned(d, key));
   }
 
+  // ---- Runs and pace: what each kind of run looks like, and a pace to slide. The address is still #guide. ----
+  const SAMPLE = { easy: { km: 5, week: 99 }, long: { km: 10, week: 99 }, tempo: { reps: [4, 3] }, intervals: { reps: [5, 3] }, strides: {}, test: {}, race: {} };
   function guidePage() {
     const plan = thePlan();
     if (!plan) return start();
-    const guide = Guide(plan);
-    if (!secs) { secs = plan.paces.easy; kmh = 3600 / secs; }
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">guide</h1><h2 class="month">pace</h2>
-      <div class="conv"><button data-sec="-5" aria-label="5 seconds faster">−</button><div><b>${pace(secs)}</b><span>min per km</span></div><button data-sec="5" aria-label="5 seconds slower">+</button></div>
-      <div class="conv"><button data-kmh="-.1" aria-label="slower">−</button><div><b>${kmh.toFixed(1)}</b><span>kph</span></div><button data-kmh=".1" aria-label="faster">+</button></div>
-      <div class="dist"><label><input id="km" inputmode="decimal" autocomplete="off" value="${km}">km</label><label><input id="mi" inputmode="decimal" autocomplete="off" value="${+(km / 1.609344).toFixed(2)}">miles</label></div>
-      <h2 class="month">runs</h2>${Object.entries(guide.kinds).map(([id, k]) => `<a class="pick" href="#kind-${id}">${id} <small>${k.line}</small></a>`).join("")}
-      <h2 class="month">questions</h2>${guide.notes.map(([q, a, f]) => `<details><summary>${q}</summary>${[a].flat().map(t => `<p>${t}</p>`).join("")}<p class="src">${f}</p></details>`).join("")}${foot("guide")}`;
+    const guide = Guide(plan), view = k => `<button data-view="${k}" aria-pressed="${k === kinds_}">${k}</button>`, tint = b => b.color ? `var(--${b.color})` : "var(--soft)";
+    const row = id => { const l = guide.blocks(id, SAMPLE[id]), main = l.find(b => b.main), much = main?.pace || (id === "strides" ? "20 sec" : ""); return `<a href="#kind-${id}"><span><b>${id}</b>${much ? `<small>${much}</small>` : ""}</span><i aria-hidden="true">${l.map(b => `<u style="flex:${b.min.toFixed(2)};height:${b.lift * 100}%;background:${tint(b)}"${b.walk ? ' class="walk"' : ""}></u>`).join("")}</i></a>`; };
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="heading views">${view("runs")}${view("pace")}</h1>${kinds_ === "runs" ? `<div class="kinds-of">${Object.keys(guide.kinds).map(row).join("")}</div>`
+      : `<div class="pace-line" role="slider" tabindex="0" aria-label="pace" aria-valuemin="0" aria-valuemax="100"></div><div class="takes"></div><div class="miles"><label><input id="km" inputmode="decimal" autocomplete="off" value="${km}">km</label><span>=</span><label><input id="mi" inputmode="decimal" autocomplete="off" value="${+(km / 1.609344).toFixed(2)}">miles</label></div>`}${foot("guide")}`;
+    if (kinds_ === "pace") { secs ||= plan.paces.easy; drawPace(); }
   }
-  function kindScreen(id) {
-    const plan = Store.plan(), guide = plan && Guide(plan), k = guide?.kinds[id];
+  // The line goes from slower than your easy pace to faster than your fastest, and your own paces stand on it
+  let paceOf = null;
+  function drawPace() {
+    const box = $(".pace-line"), plan = thePlan(), P = plan.paces, W = box.clientWidth, lo = Math.floor((Math.min(P.tempo, P.test, P.race) - 40) / 30) * 30, hi = Math.ceil((P.easy + 60) / 30) * 30, X = s => (hi - s) / (hi - lo) * W, y = 134, pc = s => (X(s) / W * 100).toFixed(1) + "%";
+    secs = Math.max(lo, Math.min(hi, secs)); paceOf = x => hi - Math.max(0, Math.min(1, x / W)) * (hi - lo);
+    let s = `<defs><linearGradient id="effort"><stop offset="${pc(P.easy)}" stop-color="var(--calm)"/><stop offset="${pc((P.easy + P.tempo) / 2)}" stop-color="var(--long)"/><stop offset="${pc(P.tempo)}" stop-color="var(--tough)"/></linearGradient></defs>`, used = [];
+    for (let q = hi; q >= lo; q -= 10) { s += `<path class="tick" d="M${X(q).toFixed(1)} ${y + 13}v${q % 60 ? 4 : 9}"/>`; if (q % 60 === 0) s += `<text x="${Math.max(13, Math.min(W - 13, X(q))).toFixed(1)}" y="${y + 38}" text-anchor="middle">${pace(q)}</text>`; }
+    if (!plan.guess) for (const [n, q, c] of [["easy", P.easy, "calm"], ["tempo", P.tempo, "tough"], ["race", P.race, "tough"]]) if (q && !used.some(u => Math.abs(u - X(q)) < 40)) { used.push(X(q)); s += `<text class="own" x="${X(q).toFixed(1)}" y="${y - 19}" text-anchor="middle" style="fill:color-mix(in srgb, var(--${c}) 65%, var(--ink))">${n}</text><path d="M${X(q).toFixed(1)} ${y - 13}v6" style="stroke:var(--${c});opacity:.6"/>`; }
+    box.innerHTML = `<div class="both-ways"><p><b>${pace(secs)}</b><span>per km</span></p><p><b>${kph(secs)}</b><span>kph on a treadmill</span></p></div><svg width="${W}" height="${y + 44 - 84}" viewBox="0 84 ${W} ${y + 44 - 84}" aria-hidden="true">${s}<rect x="0" y="${y}" width="${W}" height="6" rx="3" fill="url(#effort)" opacity=".5"/><circle cx="${X(secs).toFixed(1)}" cy="${y + 3}" r="11"/></svg>`;
+    box.setAttribute("aria-valuenow", Math.round(X(secs) / W * 100)); box.setAttribute("aria-valuetext", `${pace(secs)} per km, ${kph(secs)} kph`);
+    const long = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+    $(".takes").innerHTML = [["5 km", 5], ["10 km", 10], ["half marathon", 21.0975], ["marathon", 42.195]].map(([t, k]) => `<p><span>${t}</span><b>${long(secs * k)}</b></p>`).join("");
+  }
+  const toPace = s => { s = Math.round(s / 5) * 5; if (s !== secs) { secs = s; drawPace(); } };
+  app.addEventListener("pointerdown", e => { const box = e.target.closest(".pace-line"); if (!box || !e.target.closest("svg, .pace-line")) return; const pick = e => toPace(paceOf(e.clientX - box.getBoundingClientRect().left)), stop = () => { box.onpointermove = null; }; pick(e); box.setPointerCapture?.(e.pointerId); box.onpointermove = pick; box.onpointerup = box.onpointercancel = stop; });
+  app.addEventListener("keydown", e => { const by = { ArrowRight: -5, ArrowUp: -5, ArrowLeft: 5, ArrowDown: 5 }[e.key]; if (by && e.target.matches(".pace-line")) { e.preventDefault(); toPace(secs + by); } });
+  function kindScreen(id, whole) {
+    const plan = thePlan(), guide = plan && Guide(plan), k = guide?.kinds[id];
     if (!k) return location.replace("#guide");
-    app.innerHTML = `<header class="top"><a href="#guide">‹ guide</a></header><h1 class="big">${id}</h1><p class="sub">${k.line}${k.not ? ", not in the plan" : ""}</p><div class="${tone({ kind: k.not ? "tempo" : id })}">${card(id, null, guide)}${deep(id, null, guide)}</div>`;
+    const q = k.quick(null), top = (to, t) => `<header class="top"><a href="#${to}">‹ ${t}</a></header><h1 class="heading">${id}</h1><p class="sub">${k.line}${k.not ? ", not in the plan" : ""}</p>`;
+    app.innerHTML = whole === true ? top("kind-" + id, id) + deep(id, null, guide) : `${top("guide", "runs")}${ahead({ ...SAMPLE[id], kind: id }, plan, guide, false, null)}<a class="cue" href="#how-${id}">${q.cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " ")} <span>›</span></a>`;
   }
 
   // ---- A run typed in: km and time, for a day, or for one typed in before ----
@@ -732,7 +746,7 @@
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
     if (keep !== true) { trouble = ""; revising = false; panel = null; editing = draft = weighing = null; sure = ""; }
-    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs|yours|coach|why)-(.+)$/) || [], y = scrollY;
+    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs|yours|coach|why|how)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || hash === "stats" || kind === "month") from = hash;
     // A run opens at its top, but coming back from a page of its own you are where you left
     if (/^(run|log)$/.test(kind) && !/^(graphs|yours|coach|why)-/.test(last) && keep !== true) delete spots[hash];
@@ -741,9 +755,10 @@
     if (keep !== true) yearOn.key = "";   // a year always opens on its totals
     // The plan too, with the week that you had open
     if (hash === "plan" && !/^(run|log|event)-|^plans$/.test(last) && keep !== true) { delete spots[hash]; openWeek = ""; }
+    if (hash === "guide" && !last.startsWith("kind-") && keep !== true) kinds_ = "runs";
     last = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen, why: whyScreen })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, plans: plansScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen, why: whyScreen, how: id => kindScreen(id, true) })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, plans: plansScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (hash === "timeline" ? todayAt() : 0));
     sayYear();
@@ -805,11 +820,9 @@
     else if ("weigh" in s) { weighing = weighAt(today()); route(true); if (!weighing.kg) $("#kg-now").focus({ preventScroll: true }); }
     else if (s.kg) { const v = num($("#kg-now").value); if (!(v > 0)) return $("#kg-now").focus(); $("#kg-now").value = weighing.kg = (Math.round(v * 10 + Number(s.kg) * 10) / 10).toFixed(1); $(".warn").textContent = ""; }
     else if (s.unweigh) { Store.weigh(s.unweigh, null); weighing = null; route(true); }
-    else if ("flip" in s) { mill = !mill; route(true); }
     else if (s.by) { if (/distance|time/.test(s.by)) yearOf = s.by; else yearBy = s.by; try { localStorage.setItem(YEAR, `${yearBy} ${yearOf}`); } catch (e) {} route(true); $(`[data-by=${s.by}]`).focus({ preventScroll: true }); }
     else if (s.step) { wrap.i += Number(s.step); wrapped(wrap.key); app.querySelector(`[data-step="${s.step}"]:not(:disabled), .wrap-nav a`)?.focus({ preventScroll: true }); }
-    else if (s.sec) { secs = Math.max(150, Math.min(1200, secs + Number(s.sec))); kmh = 3600 / secs; route(true); }
-    else if (s.kmh) { kmh = Math.max(3, Math.min(24, Math.round(kmh * 10) / 10 + Number(s.kmh))); secs = Math.round(3600 / kmh); route(true); }
+    else if (s.view) { kinds_ = s.view; guidePage(); $(`[data-view=${kinds_}]`).focus({ preventScroll: true }); }
   });
   const num = v => parseFloat(String(v).replace(",", "."));
   // A pace or a time is typed as digits, 630, and the colon comes by itself: 6:30. It runs before the fields that follow each other.

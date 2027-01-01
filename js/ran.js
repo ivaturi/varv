@@ -92,7 +92,7 @@ const Ran = (() => {
     planned(c, W, i) {
       const on = c.bars[i], now = on || c.main, X = m => m / c.km * W, low = 30 + c.h, mid = on && X((on.from + on.to) / 2), step = [5, 10, 20, 30, 60].find(s => c.km / s < 6) || 60, marks = [];
       for (let m = step; X(m) < W - 42; m += step) marks.push(word(X(m), low + 18, marks.length ? m : m + " min", { to: "middle" }));
-      const top = c.guess ? `<tspan>${c.how}</tspan>` : `${now.pace || !now.kph ? `<tspan class="strong">${now.pace || "–"}</tspan><tspan dx="5">pace</tspan>` : ""}${now.kph ? `<tspan dx="${now.pace ? 12 : 0}" class="strong">${now.kph}</tspan><tspan dx="5">kph</tspan>` : ""}`, half = on && on.name.length * 3.9;
+      const top = c.guess ? `<tspan>${c.how}</tspan>` : !now.pace && !now.kph ? "<tspan>by feel</tspan>" : `${now.pace || !now.kph ? `<tspan class="strong">${now.pace || "–"}</tspan><tspan dx="5">pace</tspan>` : ""}${now.kph ? `<tspan dx="${now.pace ? 12 : 0}" class="strong">${now.kph}</tspan><tspan dx="5">kph</tspan>` : ""}`, half = on && on.name.length * 3.9;
       return [low + 24, `<text x="0" y="12">${top}</text>${c.up ? `<text x="${W}" y="12" text-anchor="end">heart up to<tspan dx="5" class="strong">${c.up}</tspan></text>` : ""}
         ${c.bars.map(b => bar(X(b.from), X(b.to), low - b.lift * c.h, low, `fill:${b.color ? `var(--${b.color})` : SOFT};opacity:${on ? b === on ? 1 : .2 : b.walk ? .28 : .5}`)).join("")}
         ${on ? finger(mid, 22, low) + word(Math.max(half, Math.min(W - half, mid)), low + 18, on.name, { to: "middle", color: INK, bold: true }) : marks.join("") + word(W, low + 18, Math.round(c.km), { to: "end" })}`];
