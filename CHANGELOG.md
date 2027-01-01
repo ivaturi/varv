@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.17.0 · Weight (2027-01-01)
+
+What we're testing: whether weighing in on run days becomes a habit, and whether an average is calmer to read than a number a day.
+
+**What's new for you**
+- Trends has a graph of your weight. The big number is the average of the last four weeks, and each dot is a weigh-in.
+- Log a weight in trends: it starts at your last one, so it takes a tap or two. You can pick an earlier day, or take one back.
+- After a run, home offers "log weight" until the day has one. It starts once you've logged your first.
+- Weigh-ins in Garmin Connect come in by themselves. What you type goes before Garmin's.
+- Your weight stays in your private repo and on your device. The coach never gets it.
+
+Known gaps: kg only. A weigh-in from Garmin can't be removed in Varv, only replaced. Garmin Connect is checked a few times a day and after "done", so a weigh-in can take a while to show.
+
+## 0.16.0 · A line before the run (2027-01-01)
+
+What we're testing: whether a good line makes the next run something to look forward to.
+
+**What's new for you**
+- Home shows a quote at the foot until you finish the run, and a new one for each run.
+- There are 46: Tolkien, Kipling, Thoreau, Karin Boye, Eric Thomas and more.
+- With the typeface space, big numbers on every screen are in a clearer one, as in Wrapped. The run's number on home and the big ones in wrapped are also thinner, so a 4 looks less cut off at the top.
+
+Known gaps: after the last quote they start over. If the plan moves, a quote can come back sooner.
+
 ## 0.15.0 · What it was like (2026-12-31)
 
 What we're testing: whether a new comparison each time makes the next wrapped worth opening.
