@@ -215,14 +215,16 @@
       const { day, x, run, e } = y, up = rows[n - 1], next = rows[n + 1], first = !up || months(up) !== months(y), same = up?.day === day, [date, mon] = dm(day).split(" ");
       // A month without a run or an event is only a longer stretch of line
       const gap = next ? Math.min(3, Math.max(0, months(y) - months(next) - 1)) * (day > now ? 0 : 2.1) + (day <= now && !y.today && months(next) !== months(y) ? 1.25 : 0) : 0;
-      const when = `<span class="date"><b>${first ? mon : ""}</b><em>${same ? "" : date}</em></span>`, li = (is, inside) => `${up && up.day !== now && up.day.slice(0, 4) !== day.slice(0, 4) ? `<li class="year">${day.slice(0, 4)}</li>` : ""}<li class="${is}${day === now ? " now" : ""}" style="--gap:${gap}rem${is === "ran" ? `;--w:${Math.min(20, kmOf(y) * .6).toFixed(1)}px` : ""}">${inside}</li>`;
+      const when = `<span class="date"><b>${first ? mon : ""}</b><em>${same ? "" : date}</em></span>`, li = (is, inside) => `${up && up.day !== now && up.day.slice(0, 4) !== day.slice(0, 4) ? `<li class="year">${day.slice(0, 4)}</li>` : ""}<li class="${is}${day === now ? " now" : ""}" data-year="${day.slice(0, 4)}" style="--gap:${gap}rem${is === "ran" ? `;--w:${Math.min(20, kmOf(y) * .6).toFixed(1)}px` : ""}">${inside}</li>`;
       if (y.today) return li("here", `<div>${when}<i></i><strong>today</strong></div>`);
       if (e) return li(e.status === "in" ? "in" : "maybe", `<a href="#event-${esc(e.id)}">${when}<i></i><strong class="name">${esc(e.name)}</strong><small>${e.day < now ? "connect your run" : until(e.day)}</small></a>`);
       const name = run?.name || (x && ["race", "test"].includes(x.kind) ? nameOf(x, plan) : ""), far = `${+kmOf(y).toFixed(1)} km`, kind = name ? "" : x ? x.kind : Plan.kindOf(d.ticks[d.key(run)]?.note ?? run.words);
       return li("ran", `<a href="#${x ? "run-" + day : "log-" + esc(run.id)}">${when}<svg viewBox="-1 -40 2 80" preserveAspectRatio="none" aria-hidden="true"><path d="${SWELL}"/></svg>${name ? `<strong class="name">${esc(name)}</strong>` : `<strong>${far}${kind ? ` <span>${kind}</span>` : ""}</strong>`}<small>${[name && far, ...(run ? [clock(run.s), pace(run.s / run.km) + " /km"] : ["done"])].filter(Boolean).join(", ")}</small></a>`);
     };
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="named-event"><h1 class="heading">timeline</h1><a class="pencil" href="#event-new" aria-label="add an event">${drawn("plus")}</a></div><ol class="log">${rows.map(row).join("")}</ol>${done.length ? "" : `<p class="sub">Your runs gather here, one by one.</p>`}${foot("timeline")}`;
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a><span class="in-year" aria-hidden="true"></span></header><div class="named-event"><h1 class="heading">timeline</h1><a class="pencil" href="#event-new" aria-label="add an event">${drawn("plus")}</a></div><ol class="log">${rows.map(row).join("")}</ol>${done.length ? "" : `<p class="sub">Your runs gather here, one by one.</p>`}${foot("timeline")}`;
   }
+  // The year of the rows you're looking at, in the top line once the title has scrolled away
+  const sayYear = () => { const say = $(".in-year"); if (!say) return; const edge = say.parentNode.getBoundingClientRect().bottom, rows = [...app.querySelectorAll(".log [data-year]")], row = rows.find(r => r.getBoundingClientRect().bottom > edge + 16) || rows.at(-1); say.classList.toggle("on", $(".heading").getBoundingClientRect().bottom < edge); if (say.textContent !== row.dataset.year) say.textContent = row.dataset.year; };
   // Stats open on the year you're in, or the latest one with a run
   function stats() {
     const d = all();
@@ -710,6 +712,7 @@
     if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: graphScreen })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (/^(timeline|plan)$/.test(hash) ? todayAt() : 0));
+    sayYear();
   }
   // After "done": GitHub's job asks Garmin, which takes a minute or two.
   let round = 0;
@@ -727,7 +730,7 @@
   // Redraws without a word, but not a screen you may be typing or reading in.
   const quietly = () => { if (!/^(tell|shoe-|tread-|ev-|pl-|kg-)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|stats|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
-  addEventListener("scroll", () => { if (/^#(timeline|plan$|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; }, { passive: true });
+  addEventListener("scroll", () => { if (/^#(timeline|plan$|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; sayYear(); }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
   app.addEventListener("click", e => {
     if (e.target.closest("[data-shut]")) { editing = draft = weighing = null; return route(true); }
