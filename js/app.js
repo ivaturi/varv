@@ -605,14 +605,16 @@
       : `<div class="pace-line" role="slider" tabindex="0" aria-label="pace" aria-valuemin="0" aria-valuemax="100"></div><div class="takes"></div><div class="miles"><label><input id="km" inputmode="decimal" autocomplete="off" value="${km}">km</label><span>=</span><label><input id="mi" inputmode="decimal" autocomplete="off" value="${+(km / 1.609344).toFixed(2)}">miles</label></div>`}${foot("guide")}`;
     if (kinds_ === "pace") { secs ||= plan.paces.easy; drawPace(); }
   }
-  // The line goes from slower than your easy pace to faster than your fastest, and your own paces stand on it
+  // The line goes from slower than your easy pace to 3:00, and your own paces stand on it
   let paceOf = null;
   function drawPace() {
-    const box = $(".pace-line"), plan = thePlan(), P = plan.paces, W = box.clientWidth, lo = Math.floor((Math.min(P.tempo, P.test, P.race) - 40) / 30) * 30, hi = Math.ceil((P.easy + 60) / 30) * 30, X = s => (hi - s) / (hi - lo) * W, y = 134, pc = s => (X(s) / W * 100).toFixed(1) + "%";
+    const box = $(".pace-line"), plan = thePlan(), P = plan.paces, W = box.clientWidth, lo = 180, hi = Math.ceil((P.easy + 60) / 30) * 30, X = s => (hi - s) / (hi - lo) * W, y = 134, pc = s => (X(s) / W * 100).toFixed(1) + "%";
     secs = Math.max(lo, Math.min(hi, secs)); paceOf = x => hi - Math.max(0, Math.min(1, x / W)) * (hi - lo);
-    let s = `<defs><linearGradient id="effort"><stop offset="${pc(P.easy)}" stop-color="var(--calm)"/><stop offset="${pc((P.easy + P.tempo) / 2)}" stop-color="var(--long)"/><stop offset="${pc(P.tempo)}" stop-color="var(--tough)"/></linearGradient></defs>`, used = [];
+    let s = `<defs><linearGradient id="effort"><stop offset="${pc(P.easy)}" stop-color="var(--calm)"/><stop offset="${pc((P.easy + P.tempo) / 2)}" stop-color="var(--long)"/><stop offset="${pc(P.tempo)}" stop-color="var(--tough)"/></linearGradient></defs>`;
     for (let q = hi; q >= lo; q -= 10) { s += `<path class="tick" d="M${X(q).toFixed(1)} ${y + 13}v${q % 60 ? 4 : 9}"/>`; if (q % 60 === 0) s += `<text x="${Math.max(13, Math.min(W - 13, X(q))).toFixed(1)}" y="${y + 38}" text-anchor="middle">${pace(q)}</text>`; }
-    if (!plan.guess) for (const [n, q, c] of [["easy", P.easy, "calm"], ["tempo", P.tempo, "tough"], ["race", P.race, "tough"]]) if (q && !used.some(u => Math.abs(u - X(q)) < 40)) { used.push(X(q)); s += `<text class="own" x="${X(q).toFixed(1)}" y="${y - 19}" text-anchor="middle" style="fill:color-mix(in srgb, var(--${c}) 65%, var(--ink))">${n}</text><path d="M${X(q).toFixed(1)} ${y - 13}v6" style="stroke:var(--${c});opacity:.6"/>`; }
+    // Two names that stand close lean away from each other, and one right beside another goes
+    const own = plan.guess ? [] : [["easy", P.easy, "calm"], ["tempo", P.tempo, "tough"], ["race", P.race, "tough"]].filter(([, q]) => q).sort((a, b) => b[1] - a[1]).filter(([, q], i, l) => !i || X(q) - X(l[i - 1][1]) > 14), near = i => own[i] && own[i + 1] && X(own[i + 1][1]) - X(own[i][1]) < 42;
+    own.forEach(([n, q, c], i) => { const lean = near(i) ? "end" : near(i - 1) ? "start" : "middle"; s += `<text class="own" x="${(X(q) + { end: 6, start: -6, middle: 0 }[lean]).toFixed(1)}" y="${y - 19}" text-anchor="${lean}" style="fill:color-mix(in srgb, var(--${c}) 65%, var(--ink))">${n}</text><path d="M${X(q).toFixed(1)} ${y - 13}v6" style="stroke:var(--${c});opacity:.6"/>`; });
     box.innerHTML = `<div class="both-ways"><p><b>${pace(secs)}</b><span>per km</span></p><p><b>${kph(secs)}</b><span>kph on a treadmill</span></p></div><svg width="${W}" height="${y + 44 - 84}" viewBox="0 84 ${W} ${y + 44 - 84}" aria-hidden="true">${s}<rect x="0" y="${y}" width="${W}" height="6" rx="3" fill="url(#effort)" opacity=".5"/><circle cx="${X(secs).toFixed(1)}" cy="${y + 3}" r="11"/></svg>`;
     box.setAttribute("aria-valuenow", Math.round(X(secs) / W * 100)); box.setAttribute("aria-valuetext", `${pace(secs)} per km, ${kph(secs)} kph`);
     const long = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };

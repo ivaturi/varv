@@ -10,7 +10,7 @@ What we're testing: whether a picture says what a kind of run is, and whether sl
 - Pace is a line you slide along. It gives the treadmill speed and how long 5 km, 10 km, a half and a whole marathon take, with your own paces marked on it.
 - The list of questions is gone.
 
-Known gaps: the line goes from a minute slower than your easy pace to a little faster than your race pace, not further.
+Known gaps: the line goes from a minute slower than your easy pace to 3:00 per km, not further.
 
 ## 0.28.0 · The plan in one graph (2027-01-01)
 
