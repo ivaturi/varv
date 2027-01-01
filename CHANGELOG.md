@@ -7,10 +7,11 @@ What we're testing: whether one line through time shows at a glance what's behin
 **What's new for you**
 - Events are one line through time, from the first at the top to the last at the bottom, with today marked on it.
 - A ring is an event you're interested in, a dot is one you've signed up for, and a tick is one you've run, with your time.
+- Every event ahead shows the days left.
 - The further apart two events are, the longer the line between them.
 - A long line opens at today. Scroll up for what you've run, and down for what's ahead.
 
-Known gaps: targets and the days left aren't on the line any more. Tap an event to see them.
+Known gaps: targets aren't on the line any more. Tap an event to see its target.
 
 ## 0.17.1 · A runner (2027-01-01)
 
