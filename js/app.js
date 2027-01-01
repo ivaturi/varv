@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the guide, and settings with its pages.
 (() => {
-  const VERSION = "0.27.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.28.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -34,43 +34,84 @@
   // What the coach said to do on this run, after the one before
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
 
-  // ---- Plan: one line through time, like the events, with a row for each week. A tap opens a week: a date is a run or none, and a number is that run. ----
+  // ---- Plan: a bar for each week, stacked by how hard its runs are, and the days of the week you pick under it. A finger on the graph picks a week, and a tap on a day is a run or the way to one. ----
   let openWeek = "", editing = null;
   const weekday = day => (at(day).getDay() + 6) % 7, mondayOf = day => plus(day, -weekday(day)), DAYS = "mtwtfss";
   // What a week is made of. In the weeks that the plan can still shape, it spreads the runs over the days you pick. In any other week, before, after or the race's own, each day is on its own.
   function shape(d) {
-    const { plan, now, days, done, own } = d, stop = plan.race?.day || days.filter(x => !x.after).at(-1).day, this_ = mondayOf(now), under = Plan.days(plan, done, now, { ...own, runs: {} });
+    const { plan, now, days, done, own } = d, stop = plan.race?.day || days.filter(x => !x.after && x.week).at(-1)?.day || "", this_ = mondayOf(now), under = Plan.days(plan, done, now, { ...own, runs: {} });
     const inWeek = (l, m) => l.filter(x => x.day >= m && x.day <= plus(m, 6)), on = l => [...new Set(l.map(x => weekday(x.day)))].sort((a, z) => a - z);
-    const shaped = m => m > this_ && m >= plan.start && m <= mondayOf(stop) && !(plan.race && m === mondayOf(stop));
+    const shaped = m => stop > "" && m > this_ && m >= plan.start && m <= mondayOf(stop) && !(plan.race && m === mondayOf(stop));
     return { stop, this_, under, shaped, on: m => on(inWeek(days, m)), picked: m => own.weeks[m] && !own.weeks[m].none ? own.weeks[m].days : on(inWeek(under, m)) };
   }
+  let weeks_ = null; // what the graph shows: each week with its days, and how to redraw it
+  const inked = (x, y, t, o = {}) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"${o.a ? ` text-anchor="${o.a}"` : ""}${o.c ? ` class="${o.c}"` : ""}>${esc(t)}</text>`;
   function planScreen() {
     const d = all();
     if (!d) return start();
-    const { plan, now, days, done } = d, w = shape(d), { this_ } = w, runs = Store.runs(), evs = Store.events(), at_ = Object.fromEntries(days.map(x => [x.day, x])), b = Store.first();
-    // From the plan's first week to your last event, and always some empty weeks after the plan
-    const first = [mondayOf(days[0]?.day || now), this_].sort()[0], end = [plus(mondayOf(w.stop), 56), plus(this_, 56), mondayOf(evs.at(-1)?.day || now), mondayOf(days.at(-1)?.day || now)].sort().at(-1), mondays = [];
-    for (let m = first; m <= end; m = plus(m, 7)) mondays.push(m);
+    const { plan, now, days, done } = d, w = shape(d), { this_ } = w, runs = Store.runs(), evs = Store.events(), at_ = Object.fromEntries(days.map(x => [x.day, x]));
     const info = day => {
-      const x = at_[day], run = done[day]?.run, extra = !x && runs.find(r => r.day === day), ev = !x && !extra && day >= now && evs.find(e => e.day === day && e.status === "in"), ran = !!(done[day] || extra);
-      return { x, ran, fixed: ran || !!ev || day < now || x?.kind === "race", cls: (ev ? "k-hard" : x || extra ? tone(x || {}) : "") + (ran ? " got" : x && day < now ? " gone" : ""), href: x ? "#run-" + day : extra ? "#log-" + extra.id : ev ? "#event-" + ev.id : "", text: x ? run ? +run.km.toFixed(1) : x.reps ? x.reps.join("×") : x.min ? x.min + "′" : x.km : extra ? +extra.km.toFixed(1) : ev ? ev.km : "", what: x ? nameOf(x, plan) : extra ? "a run" : ev ? ev.name : "" };
+      const x = at_[day], run = done[day]?.run, extra = !x && runs.filter(r => r.day === day).sort((a, b) => b.km - a.km)[0], ev = !x && !extra && day >= now && evs.find(e => e.day === day && e.status === "in"), ran = !!(done[day] || extra), had = run || extra;
+      return { day, x, ran, fixed: ran || !!ev || day < now || x?.kind === "race", cls: (ev ? "k-hard" : x || extra ? tone(x || {}) : "") + (ran ? " got" : x && day < now ? " gone" : ""), href: x ? "#run-" + day : extra ? "#log-" + extra.id : ev ? "#event-" + ev.id : "",
+        text: had ? +had.km.toFixed(1) : x ? x.reps ? x.reps.join("×") : x.min || x.km : ev ? ev.km : "", unit: !had && (x?.reps || x?.min) ? "min" : "km", what: x ? nameOf(x, plan) : extra ? "a run" : ev ? ev.name : "", km: had ? had.km : x && (ran || day >= now) ? x.km : 0, part: !x || x.kind === "easy" ? "easy" : x.kind === "long" ? "long" : "hard" };
     };
-    const row = m => {
-      const l = Array.from({ length: 7 }, (_, i) => ({ day: plus(m, i), ...info(plus(m, i)) })), past = m < this_, full = l.some(c => c.text), here = evs.filter(e => e.day >= m && e.day <= plus(m, 6)), open = openWeek === m;
-      const is = past ? l.some(c => c.ran) ? "done" : "none" : here.length ? here.some(e => e.status === "in") ? "in" : "maybe" : m === this_ ? "dash" : full ? "full" : "none", names = here.length ? `<small>${here.map(e => `${esc(e.name)}, ${short(e.day)}`).join("<br>")}</small>` : "";
-      const label = `<span>${m === this_ ? "now" : dm(m)}</span><i></i>`, said = `week ${Plan.week(m)}, from ${dm(m)}: ${l.filter(c => c.what).map(c => `${say(c.day, { weekday: "long" })} ${c.what}`).join(", ") || "nothing planned"}`;
-      const cls = `${is}${past ? " past" : ""}${m === this_ ? " now" : ""}${open ? " open" : ""}`;
-      if (past && !full) return `<li class="${cls}"><div class="line">${label}${names}</div></li>`;
-      const head = `<button class="line" data-week="${m}" aria-expanded="${open}" aria-label="${esc(said)}">${label}${open ? `<em>week ${Plan.week(m)}</em>` : `<div class="seven">${l.map(c => `<b class="${c.cls}">${c.text}</b>`).join("")}</div>`}${names}</button>`;
-      if (!open) return `<li class="${cls}">${head}</li>`;
-      const shaped = w.shaped(m), on = w.on(m), later = shaped && on.length && mondays.some(k => k > m && w.shaped(k) && w.picked(k).join() !== on.join());
-      return `<li class="${cls}">${head}<div class="inside"><div class="seven which">${l.map(c => c.fixed ? `<b${c.day === now ? ' class="today"' : ""}>${at(c.day).getDate()}</b>` : `<button data-on="${c.day}" aria-pressed="${!!c.x}" aria-label="${wd(c.day)} ${dm(c.day)}">${at(c.day).getDate()}</button>`).join("")}</div>
-        <div class="seven">${l.map(c => !c.text ? "<b></b>" : c.fixed ? `<a class="${c.cls}" href="${esc(c.href)}" aria-label="${esc(`${wd(c.day)}, ${c.what}`)}">${c.text}</a>` : `<button class="${c.cls}${editing === c.day ? " sel" : ""}" data-edit="${c.day}" aria-label="${esc(`change ${wd(c.day)}, ${c.what}`)}">${c.text}</button>`).join("")}</div>
-        ${shaped && on.length ? `<p class="sub">${counsel(on.length, d)}</p>` : ""}${later ? `<button class="quiet" data-onward="${m}">use these days from here on</button>` : ""}</div></li>`;
+    // From the plan's first week to your last event, and always some empty weeks after the plan. Of a long plan behind you the last eight weeks stay.
+    const first = [[mondayOf(days[0]?.day || now), this_].sort()[0], plus(this_, -56)].sort()[1], end = [[w.stop && plus(mondayOf(w.stop), 56), plus(this_, 84), mondayOf(evs.at(-1)?.day || now), mondayOf(days.at(-1)?.day || now)].sort().at(-1), plus(first, 7 * 77)].sort()[0], list = [];
+    for (let m = first; m <= end; m = plus(m, 7)) { const l = Array.from({ length: 7 }, (_, i) => info(plus(m, i))), sum = k => l.reduce((a, c) => a + (c.part === k ? c.km : 0), 0); list.push({ m, l, parts: ["easy", "hard", "long"].map(k => [k, sum(k)]).filter(q => q[1]), sum: l.reduce((a, c) => a + c.km, 0), evs: evs.filter(e => e.day >= m && e.day <= plus(m, 6)) }); }
+    if (!list.some(x => x.m === openWeek)) openWeek = this_;
+    weeks_ = { d, w, list, i: list.findIndex(x => x.m === openWeek) };
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="plan-head"><h1 class="heading">plan</h1><a href="#plans">my plans</a></div>
+      <div class="plan-graph" role="slider" tabindex="0" aria-label="week" aria-valuemin="0" aria-valuemax="${list.length - 1}"></div><div class="plan-week"></div>${editing && at_[editing]?.kind !== "race" ? sheet(editing, at_[editing], d) : foot("plan")}`;
+    drawWeek();
+  }
+  function drawWeek() {
+    const { d, w, list, i } = weeks_, { plan, now } = d, on = list[i], box = $(".plan-graph"), W = box.clientWidth, H = Math.max(84, Math.min(160, innerHeight - 560)), x0 = 41, step = (W - x0) / list.length, bw = Math.max(1.5, Math.min(step * .74, 22)), base = 46 + H, mid = k => x0 + step * (k + .5), name = m => month(plus(m, 6)).slice(0, 3);
+    const most = Math.max(10, ...list.map(x => x.sum)), top = most * 1.08, rung = most <= 12 ? 5 : most <= 40 ? 10 : most <= 90 ? 20 : 50, Y = v => base - v / top * H;
+    // Only the top of a bar is round
+    const bar = (x, y, h, k, o, up) => { const r = up ? Math.min(3, h / 2, bw / 2) : 0; return `<path class="p-${k}" style="opacity:${o}" d="M${x.toFixed(2)} ${(y + r).toFixed(2)}q0 ${-r} ${r} ${-r}h${(bw - 2 * r).toFixed(2)}q${r} 0 ${r} ${r}V${(y + h).toFixed(2)}h${-bw.toFixed(2)}Z"/>`; };
+    let s = inked(0, 12, "km a week") + `<text x="${W}" y="12" text-anchor="end" class="kinds-key"><tspan class="p-easy">easy</tspan><tspan dx="10" class="p-long">long</tspan><tspan dx="10" class="p-hard">hard</tspan></text>`, last = "", free = 0;
+    for (let v = rung; v <= top; v += rung) s += inked(0, Y(v) + 4, v) + `<path class="rule" d="M${x0} ${Y(v).toFixed(1)}H${W}"/>`;
+    s += inked(0, base + 18, "week");
+    list.forEach((x, k) => {
+      let y = base; x.parts.forEach(([kind, v], z) => { const h = v / top * H; s += bar(mid(k) - bw / 2, y - h, h, kind, k === i ? .95 : x.m < w.this_ ? .28 : .42, z === x.parts.length - 1); y -= h; });
+      if (!x.sum) s += `<rect class="none" x="${(mid(k) - bw / 2).toFixed(2)}" y="${base - 2.5}" width="${bw.toFixed(2)}" height="2.5" rx="1.25"${k === i ? ' style="opacity:.8"' : ""}/>`;
+      const no = Plan.week(x.m), far = Math.abs(k - i) * step; if (k === i || no % (step < 5.5 ? 10 : 5) === 0 && far > 19) s += inked(Math.min(mid(k), W - 7), base + 18, no, { a: "middle", c: k === i ? "on" : "" });
+      // A month's name where there's room for it
+      const mon = name(x.m), at0 = Math.min(mid(k) - bw / 2, W - 22); if (mon !== last) { if (at0 >= free) { s += inked(at0, base + 36, mon, { c: mon === name(on.m) && Math.abs(k - i) < 6 ? "on" : "" }); free = at0 + 27; } last = mon; }
+      for (const e of x.evs) if (e.day >= now && !x.l.some(c => c.x && c.day === e.day)) s += `<circle class="${e.status === "in" ? "in" : ""}" cx="${mid(k).toFixed(1)}" cy="${base - 6}" r="3.5"/>`;
+    });
+    // The race has its name, or else the next event you signed up for. It makes way for the number of the week you picked.
+    const goal = plan.race && plan.race.day >= now ? plan.race : Store.events().find(e => e.status === "in" && e.day >= now), g = goal ? list.findIndex(x => goal.day >= x.m && goal.day <= plus(x.m, 6)) : -1, ySum = Y(Math.max(...list.filter((_, k) => Math.abs(k - i) * step < 9 + step / 2).map(x => x.sum))) - 9;
+    if (g >= 0) { const t = goal.name.length > 26 ? goal.name.slice(0, 25) + "…" : goal.name, half = t.length * 3.3 + 2, x = Math.max(x0 + half, Math.min(W - half, mid(g))), tall = Math.max(...list.filter((_, k) => Math.abs(mid(k) - x) < half + bw / 2).map(x => x.sum)), y0 = tall ? Math.min(Y(tall) - 9, base - 18) : base - 18, near = on.sum && Math.abs(mid(i) - x) < half + 12 && Math.abs(ySum - y0) < 16; s += inked(x, near ? ySum - 16 : y0, t, { a: "middle", c: "name" }); }
+    if (on.sum) s += inked(mid(i), ySum, on.sum < 10 ? +on.sum.toFixed(1) : Math.round(on.sum), { a: "middle", c: "on sum" });
+    box.innerHTML = `<svg width="${W}" height="${base + 42}" aria-hidden="true">${s}</svg>`;
+    box.setAttribute("aria-valuenow", i); box.setAttribute("aria-valuetext", `week ${Plan.week(on.m)}, from ${dm(on.m)}, ${on.sum ? +on.sum.toFixed(1) + " km" : "nothing planned"}`);
+    const pill = c => {
+      const day = `<span>${say(c.day, { weekday: "short" })}</span><em>${at(c.day).getDate()}</em>`, cls = `${c.cls}${c.text === "" ? "" : " run"}${c.day === now ? " today" : ""}${editing === c.day ? " sel" : ""}`, inside = c.text === "" ? day : `${day}<b${String(c.text).length > 3 ? ' class="wide"' : ""}>${c.text}</b><span>${c.unit}</span>`, said = `${wd(c.day)} ${dm(c.day)}`;
+      return c.fixed ? c.href ? `<a class="${cls}" href="${esc(c.href)}" aria-label="${esc(`${said}, ${c.what}${c.ran ? ", done" : ""}`)}">${inside}</a>` : `<div class="${cls}">${inside}</div>` : c.x ? `<button class="${cls}" data-edit="${c.day}" aria-label="${esc(`change ${said}, ${c.what}`)}">${inside}</button>` : `<button class="${cls}" data-on="${c.day}" aria-label="${esc(`add a run on ${said}`)}">${inside}</button>`;
     };
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="plan-head"><h1 class="heading">plan</h1><a href="#new">make a new plan</a></div>${!plan.race && plan.name ? `<p class="sub">${esc(plan.name)}</p>` : ""}${Store.made() && b ? `<button class="quiet" data-first>back to the plan for ${esc(b.race?.name || "before")}</button>` : ""}
-      <div class="weeks-key seven" aria-hidden="true">${[...DAYS].map(c => `<b>${c}</b>`).join("")}</div>
-      <ol class="weeks">${mondays.map((m, n) => `${n && mondays[n - 1].slice(0, 4) === m.slice(0, 4) ? "" : `<li class="year${m <= this_ ? " past" : ""}">${m.slice(0, 4)}</li>`}${row(m)}`).join("")}</ol>${editing && at_[editing]?.kind !== "race" ? sheet(editing, at_[editing], d) : foot("plan")}`;
+    const days = w.on(on.m), shaped = w.shaped(on.m) && days.length, later = shaped && list.some(x => x.m > on.m && w.shaped(x.m) && w.picked(x.m).join() !== days.join()), open = on.l.some(c => !c.fixed), here = on.evs.filter(e => !(e.status === "in" && plan.race?.day === e.day));
+    $(".plan-week").innerHTML = `<h2>week ${Plan.week(on.m)}</h2><div class="pills">${on.l.map(pill).join("")}</div>${here.map(e => `<a class="sub at" href="#event-${esc(e.id)}">${esc(e.name)}, ${short(e.day)} <span>›</span></a>`).join("")}${shaped ? `<p class="sub">${counsel(days.length, d)}</p>` : open && !on.l.some(c => c.x && (!c.fixed || !plan.empty)) ? `<p class="sub">Tap a day to add a run.</p>` : ""}${later ? `<button class="quiet" data-onward="${on.m}">use these days from here on</button>` : ""}`;
+  }
+  const toWeek = i => { i = Math.max(0, Math.min(weeks_.list.length - 1, i)); if (i === weeks_.i) return; weeks_.i = i; openWeek = weeks_.list[i].m; drawWeek(); };
+  app.addEventListener("pointerdown", e => { const box = e.target.closest(".plan-graph"); if (!box) return; const pick = e => { const r = box.getBoundingClientRect(); toWeek(Math.floor((e.clientX - r.left - 41) / (r.width - 41) * weeks_.list.length)); }, stop = () => { box.onpointermove = null; }; pick(e); box.setPointerCapture?.(e.pointerId); box.onpointermove = pick; box.onpointerup = box.onpointercancel = stop; });
+  app.addEventListener("keydown", e => { const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (by && e.target.matches(".plan-graph")) { e.preventDefault(); toWeek(weeks_.i + by); } });
+
+  // ---- My plans: the one you follow, another way to start, and those you put away ----
+  let sure = "";
+  // What a plan that takes over has to know about the runs so far
+  const kept = d => d ? { runs: [...Object.entries(d.done).filter(([, g]) => g.run).map(([day, g]) => [g.run.id, g.run.day, day]), ...d.extra.map(r => [r.id, r.day, ""])], days: d.days.filter(x => d.done[x.day] && !d.done[x.day].run).map(({ day, kind, km }) => ({ day, kind: kind === "race" ? "long" : kind, km })) } : {};
+  const ranUnder = d => d ? d.days.filter(x => d.done[x.day] && x.day <= d.now).map(({ day, kind, km, reps }) => ({ day, kind: kind === "race" ? "long" : kind, km, ...(reps && { reps }) })) : [];
+  const emptyPlan = () => { const d = all(), far = kmLately(today()).far; return Store.setPlan(Make.empty({ now: today(), old: d?.plan, past: ranUnder(d), sec: far && far.s / far.km }), kept(d)); };
+  function plansScreen() {
+    const d = all();
+    if (!d) return start();
+    const p = d.plan, own = Object.entries(d.own.runs).filter(([, r]) => !r.none && !r.rest).map(([day]) => day), n = l => `${l.length} ${l.length === 1 ? "run" : "runs"} you put in`, blank = p.empty && !own.length;
+    const row_ = (t, sub, acts) => `<div class="a-plan"><div><p>${esc(t)}</p><p class="sub">${esc(sub)}</p></div>${acts}</div>`, title = p => p.empty ? "your own plan" : p.race?.name || p.name || "a plan", ends = (p, l) => p.empty ? l.length ? n(l) : "nothing in it yet" : p.race ? `until ${dm(p.race.day)}${p.race.goal ? ", " + p.race.goal : ""}` : `from ${dm(p.start)}`;
+    const way = (how, t, sub) => `<${how.startsWith("href") ? "a" : "button"} class="a-plan" ${how}><div><p>${t}</p><p class="sub">${sub}</p></div><span>›</span></${how.startsWith("href") ? "a" : "button"}>`, away = Store.away();
+    app.innerHTML = `<header class="top"><a href="#plan">‹ plan</a></header><h1 class="heading">my plans</h1><div class="plans"><h2>now</h2>${row_(blank ? "an empty plan" : title(p), blank ? "tap a day on the plan to add a run" : ends(p, own), blank ? "" : `<span><button data-put-away>put away</button></span>`)}
+      <h2>start another</h2>${blank ? "" : way("data-empty", "an empty plan", "you add the runs yourself")}${way(`href="#new"`, "a plan made for you", "three questions")}
+      ${away.length ? `<h2>put away</h2>${away.map(({ id, plan, runs }) => row_(title(plan), ends(plan, Object.entries(runs).filter(([, r]) => !r.rest)), `<span>${id === "first" ? "" : `<button data-drop-plan="${esc(id)}">${sure === id ? "delete for good?" : "delete"}</button>`}${sure === id ? "" : `<button data-bring="${esc(id)}">bring back</button>`}</span>`)).join("")}` : ""}</div>`;
   }
   // A tap on a date: a run there, or none
   function flip(day) {
@@ -122,8 +163,8 @@
   // ---- Events ----
   const time = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` : clock(s); }, target = e => e.pace ? time(e.pace * e.km) : "";
   const until = day => { const n = Math.round((at(day) - at(today())) / 864e5); return n > 1 ? n + " days" : n === 1 ? "tomorrow" : n ? "" : "today"; };
-  // Where to open the timeline and the plan: at the top when today is in sight, or else with today a third of the way down
-  const todayAt = () => { const row = $(":is(.log, .weeks) .now") || $(".log .ran") || [...app.querySelectorAll(".weeks li:not(.year)")].find(r => !r.matches(".past")); const y = row ? row.getBoundingClientRect().top + scrollY : 0; return y > innerHeight * .6 ? y - innerHeight / 3 : 0; };
+  // Where to open the timeline: at the top when today is in sight, or else with today a third of the way down
+  const todayAt = () => { const row = $(".log .now") || $(".log .ran"); const y = row ? row.getBoundingClientRect().top + scrollY : 0; return y > innerHeight * .6 ? y - innerHeight / 3 : 0; };
   const goals = e => `<div class="two"><label>target pace<input id="ev-pace" data-clock inputmode="numeric" autocomplete="off" placeholder="6:30" value="${e.pace ? pace(e.pace) : ""}"></label><label>or time<input id="ev-time" data-clock inputmode="numeric" autocomplete="off" placeholder="1:50" value="${target(e)}"></label></div>`;
   const form = (e, fixed) => `<form id="event-form" data-id="${esc(e.id || "")}">${fixed ? `<input id="ev-km" type="hidden" value="${e.km}">${goals(e)}` : `<label>name<input id="ev-name" maxlength="60" autocomplete="off" required value="${esc(e.name || "")}"></label><div class="two"><label>date<input id="ev-day" type="date" required value="${esc(e.day || "")}"></label><label>km<input id="ev-km" inputmode="decimal" autocomplete="off" required value="${e.km || ""}"></label></div>
       ${goals(e)}`}
@@ -173,12 +214,13 @@
     if (!d) return start();
     const { plan, now, days, done } = d, i = days.findIndex(x => x.day >= now && !done[x.day]), next = days[i], did = days.find(x => x.day === now && done[now]), x = did || next, watch = Store.watch();
     const ahead = Store.events().filter(e => e.status === "in" && e.day >= now)[0], goal = `<a class="goal" href="#${ahead ? "event-" + ahead.id : "event-new"}">${ahead ? `<span><b>${target(ahead) || ahead.km + " km"}</b>${esc(ahead.name)}</span><span>${until(ahead.day)}</span>` : "<span>find your next event</span><span>→</span>"}</a>`;
+    if (!x && plan.empty) { app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}<section class="now-run"><p class="none-yet">no run planned</p><a class="sub twice" href="#plan">pick a day</a>${weighDay(d)}</section>${quote(Quotes.of(days.length + 1))}${weighing ? weighSheet() : foot()}`; return; }
     if (!x) { app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}<section class="now-run"><p class="tell">The plan is done. Look how far you came.</p><a class="do" href="#new"><span>what's next?</span></a></section>${foot()}`; return; }
     const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, ran = got?.run, goalTime = !ran && x.kind === "race" && plan.race.goal, [big, unit, kind] = ran ? [+ran.km.toFixed(1), "km", x.kind === "race" ? plan.race.name : x.kind] : goalTime ? [goalTime, plan.race.name, ""] : x.kind === "race" ? [plan.race.km, "km", plan.race.name] : x.reps ? [x.reps.join("×"), "min", x.kind] : x.min ? [x.min, "min", x.kind] : [x.km, "km", x.kind];
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
       <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${esc(unit)} <em>${esc(kind)}</em></span></a>
       ${did ? `${got.run ? nums(...fast(ran.s / ran.km)) : `<p class="nums">done</p>`}${ran?.tread && !ran.fixed ? `<a class="sub twice" href="#yours-${esc(ran.id)}">on a treadmill? put in the real distance</a>` : ""}${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : d.coach.runs[ran?.id] ? `<a class="after coach" href="#run-${x.day}">${esc(d.coach.runs[ran.id].head)}</a>` : ""}<p class="sub">${looking || (got.run ? "" : watch ? "your run shows here once garmin has it" : "")}</p>${got.run ? "" : `<a class="sub twice" href="#add-${x.day}">type in km and time</a>`}${got.run && couldBe(d, x.day).filter(r => r.day === x.day).length > 1 && !d.ticks[x.day]?.run ? `<a class="sub twice" href="#run-${x.day}">you ran twice today. right one?</a>` : ""}${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}<div class="lasts">${weighDay(d)}${got.run ? "" : `<button class="quiet" data-undo="${x.day}">undo</button>`}</div>`
-        : `${plan.guess && !x.pace ? `<p class="nums">${how(x, plan)}</p>` : nums(...(goalTime ? [[plan.race.km, "km"]] : []), ...fast(aim(x, plan)).slice(0, x.kind === "race" ? 1 : 2))}${weighDay(d) || `<p class="sub">${tip(d, x) || line(x, plan)}</p>`}${x.day === now ? doneFor(x.day, "done", true) : ""}`}</section>${!did ? quote(Quotes.of(i)) : ""}${weighing ? weighSheet() : foot()}`;
+        : `${plan.guess && !x.pace ? `<p class="nums">${how(x, plan)}</p>` : nums(...(goalTime ? [[plan.race.km, "km"]] : []), ...fast(aim(x, plan)).slice(0, x.kind === "race" ? 1 : 2))}${weighDay(d) || `<p class="sub">${tip(d, x) || line(x, plan)}</p>`}${x.day === now ? doneFor(x.day, "done", true) : ""}`}</section>${!did ? quote(Quotes.of(plan.empty ? days.length : i)) : ""}${weighing ? weighSheet() : foot()}`;
   }
   // A day you ran is also the day to step on the scale. It comes after the run, so that nothing stands beside the run before it, and always at the same moment. It goes once today has a weight, and never comes to someone who doesn't log any.
   const weighDay = d => { const l = Store.weights(); return l.length && l.at(-1).day < d.now && (d.done[d.now] || Store.runs().some(r => r.day === d.now)) ? `<button class="quiet scale-day" data-weigh>log weight</button>` : ""; };
@@ -600,12 +642,11 @@
   function made() {
     const d = all(), now = today(), ran = d ? !!d.done[now] || d.extra.some(r => r.day === now) : Store.runs().some(r => r.day === now);
     // What you ran under the plan before stays where it was, with its notes
-    const past = d ? d.days.filter(x => d.done[x.day] && x.day <= now).map(({ day, kind, km, reps }) => ({ day, kind: kind === "race" ? "long" : kind, km, ...(reps && { reps }) })) : [];
-    return Make.plan({ goal: goalOf(), level: q.level, km: num_(q.long), min: num_(q.mins), days: q.days, now, old: d?.plan, past, ran });
+    return Make.plan({ goal: goalOf(), level: q.level, km: num_(q.long), min: num_(q.mins), days: q.days, now, old: d?.plan, past: ranUnder(d), ran });
   }
   function newPlan(id) {
     if (!q || q.id !== (id || "")) q = fresh_(id);
-    const now = today(), top = `<header class="top">${q.step > (q.id ? 1 : 0) ? `<button class="s-back" data-step-back>‹ back</button>` : `<a href="#${Store.plan() ? q.id ? "event-" + esc(q.id) : "plan" : "home"}">‹ ${Store.plan() ? q.id ? "event" : "plan" : "home"}</a>`}</header>`;
+    const now = today(), top = `<header class="top">${q.step > (q.id ? 1 : 0) ? `<button class="s-back" data-step-back>‹ back</button>` : `<a href="#${Store.plan() ? q.id ? "event-" + esc(q.id) : "plans" : "home"}">‹ ${Store.plan() ? q.id ? "event" : "my plans" : "home"}</a>`}</header>`;
     const opt = (key, v, t, sub) => `<button class="opt" data-set="${key}" data-v="${v}" aria-pressed="${q[key] === v}"><b>${t}</b><small>${sub}</small></button>`, f = (k, l, extra = "") => `<label><input id="nw-${k}" data-q="${k}" autocomplete="off" value="${esc(q[k])}" ${extra}>${l}</label>`, go = t => `<p class="message" role="status"></p><button class="do k-easy" data-next><span>${t}</span></button>`;
     if (q.step === 0) {
       const l = Store.events().filter(e => e.day > now && e.id !== Store.raceId());
@@ -616,7 +657,7 @@
       const m = q.days.length ? made() : null, b = Store.plan(), g = goalOf();
       app.innerHTML = `${top}<h1 class="big">which days?</h1><div class="grid seven">${[...DAYS].map((c, i) => `<button class="col" data-wday="${i}" aria-pressed="${q.days.includes(i)}" aria-label="${say(plus("2024-01-01", i), { weekday: "long" })}">${c}</button>`).join("")}</div>
         <p class="sub count">${m ? plainly(q.days.length, q.level !== "weekly") : "Tap the days that fit your week."}</p>${m && !m.error ? `<p class="says">${m.weeks === 1 ? "One week" : m.weeks + " weeks"}, until ${dm(m.end)}.</p><p>${m.short ? `That's short for ${g.km} km. The longest run before it is ${m.longest} km, so plan to walk parts of it, or pick a later one.` : g.kind === "event" ? `The longest run before it is ${m.longest} km.` : g.kind === "distance" ? `You get to ${m.longest} km a little at a time. A missed week just comes back.` : `Your longest run goes from ${q.level === "none" ? 2 : m.plan.normal[0][3]} to ${m.longest} km, a little at a time.`}</p>` : m ? `<p class="says">${m.error}</p>` : ""}
-        ${b && m && !m.error ? `<p class="sub">It takes the place of your plan${b.race ? ` for ${esc(b.race.name)}` : ""}.${Store.first() ? " You can go back to that one later." : ""}</p>` : ""}${m && !m.error ? go("make my plan") : ""}`;
+        ${b && m && !m.error ? `<p class="sub">It takes the place of ${b.race ? `your plan for ${esc(b.race.name)}` : "the plan you have now"}. You can bring that one back later.</p>` : ""}${m && !m.error ? go("make my plan") : ""}`;
     }
   }
   function nextStep() {
@@ -627,7 +668,7 @@
     const g = goalOf(); let id = g.id, m = made();
     if (m.error) return;
     if (g.kind === "event") { id ||= "e" + Date.now(); Store.event(id, { ...(g.id ? {} : { name: g.name, day: g.day, km: g.km, pace: g.pace, link: "", details: "" }), status: "in" }); m.plan.race.event = id; }
-    Store.setPlan(m.plan); q = null; location.hash = "#home";
+    Store.setPlan(m.plan, kept(all())); q = null; location.hash = "#home";
   }
 
   // ---- Settings ----
@@ -690,7 +731,7 @@
   function route(keep) {
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
-    if (keep !== true) { trouble = ""; revising = false; panel = null; editing = draft = weighing = null; }
+    if (keep !== true) { trouble = ""; revising = false; panel = null; editing = draft = weighing = null; sure = ""; }
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs|yours|coach|why)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || hash === "stats" || kind === "month") from = hash;
     // A run opens at its top, but coming back from a page of its own you are where you left
@@ -699,12 +740,12 @@
     if (hash === "timeline" && !/^(run|log|event)-/.test(last) && keep !== true) delete spots[hash];
     if (keep !== true) yearOn.key = "";   // a year always opens on its totals
     // The plan too, with the week that you had open
-    if (hash === "plan" && !/^(run|log|event)-/.test(last) && keep !== true) { delete spots[hash]; openWeek = ""; }
+    if (hash === "plan" && !/^(run|log|event)-|^plans$/.test(last) && keep !== true) { delete spots[hash]; openWeek = ""; }
     last = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen, why: whyScreen })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen, why: whyScreen })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, plans: plansScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
-    if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (/^(timeline|plan)$/.test(hash) ? todayAt() : 0));
+    if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (hash === "timeline" ? todayAt() : 0));
     sayYear();
   }
   // After "done": GitHub's job asks Garmin, which takes a minute or two.
@@ -721,7 +762,7 @@
   // After disconnecting: nothing of the last runs stays in the open page either
   const forget = () => { round++; looking = ""; from = "home"; spots = {}; range = rangeOf(); openWeek = ""; [yearBy, yearOf] = ["months", "distance"]; };
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (!$(".wheels.open") && !/^(tell|shoe-|tread-|ev-|pl-|kg-)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|stats|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (!$(".wheels.open") && !/^(tell|shoe-|tread-|ev-|pl-|kg-)/.test(document.activeElement?.id || "") && /^(home|plan|plans|timeline|stats|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|plan$|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; sayYear(); }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
@@ -733,17 +774,15 @@
     if (s.done) { b.disabled = true; b.classList.add("on"); if (!b.matches(".tick")) b.firstElementChild.textContent = "✓"; setTimeout(() => { Store.tick(s.done, true); if (location.hash.startsWith("#run-") && s.done === today()) location.hash = "#home"; else route(true); if (s.done >= plus(today(), -1)) look(s.done); }, 800); }
     else if (s.undo) { Store.tick(s.undo, false); route(true); }
     else if (s.feel) { Store.feel(s.day, Number(s.feel)).then(() => lately(s.day) && look(s.day)); route(true); }
-    else if (s.week) {
-      // The row you tapped stays under your finger, also when a week above it closes
-      const top = b.getBoundingClientRect().top; openWeek = openWeek === s.week ? "" : s.week; route(true);
-      scrollBy(0, $(`[data-week="${s.week}"]`).getBoundingClientRect().top - top);
-    }
     else if (s.on) { flip(s.on); route(true); }
     else if (s.onward) { onward(s.onward); route(true); }
-    else if (s.edit) { editing = s.edit; draft = null; route(true); app.querySelector(".sheet .kinds [aria-pressed=true]")?.focus({ preventScroll: true }); const low = $(".weeks .sel")?.getBoundingClientRect().bottom + 16 - $(".sheet")?.getBoundingClientRect().top; if (low > 0) scrollBy(0, low); }
+    else if (s.edit) { editing = s.edit; draft = null; route(true); app.querySelector(".sheet .kinds [aria-pressed=true]")?.focus({ preventScroll: true }); const low = $(".plan-week .sel")?.getBoundingClientRect().bottom + 16 - $(".sheet")?.getBoundingClientRect().top; if (low > 0) scrollBy(0, low); }
     else if (s.kind) { const was = draft.kind, plan = Store.plan(), blocks = k => ["tempo", "intervals"].includes(k); draft.kind = s.kind; if (s.kind !== "rest" && s.kind !== was) { draft.pace = aim({ kind: s.kind }, thePlan()); if (blocks(s.kind) && !blocks(was)) draft.reps = s.kind === "tempo" ? [4, 3] : [5, 3]; } route(true); }
     else if (s.backTo) { Store.setRun(s.backTo, null); editing = draft = null; route(true); }
-    else if ("first" in s) { Store.setPlan(null); route(true); }
+    else if ("putAway" in s) { emptyPlan(); route(true); scrollTo(0, 0); }
+    else if ("empty" in s) { emptyPlan(); openWeek = ""; location.hash = "#plan"; }
+    else if (s.bring) { Store.bringBack(s.bring, kept(all())); openWeek = ""; location.hash = "#plan"; }
+    else if (s.dropPlan) { if (sure === s.dropPlan) { Store.dropPlan(sure); sure = ""; } else sure = s.dropPlan; route(true); }
     else if (s.inplan) { const e = Store.events().find(x => x.id === s.inplan); Store.setRun(e.day, { kind: "long", km: e.km, ...(e.pace && { pace: Math.round(e.pace) }) }); route(true); }
     else if (s.set) { q[s.set] = s.v; newPlan(q.id); }
     else if (s.wday) { const i = Number(s.wday); q.days = q.days.includes(i) ? q.days.filter(x => x !== i) : [...q.days, i]; newPlan(q.id); }
@@ -837,7 +876,9 @@
       e.preventDefault(); const k = draft, ok = k.kind === "rest" || (["tempo", "intervals"].includes(k.kind) ? k.reps.every(v => v > 0) : k.km >= .5) && k.pace >= 150;
       if (!ok) return;
       document.activeElement?.blur();
-      Store.setRun(k.day, k.kind === "rest" ? { rest: true } : ["tempo", "intervals"].includes(k.kind) ? { kind: k.kind, reps: k.reps, pace: k.pace } : { kind: k.kind, km: k.km, ...(k.min && { min: k.min }), pace: k.pace }); editing = draft = null; route(true);
+      // In a week that the plan shapes, its other days take over what this one had
+      if (k.kind === "rest" && shape(all()).shaped(mondayOf(k.day))) flip(k.day);
+      else Store.setRun(k.day, k.kind === "rest" ? { rest: true } : ["tempo", "intervals"].includes(k.kind) ? { kind: k.kind, reps: k.reps, pace: k.pace } : { kind: k.kind, km: k.km, ...(k.min && { min: k.min }), pace: k.pace }); editing = draft = null; route(true);
     }
     if (e.target.id === "kg-form") {
       e.preventDefault(); const kg = Math.round(num($("#kg-now").value) * 10) / 10;

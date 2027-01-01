@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.28.0 · The plan in one graph (2027-01-01)
+
+What we're testing: whether the whole plan and one week fit on one page, and whether starting over feels safe.
+
+**What's new for you**
+- The plan is one graph, with a bar for each week in three colors: easy, long and hard. Slide over it to pick a week.
+- Under it are the days of that week, each with its date. A run is a bubble with its km, and a full color means that it's done.
+- Tap a bubble to change the run or take it away, and tap an empty day to add one.
+- "My plans" is where you put a plan away, bring one back, start an empty one or let Varv make one. Your runs and events stay as they are.
+- With an empty plan you add every run yourself, and home says so when nothing is planned.
+
+Known gaps: the plan that came with Varv can be put away, but not deleted. An empty plan doesn't move by itself when you miss a run.
+
 ## 0.27.0 · A calmer home (2027-01-01)
 
 What we're testing: whether home says what's next at a glance, and whether runs by time get used.

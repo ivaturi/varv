@@ -48,6 +48,8 @@ const Make = (() => {
       start, days: [0, 2, 4, 5], pick: [...days].sort((a, b) => a - b), past, warmup: warm, paces: p, ...(known ? {} : { guess: true }), ...(old?.ceiling && { ceiling: old.ceiling, zones: old.zones }), walkWeeks: level === "some" ? 2 : 0, ...(none && { walk }), normal: rows, more: rows };
     return { plan: out, weeks: rows.length, longest, short: goal.kind === "event" && longest < needFor(goal.km), end: goal.kind === "event" ? goal.day : plus(start, rows.length * 7 - 1) };
   }
-  return { plan, paces };
+  // A plan with nothing in it: you put in each run yourself. It keeps what the one before knew about you.
+  const empty = ({ now, old, past = [], sec }) => ({ made: now, empty: true, open: true, name: "", start: now, days: [0, 2, 4, 5], past, warmup: [], paces: old?.paces || paces(five(sec || 480)), ...(!old && !sec || old?.guess ? { guess: true } : {}), ...(old?.ceiling && { ceiling: old.ceiling, zones: old.zones }), walkWeeks: 0, normal: [], more: [] });
+  return { plan, paces, empty };
 })();
 if (typeof module !== "undefined") module.exports = Make;

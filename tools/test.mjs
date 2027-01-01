@@ -100,6 +100,10 @@ const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, chan
 assert.deepEqual(Store.merge(one, two), Store.merge(two, one)); assert.equal(Store.merge(one, two).done.a.on, false);
 assert.deepEqual(Store.merge({ sleep: { a: { min: 1, at: "1" } } }, { sleep: { a: { min: 2, at: "2" } } }).sleep.a.min, 2);
 
+// An empty plan: only what you put in, what you ran before stays, and the paces come along. Plans you put away add up between devices.
+{ const old = { paces: { easy: 400, tempo: 340, test: 320, race: 350 }, ceiling: 140, zones: [1, 2, 3, 4] }, e = Make.empty({ now: "2030-01-03", old, past: [{ day: "2030-01-02", kind: "easy", km: 5 }] }), runs = { "2030-01-05": { kind: "easy", km: 4 }, "2031-03-01": { kind: "long", km: 12 } };
+  assert.equal(e.paces.easy, 400); assert.equal(e.guess, undefined); assert.equal(Make.empty({ now: "2030-01-03" }).guess, true); assert.deepEqual(Plan.days(e, {}, "2030-01-03", {}).map(x => x.day), ["2030-01-02"]); assert.deepEqual(Plan.days(e, {}, "2030-06-03", { runs }).map(x => x.km), [5, 4, 12]);
+  const a = { plans: { p1: { plan: e, weeks: {}, runs, at: "1" } } }, b = { plans: { p1: { gone: true, at: "2" }, first: { weeks: {}, runs: {}, at: "1" } } }; assert.deepEqual(Store.merge(a, b), Store.merge(b, a)); assert.equal(Store.merge(a, b).plans.p1.gone, true); assert(Store.merge(a, b).plans.first); }
 // Weight: made-up numbers. The average looks back four weeks and no further, and the newest entry for a day wins.
 assert.deepEqual(Plan.steady([["2030-01-01", 80], ["2030-01-28", 82], ["2030-01-29", 84], ["2030-04-01", 70]].map(([day, kg]) => ({ day, kg }))).map(w => w.mean), [80, 81, 83, 70]); assert.deepEqual(Plan.steady([]), []);
 { const w = (kg, at) => ({ weight: { "2030-01-01": kg ? { kg, at } : { none: true, at } } }); assert.equal(Store.merge(w(80, "1"), w(81, "2")).weight["2030-01-01"].kg, 81); assert.deepEqual(Store.merge(w(80, "1"), w(0, "3")), Store.merge(w(0, "3"), w(80, "1"))); assert.equal(Store.merge(w(80, "1"), w(0, "3")).weight["2030-01-01"].none, true); }

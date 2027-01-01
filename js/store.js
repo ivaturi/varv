@@ -1,6 +1,6 @@
 // What you ticked, on this device always and in a private GitHub repository when a token is set. The plan, the runs and the sleep only come from there.
 //
-// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, runs, the runs you set yourself, by day, weight, weigh-ins by day, each { kg, at }, log, runs you typed in, by id, and plan, one made in the app, which goes before plan.json. The newest `at` wins, so two devices add up.
+// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, runs, the runs you set yourself, by day, weight, weigh-ins by day, each { kg, at }, log, runs you typed in, by id, plan, one made in the app, which goes before plan.json, and plans, those you put away, by id, each { plan, weeks, runs, at } or { gone, at }, where "first" is what you changed in plan.json's. The newest `at` wins, so two devices add up.
 // "varv.saved.v1" is the last copy of the repository's files, so that the app opens without a network. runs.json, sleep.json, weight.json and coach.json are written by the repository's own job.
 // "varv.aside.<repo>" is what was here from another repository. Disconnecting clears all of it, and only the look ("varv.look.v1") stays.
 const Store = (() => {
@@ -9,10 +9,10 @@ const Store = (() => {
   const NS = "varv.", KEY = NS + "progress.v1", SAVED = NS + "saved.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced";
   const FILES = { "plan.json": "plan", "runs.json": "runs", "sleep.json": "sleep", "coach.json": "coach", "shoes.json": "shoes", "events.json": "events", "weight.json": "weight", "progress.json": "progress" };
   const get = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }, set = (key, v) => localStorage.setItem(key, JSON.stringify(v));
-  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, weeks: { ...p?.weeks }, runs: { ...p?.runs }, log: { ...p?.log }, weight: { ...p?.weight }, plan: p?.plan || null, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
+  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, weeks: { ...p?.weeks }, runs: { ...p?.runs }, log: { ...p?.log }, weight: { ...p?.weight }, plans: { ...p?.plans }, plan: p?.plan || null, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
   const newest = (a, b) => !a ? b : !b ? a : b.at > a.at ? b : a;
   function merge(a, b) {
-    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events }, weeks = { ...x.weeks }, runs = { ...x.runs }, log = { ...x.log }, weight = { ...x.weight };
+    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events }, weeks = { ...x.weeks }, runs = { ...x.runs }, log = { ...x.log }, weight = { ...x.weight }, plans = { ...x.plans };
     for (const [day, d] of Object.entries(y.done)) done[day] = newest(done[day], d);
     for (const [day, d] of Object.entries(y.sleep)) sleep[day] = newest(sleep[day], d);
     for (const [id, s] of Object.entries(y.shoes)) shoes[id] = newest(shoes[id], s);
@@ -21,9 +21,10 @@ const Store = (() => {
     for (const [id, s] of Object.entries(y.runs)) runs[id] = newest(runs[id], s);
     for (const [id, s] of Object.entries(y.log)) log[id] = newest(log[id], s);
     for (const [day, w] of Object.entries(y.weight)) weight[day] = newest(weight[day], w);
-    return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, log, weight, plan: newest(x.plan, y.plan), changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
+    for (const [id, s] of Object.entries(y.plans)) plans[id] = newest(plans[id], s);
+    return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, log, weight, plans, plan: newest(x.plan, y.plan), changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
   }
-  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs, p.log, p.weight].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)), p.plan?.at]);
+  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs, p.log, p.weight, p.plans].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)), p.plan?.at]);
   function change(fn) { const p = load(), at = new Date().toISOString(); fn(p, at); p.changedAt = at; set(KEY, p); return sync().catch(() => {}); }
 
   const token = () => localStorage.getItem(TOKEN);
@@ -60,6 +61,22 @@ const Store = (() => {
   const made = () => { const p = load().plan; return p && !p.none ? p.plan : null; }, raceId = p => p?.race ? p.race.event || "plan" : "";
   function plan() { const p = made() || get(SAVED).plan; return p && Plan.target(p, load().events[raceId(p)]?.pace); }
   const planId = () => made()?.id || "", mineNow = o => Object.fromEntries(Object.entries(o).filter(([, x]) => (x.plan || "") === planId()));
+  const real = o => Object.fromEntries(Object.entries(o || {}).filter(([, x]) => !x.none));
+  function swap(p, at, to, { runs = [], days = [] } = {}) {
+    const now = made(), weeks = real(mineNow(p.weeks)), own = real(mineNow(p.runs)), id = to.plan?.id, tag = id ? { plan: id } : {};
+    // A note follows its run, whether the run is on a day of the plan or not
+    for (const [id, ran, day] of runs) {
+      const told = p.done[day || id], to = day ? id : ran; if (!told || !day && p.done[ran]) continue;
+      const l = Object.entries(told).filter(([k, v]) => ["feel", "note", "shoe"].includes(k) && v != null && v !== 0);
+      if (l.length) p.done[to] = { ...p.done[to], ...Object.fromEntries(l), at };
+    }
+    // An empty plan with nothing in it leaves nothing to keep
+    if (now ? !now.empty || Object.keys(own).length : get(SAVED).plan) p.plans[now ? now.id : "first"] = { ...(now && { plan: now }), weeks, runs: own, at };
+    p.plan = to.plan ? { plan: to.plan, at } : { none: true, at };
+    for (const [k, l] of [["weeks", to.weeks], ["runs", to.runs]]) for (const [day, { plan, ...x }] of Object.entries(l || {})) p[k][day] = { ...x, ...tag, at };
+    for (const { day, kind, km } of days) if (!to.plan?.past?.some(x => x.day === day) && !p.runs[day]) p.runs[day] = { kind, km, ...tag, at };
+  }
+  const bring = (id, kept) => { const x = load().plans[id], first = id === "first"; if (first ? made() : x?.plan) return change((p, at) => { swap(p, at, x && !x.gone ? first ? { ...x, plan: null } : x : {}, kept); p.plans[id] = { gone: true, at }; }); };
   function events() {
     const { plan, events: old } = get(SAVED), out = { ...old }, r = plan?.race;
     if (r) out.plan = { name: r.name, day: r.day, km: r.km, pace: Plan.duration(r.goal, r.km) / r.km, status: "in" };
@@ -102,8 +119,13 @@ const Store = (() => {
     own: () => { const p = load(); return { more: !!p.more?.on, weeks: mineNow(p.weeks), runs: mineNow(p.runs) }; },
     setRun: (day, run) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), ...(planId() && { plan: planId() }), at }; }),
     setWeeks: (weeks, free) => change((p, at) => { for (const [m, days] of Object.entries(weeks)) p.weeks[m] = { days, ...(planId() && { plan: planId() }), at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, ...(planId() && { plan: planId() }), at }; }),
-    // null goes back to the plan in the repository
-    setPlan: plan => change((p, at) => { p.plan = plan ? { plan: { ...plan, id: "p" + Date.now().toString(36) }, at } : { none: true, at }; }),
+    // Another plan takes over, and the one before is put away with what you changed in it. null goes back to the plan in the repository.
+    // kept: what the screens know about the runs so far, { runs: [[id, its day, the plan's day or ""]], days: done without a measured run, [{ day, kind, km }] }, so that no note and no day is lost on the way.
+    setPlan: (plan, kept) => plan ? change((p, at) => swap(p, at, { plan: { ...plan, id: "p" + Date.now().toString(36) } }, kept)) : bring("first", kept),
+    bringBack: (id, kept) => bring(id, kept),
+    dropPlan: id => change((p, at) => { p.plans[id] = { gone: true, at }; }),
+    // The plans you put away, the latest first. The repository's own comes last, whenever another one is in use.
+    away: () => { const first = made() && get(SAVED).plan, l = Object.entries(load().plans).filter(([id, x]) => x.plan && !x.gone && id !== planId()).sort(([, a], [, b]) => a.at < b.at ? 1 : -1).map(([id, x]) => ({ id, plan: x.plan, runs: x.runs || {} })); return first ? [...l, { id: "first", plan: Plan.target(first, load().events.plan?.pace), runs: {} }] : l; },
     logged: (id, run) => change((p, at) => { p.log[id] = { ...run, at }; }),
     // Asks the repository's job to look for the run now. A token without the right to start it still works: the job runs by itself a few times a day.
     fetchRun: () => gh(`/actions/workflows/${JOB}/dispatches`, { method: "POST", body: { ref: "main" } }).then(() => true, () => false),
