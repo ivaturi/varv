@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.0 · The year so far (2027-01-01)
+
+What we're testing: whether the timeline reads calmer when it opens on the whole year and only shows what you've run.
+
+**What's new for you**
+- The timeline opens on the whole year: how far, how long and how many runs.
+- Slide over the bars or tap one to read that month or week. Tap anywhere else, and the year is back.
+- To open a month, tap its bar once more, or tap its name.
+- The year and the months only show runs you've done. What's ahead, and what you missed, is on the plan page.
+- The timeline opens on the year of your latest run, so a new year starts with its first run.
+
+Known gaps: opening a month from the year takes two taps now, not one.
+
 ## 0.18.0 · Events on a line (2027-01-01)
 
 What we're testing: whether one line through time shows at a glance what's behind you, what's next and what you still have to sign up for.

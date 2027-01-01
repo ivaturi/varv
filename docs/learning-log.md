@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-01, the year's totals.** Tried: opening on the current month, with the plan in pale bars. Learned: the timeline is for what's done, and the whole year comes first. Next: see if the plan is missed there.
 - **2027-01-01, the icon.** Tried: a runner in thin curves, then nine ideas side by side. Learned: the bold runner won, the same in every place. Next: see if Varv is spotted at a glance.
 - **2027-01-01, weight.** Tried: a graph in trends, a page of its own, or a line under the year. Learned: trends won, and a place to log isn't enough, it also has to come up by itself on a day when the app is open anyway. Next: see if it gets logged after runs.
 - **2027-01-01, a quote before the run.** Tried: a quote in place of the tip, at the foot, or in front of the run. Learned: the foot won, whole sentences only, and it stays until the run is done. In large, a digit with a flat top reads as cut off. Next: see if the quotes get read.
