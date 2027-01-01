@@ -126,7 +126,7 @@
     const pick = k => `<button data-kind="${k}" aria-label="${k}" aria-pressed="${k === kind}">${picture(k === "rest" ? [{ min: 1, lift: .06 }] : guide.blocks(k, k === kind ? x : SAMPLE[k]))}</button>`;
     const n = (i, t) => `<span${sizing === i ? "" : ' class="off"'}>${t}</span>`, other = x && (x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes. Change the ${sizing ? "times" : "minutes"} instead` : x.min ? `${x.min} minutes. Go by km instead` : `${x.km} km. Go by minutes instead`);
     const size = !x ? "" : x.kind === "test" ? "<span>10 km</span>" : amount(day, `<button data-size="${day}" aria-label="${other}">${x.reps ? `${n(0, x.reps[0])} × ${n(1, x.reps[1])} min` : x.min ? x.min + " min" : x.km + " km"}</button>`);
-    return `<div class="in-day"><div class="picks">${(kind === "test" ? ["test", ...KINDS] : KINDS).map(pick).join("")}</div><div class="this">${x ? open(kind) : "<b>rest</b>"}${size}</div>${says || mine || onward_ ? `<div class="below">${says ? `<p class="warn">${says}</p>` : onward_}${mine ? `<button class="quiet" data-back-to="${day}">as planned</button>` : ""}</div>` : ""}</div>`;
+    return `<div class="in-day"><div class="picks">${(kind === "test" ? ["test", ...KINDS] : KINDS).map(pick).join("")}</div><div class="this">${x ? open(kind) : "<b>rest</b>"}${size}</div>${says || mine || onward_ ? `<div class="below">${says ? `<p class="warn">${says}</p>` : onward_}${mine ? `<button class="quiet" data-back-to="${day}">undo my change</button>` : ""}</div>` : ""}</div>`;
   }
   // What a day gets when you pick a kind: what the plan had there if it's the same kind, or else as much as the last one like it
   function setKind(day, kind) {
