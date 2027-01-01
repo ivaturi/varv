@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a year in one graph), a month, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.20.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.20.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -314,7 +314,7 @@
     const key = y + yearBy; if (yearOn.key !== key) yearOn = { key, i: -1 };
     const top = Math.max(1, ...yearBars.map(b => b.km)), low = Math.max(1, ...yearBars.map(b => b.t)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, bar = (v, of) => v ? `<i style="height:${v / of * 100}%"></i>` : "";
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav></div>${opener(y, now)}
-      <section class="span chart k-easy ${yearBy}"><div class="read" aria-live="polite"></div><div class="key"><span>distance</span><span>time</span>${switches([["months", "weeks"]])}</div><div class="bars slide">${yearBars.map(b => `<a${b.later ? "" : ` href="#month-${b.month}"`} draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}"><span class="up">${bar(b.km, top) || (b.later ? "" : '<i class="rest"></i>')}</span><span class="down">${bar(b.t, low)}</span></a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div></section>${y === (items.at(-1)?.day.slice(0, 4) || y_) ? foot().replace('<a href="#timeline">timeline</a>', "") : foot()}`;
+      <section class="span chart k-easy by-${yearBy}"><div class="read" aria-live="polite"></div><div class="key"><span>distance</span><span>time</span>${switches([["months", "weeks"]])}</div><div class="bars slide">${yearBars.map(b => `<a${b.later ? "" : ` href="#month-${b.month}"`} draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}"><span class="up">${bar(b.km, top) || (b.later ? "" : '<i class="rest"></i>')}</span><span class="down">${bar(b.t, low)}</span></a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div></section>${y === (items.at(-1)?.day.slice(0, 4) || y_) ? foot().replace('<a href="#timeline">timeline</a>', "") : foot()}`;
     slider = { n: yearBars.length, read: readBar, on: () => yearOn.i, open: () => yearBars[yearOn.i]?.later === false ? "#month-" + yearBars[yearOn.i].month : "", twice: true };
     readBar(yearOn.i);
   }

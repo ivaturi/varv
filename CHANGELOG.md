@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.1 · Weeks in the year (2027-01-01)
+
+What we're testing: nothing new, this is a fix.
+
+**What's new for you**
+- The weeks in the year show their bars again. Since the new plan page they were drawn as one thick line over the numbers.
+
+Known gaps: none new.
+
 ## 0.20.0 · The year so far (2027-01-01)
 
 What we're testing: whether the timeline reads calmer when it opens on the whole year and only shows what you've run.
