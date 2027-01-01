@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.31.0 · A calmer month (2027-01-02)
+
+What we're testing: whether the month reads faster with its total first and both graphs over the same days.
+
+**What's new for you**
+- A month in stats opens with one big number, how far you ran, or for how long.
+- The bars are muted, and only the run you picked is in full color. Its name, day and pace are in one line under the graphs, and a tap there opens it.
+- Both graphs share one row of dates. Pace is a smooth line, and the month adds up in steps next to the month before.
+- Light lines with numbers show how high the bars are.
+- Arrows beside the month's name go to the month before and after.
+
+Known gaps: on the narrowest phones a long name is cut short.
+
 ## 0.30.0 · A run under its week (2027-01-01)
 
 What we're testing: whether planning a run without leaving the week feels lighter, and whether a plan and its event belong together.

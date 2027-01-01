@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.30.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.31.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -288,7 +288,7 @@
   }
   // The small words at the top right of the graph. Distance or time holds for the month and the year alike.
   const switches = l => `<div class="switches">${l.map(k => `<div class="lens">${k.map(w => `<button data-by="${w}" aria-pressed="${w === yearBy || w === yearOf}">${w}</button>`).join("")}</div>`).join("")}</div>`;
-  // A month is two graphs over the same days: how far with how fast on top of it, and how it adds up next to the month before. A finger reads both, and a tap opens the run.
+  // A month is one big number, and two graphs over one row of dates: how far with how fast on top of it, and how it adds up next to the month before. A finger reads both, the day you picked is named under them, and a tap opens the run.
   let slider = null, slid = null, days_ = [], dayOn = { key: "", i: 0 };
   function monthScreen(m) {
     const d = all();
@@ -304,7 +304,7 @@
       const l = mine.filter(y => y.day === day), big = [...l].sort((a, b) => kmOf(b) - kmOf(a))[0], much = add(l, of_), s = add(l, secs), far = add(l.filter(secs), kmOf);
       const name = big ? big.run?.name || events.find(e => e.day === day)?.name || (big.x && ["race", "test"].includes(big.x.kind) ? nameOf(big.x, plan) : "") : "";
       up += much;
-      days_.push({ day, n: Number(day.slice(8)), much, ok: !!big, later: day >= now && !big, up, past: upTo(Number(day.slice(8))), pace: s && far ? s / far : 0, name, href: big ? big.x ? "#run-" + day : "#log-" + big.run.id : "",
+      days_.push({ day, n: Number(day.slice(8)), much, ok: !!big, later: day >= now && !big, up, past: upTo(Number(day.slice(8))), pace: s && far ? s / far : 0, name, what: name || big?.x?.kind || (big ? "run" : ""), href: big ? big.x ? "#run-" + day : "#log-" + big.run.id : "",
         tone: big ? big.x ? tone(big.x) : big.run.name ? "k-hard" : big.run.km >= 13 ? "k-long" : "k-easy" : "" });
     }
     const key = m, today_ = days_.findIndex(x => x.day === now), ran = days_.filter(x => x.ok), lead = ran.length ? days_.indexOf(ran.at(-1)) : Math.max(0, today_);
@@ -316,33 +316,39 @@
     // Two dates side by side don't fit, so of two days in a row only the longer run has its date
     const dated = []; for (const x of days_.filter(x => x.much).sort((a, b) => b.much - a.much || a.n - b.n)) if (!dated.some(y => Math.abs(y.n - x.n) === 1)) dated.push(x);
     // The four numbers
-    const t = add(mine, secs), four = mine.length ? [[mine.length, mine.length === 1 ? "run" : "runs"], ...(timed ? [[sum(mine, kmOf) + " km", "distance"]] : t ? [[hours(t), "running"]] : []), ...(t ? [[pace(t / add(mine.filter(secs), kmOf)), "per km"]] : []), [words(Math.max(...mine.map(of_))), "longest"]] : [];
+    const t = add(mine, secs), rung = (v, l) => [...l].reverse().find(q => q <= v) || l[0], MIN = [600, 1800, 3600, 7200, 18000, 36000, 72000, 180000], KM = [2, 5, 10, 20, 50, 100, 200, 500], unit = v => v >= 3600 ? v / 3600 + "h" : v / 60 + "m";
+    // Two lines at most behind the bars, and one behind the sum
+    const size = top / 2.4 > 0 && rung(top * .48, timed ? MIN : KM), rungs = [1, 2].map(k => k * size).filter(v => v <= top), high = rung(peak, timed ? MIN : KM), mark = (v, y) => `<s style="top:${y.toFixed(2)}%"><small>${timed ? unit(v) : v}</small></s>`, step = (k, t_, sign) => k < first || k > last ? `<span>${sign}</span>` : `<a href="#month-${k}" aria-label="${t_}">${sign}</a>`;
+    const four = mine.length ? [[mine.length, mine.length === 1 ? "run" : "runs"], ...(timed ? [[sum(mine, kmOf) + " km", "distance"]] : t ? [[hours(t), "running"]] : []), ...(t ? [[pace(t / add(mine.filter(secs), kmOf)), "per km"]] : []), [words(Math.max(...mine.map(of_))), "longest"]] : [];
     // One line from elsewhere at most: the wrapped, the coach on the latest week, or the checkpoint once it's reached
     const said = Object.keys(d.coach.weeks).filter(w => plus(w, 6).startsWith(m)).sort().at(-1), check = plan.extra?.checkpoint?.startsWith(m) && (l => l.length && l.filter(y => done[y.day]).length)(days.filter(y => y.week > 0 && y.day <= plan.extra.checkpoint)), due = check !== false && check !== undefined && days.filter(y => y.week > 0 && y.day <= plan.extra.checkpoint).length;
-    const word = opener(m, now) || (said ? `<a class="aside" href="#week-${said}">${esc(d.coach.weeks[said].head)} &nbsp;→</a>` : due && check === due ? `<a class="aside" href="#plan">All ${due} done, kept easy, nothing hurting? Then add a fourth day &nbsp;→</a>` : "");
-    const to = (k, s) => k < first || k > last ? "" : `<a href="#month-${k}">${s}</a>`, sum_ = mine.length ? whole(add(mine, of_)) : "no runs";
-    app.innerHTML = `<header class="top"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a></header><div class="head"><h1 class="month">${month(m + "-15")}</h1><nav>${to(before, "‹ " + sh(before))}${to(next(m, 1), sh(next(m, 1)) + " ›")}</nav><small>${sum_}${m <= now.slice(0, 7) ? `<a href="#add-${m === now.slice(0, 7) ? now : m + "-01"}">add a run</a>` : ""}</small></div>${word}
+    const word = Wrapped.ready(m, now) && mine.some(y => y.run) ? `<a href="#wrapped-${m}">${month(m + "-15")} wrapped <span>›</span></a>` : said ? `<a href="#week-${said}">${esc(d.coach.weeks[said].head)} <span>›</span></a>` : due && check === due ? `<a href="#plan">All ${due} done, kept easy, nothing hurting? Then add a fourth day <span>›</span></a>` : "";
+    app.innerHTML = `<header class="top"><a href="#year-${m.slice(0, 4)}">‹ ${m.slice(0, 4)}</a></header><div class="head"><h1 class="month">${month(m + "-15")}</h1><nav class="steps-to">${step(before, month(before + "-15"), "‹")}${step(next(m, 1), month(next(m, 1) + "-15"), "›")}</nav></div>
+      <div class="whole-month${timed ? " timed" : ""}">${mine.length ? `<b>${(([a, b]) => `${a}<span>${b}</span>`)(timed ? [hours(add(mine, of_)), ""] : [Math.round(add(mine, of_)), "km"])}</b><p data-of="up"></p>` : `<p>no runs</p>`}</div>
       ${four.length ? `<div class="four">${four.map(([v, w]) => `<div><b>${v}</b><span>${w}</span></div>`).join("")}</div>` : ""}
-      ${!mine.length ? "" : `<section class="days chart" aria-label="${month(m + "-15")}, day by day">${switches([["distance", "time"]])}<div class="slide">
-        <div class="told first" data-of="km"><b></b><span></span></div><div class="both"><div class="bars">${days_.map(x => `${x.href ? `<a href="${x.href}" draggable="false" aria-label="${esc(`${wd(x.day)} ${x.n}, ${x.much ? words(x.much) : ""} ${x.name}`)}"` : "<span"} class="${x.tone}">${x.much ? `<i style="height:${Math.max(4, x.much / top * 100)}%"></i>` : x.later ? "" : `<i class="rest"></i>`}${x.href ? "</a>" : "</span>"}`).join("")}</div>${paced.length ? `<div class="points" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${Chart.curve(paced.map(x => [X(x), P(x)]))}"/></svg>${paced.map(x => `<u data-n="${x.n}" style="left:${X(x)}%;top:${P(x).toFixed(1)}%"></u>`).join("")}</div>` : ""}</div>
+      ${!mine.length ? "" : `<section class="days chart" aria-label="${month(m + "-15")}, day by day"><div class="said"><span>${timed ? "time" : "km"}${paced.length ? ", and pace as a line" : ""}</span>${switches([["distance", "time"]])}</div><div class="slide">
+        <div class="both"><div class="rungs" aria-hidden="true">${rungs.map(v => mark(v, 100 - v / top * 100)).join("")}</div><div class="bars">${days_.map(x => `${x.href ? `<a href="${x.href}" draggable="false" aria-label="${esc(`${wd(x.day)} ${x.n}, ${x.much ? words(x.much) : ""} ${x.name}`)}"` : "<span"} class="${x.tone}">${x.much ? `<i style="height:${Math.max(4, x.much / top * 100)}%"></i>` : ""}${x.href ? "</a>" : "</span>"}`).join("")}</div>${paced.length ? `<div class="points" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${Chart.curve(paced.map(x => [X(x), P(x)]))}"/></svg>${paced.map(x => `<u data-n="${x.n}" style="left:${X(x)}%;top:${P(x).toFixed(1)}%"></u>`).join("")}</div>` : ""}</div>
         <div class="dates" aria-hidden="true">${dated.map(x => `<span class="${x.tone}${x.day === now ? " now" : ""}" data-n="${x.n}" style="left:${X(x)}%">${x.n}</span>`).join("")}</div>
-        <div class="told" data-of="up"><b></b><span></span></div><div class="sums"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${oldAll ? `<path class="past" d="${line(old_)}"/>` : ""}${so.length ? `<path d="${line(so.map(x => [x.n, x.up]))}"/>` : ""}</svg><u></u></div>
-      </div></section>`}${foot("stats")}`;
+        <div class="sums"><div class="rungs" aria-hidden="true">${high <= peak ? mark(high, U(high)) : ""}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${oldAll ? `<path class="past" d="${line(old_)}"/>` : ""}${so.length ? `<path d="${line(so.map(x => [x.n, x.up]))}"/>` : ""}</svg><u></u><em></em></div>
+      </div><div class="told" data-of="km"></div></section>`}<div class="month-links">${word}${m <= month_ ? `<a href="#add-${m === month_ ? now : m + "-01"}">add a run</a>` : ""}</div>${foot("stats")}`;
     slider = { n, read: readDay, on: () => dayOn.i, open: () => days_[dayOn.i].href };
-    monthScale = { X, U, before: month(before + "-15"), any: !!oldAll, words, whole, timed };
-    readDay(dayOn.i);
+    monthScale = { X, U, before: month(before + "-15"), any: !!oldAll, words, whole, timed, all: days_.at(-1).up };
+    if (mine.length) readDay(dayOn.i);
   }
   let monthScale = null;
   function readDay(i) {
-    const x = days_[i], box = $(".days"), tell = (k, a, b) => { const e = box.querySelector(`[data-of=${k}]`); if (e) { e.querySelector("b").innerHTML = a; if (b != null) e.querySelector("span").textContent = b; } };
+    const x = days_[i], box = $(".days");
     if (!x || !box) return;
     dayOn.i = i;
-    const { words, whole, timed } = monthScale, diff = timed ? Math.round((x.up - x.past) / 60) : Math.round(x.up) - Math.round(x.past);
-    tell("km", x.much ? `<i class="much">${words(x.much)}</i>${x.pace ? `<em>${pace(x.pace)}${x.name ? "" : "<i> per km</i>"}</em>` : ""}` : x.ok ? "done" : x.later ? "–" : "no run", `${short(x.day)}${x.name ? ", " + x.name : ""}`);
-    tell("up", whole(x.up), x.later ? "so far" : !monthScale.any ? "added up" : diff ? `${timed ? hours(Math.abs(diff) * 60) : Math.abs(diff)} ${diff > 0 ? "more" : "less"} than ${monthScale.before} by then` : `the same as ${monthScale.before} by then`);
+    const { words, whole, timed } = monthScale, diff = timed ? Math.round((x.up - x.past) / 60) : Math.round(x.up) - Math.round(x.past), does = x.much ? `, ${words(x.much)}${x.pace ? " at " + pace(x.pace) : ""}` : x.ok ? ", done" : "", name = esc(x.what || (x.later ? "–" : "no run"));
+    box.querySelector(".told").innerHTML = `${x.href ? `<a href="${x.href}"><b>${name}</b> <span>›</span></a>` : `<b class="none">${name}</b>`}<span>${short(x.day)}${does}</span>`;
+    const old = monthScale.before.length > 5 ? monthScale.before.slice(0, 3) : monthScale.before;
+    $(".whole-month p").textContent = x.later ? "so far" : !monthScale.any ? "" : diff ? `${timed ? hours(Math.abs(diff) * 60) : Math.abs(diff)} ${diff > 0 ? "more" : "less"} than ${old} by then` : `the same as ${old} by then`;
     box.querySelectorAll(".bars > *").forEach((e, k) => e.classList.toggle("on", k === i));
     box.querySelectorAll("[data-n]").forEach(e => e.classList.toggle("on", Number(e.dataset.n) === x.n));
-    const dot = box.querySelector(".sums u"); if (dot) dot.style.cssText = `left:${monthScale.X(x)}%;top:${monthScale.U(x.up)}%`;
+    const dot = box.querySelector(".sums u"), sum_ = box.querySelector(".sums em"), at_ = `left:${monthScale.X(x)}%;top:${monthScale.U(x.up)}%`; dot.style.cssText = at_;
+    // How much it was by then, until it's all of it
+    sum_.textContent = x.up && x.up < monthScale.all ? whole(x.up) : ""; sum_.style.cssText = at_;
   }
   // ---- Wrapped ----
   const opener = (key, now) => Wrapped.ready(key, now) && Store.runs().some(r => r.day.startsWith(key)) ? `<a class="open-wrap" href="#wrapped-${key}">${key.length === 4 ? key : month(key + "-15")} wrapped &nbsp;→</a>` : "";
