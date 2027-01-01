@@ -65,7 +65,7 @@
     drawWeek();
   }
   function drawWeek() {
-    const { d, w, list, i } = weeks_, { plan, now } = d, on = list[i], box = $(".plan-graph"), W = box.clientWidth, H = Math.max(84, Math.min(160, innerHeight - 714)), x0 = 41, step = (W - x0) / list.length, bw = Math.max(1.5, Math.min(step * .74, 22)), base = 46 + H, mid = k => x0 + step * (k + .5), name = m => month(plus(m, 6)).slice(0, 3);
+    const { d, w, list, i } = weeks_, { plan, now } = d, on = list[i], box = $(".plan-graph"), W = box.clientWidth, H = Math.max(84, Math.min(160, innerHeight - 726)), x0 = 41, step = (W - x0) / list.length, bw = Math.max(1.5, Math.min(step * .74, 22)), base = 46 + H, mid = k => x0 + step * (k + .5), name = m => month(plus(m, 6)).slice(0, 3);
     const most = Math.max(10, ...list.map(x => x.sum)), top = most * 1.08, rung = most <= 12 ? 5 : most <= 40 ? 10 : most <= 90 ? 20 : 50, Y = v => base - v / top * H;
     // Only the top of a bar is round
     const bar = (x, y, h, k, o, up) => { const r = up ? Math.min(3, h / 2, bw / 2) : 0; return `<path class="p-${k}" style="opacity:${o}" d="M${x.toFixed(2)} ${(y + r).toFixed(2)}q0 ${-r} ${r} ${-r}h${(bw - 2 * r).toFixed(2)}q${r} 0 ${r} ${r}V${(y + h).toFixed(2)}h${-bw.toFixed(2)}Z"/>`; };
