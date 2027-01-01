@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a year in one graph), a month, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.17.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.18.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -94,10 +94,14 @@
   const until = day => { const n = Math.round((at(day) - at(today())) / 864e5); return n > 1 ? n + " days" : n === 1 ? "tomorrow" : n ? "" : "today"; };
   function events() {
     if (!Store.plan()) return start();
-    const l = Store.events(), runs = Store.runs(), now = today(), item = e => { const run = e.day <= now && Plan.runOf(e, runs); return `<a class="ev" href="#event-${esc(e.id)}"><b>${esc(e.name)}</b><em>${run ? clock(run.s) : e.day >= now ? until(e.day) : ""}</em><small>${dm(e.day)} ${e.day.slice(0, 4)}, ${e.km} km${target(e) ? `, aiming for ${target(e)}` : ""}</small></a>`; };
-    const part = (title, k) => k.length ? `<h2 class="month">${title}</h2>${k.map(item).join("")}` : "", next = l.filter(e => e.day >= now);
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">events</h1>${part("signed up", next.filter(e => e.status === "in"))}${part("interested", next.filter(e => e.status !== "in"))}<a class="out" href="#event-new">add an event</a>${part("done", l.filter(e => e.day < now).reverse())}`;
+    const now = today(), runs = Store.runs(), l = Store.events().map(e => { const run = e.day <= now && Plan.runOf(e, runs), past = !!run || e.day < now, signed = e.status === "in"; return { ...e, past, is: run ? "done" : past ? "off" : signed ? "in" : "maybe", word: run ? ` in ${clock(run.s)}` : past ? signed ? ", no run connected" : ", not run" : signed ? ", signed up" : ", interested" }; });
+    const i = l.findIndex(e => !e.past), rows = l.some(e => e.day === now) ? l : l.toSpliced(i < 0 ? l.length : i, 0, { day: now, is: "now" });
+    // The further apart in time, the longer the line between them, within reason
+    const gap = (a, b) => b ? Math.min(6, Math.max(1, (at(b.day) - at(a.day)) / 864e5 / 30 * .8)).toFixed(2) : 1.2, year = d => d.slice(0, 4);
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="heading">events</h1><ol class="road">${rows.map((e, n) => `${n && year(rows[n - 1].day) === year(e.day) ? "" : `<li class="year${e.day <= now ? " past" : ""}">${year(e.day)}</li>`}<li class="${e.is}${e.day < now ? " past" : ""}" style="--gap:${gap(e, rows[n + 1])}rem">${e.is === "now" ? "<span>today</span><i></i>" : `<a href="#event-${esc(e.id)}"><span>${e.day === now ? "today" : dm(e.day)}</span><i></i><b>${esc(e.name)}</b><small>${e.km} km${e.word}</small></a>`}</li>`).join("")}<li class="plus"><a href="#event-new"><i></i><b>add an event</b></a></li></ol>`;
   }
+  // Where to open the events: at the top when today is in sight, or else with today a third of the way down, with what you did last above it
+  const todayAt = () => { const row = $(".road .now") || [...app.querySelectorAll(".road li:not(.year)")].find(r => !r.matches(".past")); const y = row ? row.getBoundingClientRect().top + scrollY : 0; return y > innerHeight * .6 ? y - innerHeight / 3 : 0; };
   const goals = e => `<div class="two"><label>target pace<input id="ev-pace" data-clock inputmode="numeric" autocomplete="off" placeholder="6:30" value="${e.pace ? pace(e.pace) : ""}"></label><label>or time<input id="ev-time" data-clock inputmode="numeric" autocomplete="off" placeholder="1:50" value="${target(e)}"></label></div>`;
   const form = (e, fixed) => `<form id="event-form" data-id="${esc(e.id || "")}">${fixed ? `<input id="ev-km" type="hidden" value="${e.km}">${goals(e)}` : `<label>name<input id="ev-name" maxlength="60" autocomplete="off" required value="${esc(e.name || "")}"></label><div class="two"><label>date<input id="ev-day" type="date" required value="${esc(e.day || "")}"></label><label>km<input id="ev-km" inputmode="decimal" autocomplete="off" required value="${e.km || ""}"></label></div>
       ${goals(e)}`}
@@ -639,11 +643,13 @@
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     // A run opens at its top, but coming back from its graphs you are where you left
     if (/^(run|log)$/.test(kind) && !last.startsWith("graphs-") && keep !== true) delete spots[hash];
+    // The events open at today, but coming back from one you are where you left
+    if (hash === "events" && !last.startsWith("event-") && keep !== true) delete spots[hash];
     last = hash;
     app.className = "";
     if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: graphScreen })[kind](id); else ({ timeline, lookup, trends, shoes, events, new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
-    if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] || 0);
+    if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (hash === "events" ? todayAt() : 0));
   }
   // After "done": GitHub's job asks Garmin, which takes a minute or two.
   let round = 0;
@@ -661,7 +667,7 @@
   // Redraws without a word, but not a screen you may be typing or reading in.
   const quietly = () => { if (!/^(tell|shoe-|tread-|ev-|pl-|kg-|until)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|trends|shoes|events|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
-  addEventListener("scroll", () => { if (/^#(timeline|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; }, { passive: true });
+  addEventListener("scroll", () => { if (/^#(timeline|events$|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
   app.addEventListener("click", e => {
     if (e.target.closest("[data-shut]")) { editing = draft = weighing = null; return route(true); }
