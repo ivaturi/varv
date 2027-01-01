@@ -106,10 +106,13 @@
   const form = (e, fixed) => `<form id="event-form" data-id="${esc(e.id || "")}">${fixed ? `<input id="ev-km" type="hidden" value="${e.km}">${goals(e)}` : `<label>name<input id="ev-name" maxlength="60" autocomplete="off" required value="${esc(e.name || "")}"></label><div class="two"><label>date<input id="ev-day" type="date" required value="${esc(e.day || "")}"></label><label>km<input id="ev-km" inputmode="decimal" autocomplete="off" required value="${e.km || ""}"></label></div>
       ${goals(e)}`}
       <label>link<input id="ev-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="the event's page" value="${esc(e.link || "")}"></label><label>sign-up details<textarea id="ev-details" rows="2" maxlength="3000" placeholder="start number, start group, where to pick it up…">${esc(e.details || "")}</textarea></label><p class="message" role="status"></p><button class="do k-easy"><span>save</span></button></form>`;
+  // What you can do with an event, in one row: a drawing and a word or two each
+  const DRAWN = { plan: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', ticked: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 15l2.2 2.2L15.2 13"/>', page: '<path d="M19 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4.5M14.5 4H20v5.5M20 4l-9 9"/>', hills: '<path d="M2.5 19l6.5-11 4 6.5 2.5-3.5 6 8z"/>', watch: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M9.5 3h5M12 3v3.5"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>', pencil: '<path d="M4.5 19.5l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L9 18.5zM14 6.5l3.5 3.5"/>' };
+  const drawn = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${DRAWN[k]}</svg>`, act = (k, word, how) => { const tag = how.startsWith("href") ? "a" : "button"; return `<${tag} ${how}>${drawn(k)}<span>${word}</span></${tag}>`; };
   // A shorter one before the race you train for is part of that plan. Any other can have a plan of its own.
-  const inside = (e, p) => p.race && e.day < p.race.day && e.km < p.race.km ? (r => r && !r.none && r.km === e.km ? `<p>It's in your plan.</p>` : `<button data-inplan="${esc(e.id)}">put it in your plan</button>`)(Store.own().runs[e.day]) : `<a href="#new-${esc(e.id)}">make a plan for it ›</a>`;
+  const inside = (e, p) => p.race && e.day < p.race.day && e.km < p.race.km ? (r => r && !r.none && r.km === e.km ? act("ticked", "in your plan", `href="#run-${e.day}"`) : act("plan", "add to plan", `data-inplan="${esc(e.id)}"`))(Store.own().runs[e.day]) : act("plan", "make a plan", `href="#new-${esc(e.id)}"`);
   // The course of an event: its hills, and what to do about the biggest climb while there is still time.
-  let trouble = "";
+  let trouble = "", revising = false, panel = null; // the form in place of the page, and what is open under the row
   function course(e, ahead) {
     if (!e.course) return trouble ? `<p class="message course" role="status">${esc(trouble)}</p>` : "";
     const say = ahead && Hills.advice(e.course), off = Math.abs(e.course.km - e.km) > e.km * .15;
@@ -127,15 +130,20 @@
     const run = e.day <= now && Plan.runOf(e, runs), near = runs.filter(r => r.id === run?.id || r.day >= plus(e.day, -3) && r.day <= plus(e.day, 3)), mine = id === Store.raceId(), p = Store.plan(), won = run && e.pace && run.s / e.km <= e.pace;
     const ahead = e.day >= now, signed = e.status === "in", mark = (v, t, on) => `<button data-status="${v}" data-event="${esc(id)}" aria-pressed="${on}"><i></i>${t}</button>`;
     const runs_ = e.day <= now && near.length ? `<div class="chips k-easy">${near.map(r => `<button data-evrun="${esc(r.id)}" data-event="${esc(id)}" aria-pressed="${r.id === run?.id}">${dm(r.day)}, ${+r.km.toFixed(1)} km</button>`).join("")}<button data-evrun="none" data-event="${esc(id)}" aria-pressed="${e.run === "none"}">none of these</button></div>` : "";
-    app.innerHTML = `${top}<div class="event"><h1 class="heading">${esc(e.name)}</h1><p class="sub">${wd(e.day)} ${dm(e.day)} ${e.day.slice(0, 4)}${ahead ? ", " + until(e.day) : ""}</p>
+    const head = `<div class="named-event"><h1 class="heading">${esc(e.name)}</h1><button class="pencil" data-revise aria-label="${mine ? "change target" : "edit"}" aria-pressed="${revising}">${drawn("pencil")}</button></div><p class="sub">${wd(e.day)} ${dm(e.day)} ${e.day.slice(0, 4)}${ahead ? ", " + until(e.day) : ""}</p>`;
+    if (revising) {
+      app.innerHTML = `${top}<div class="event">${head}${mine ? `<p class="src">A new target moves the race pace, and the 10 km test when there is one. Your easy runs stay, since they follow what you can do now. For another date or distance, make a new plan.</p>` : ""}${runs_ && run ? `<p class="src">your run that day</p>${runs_}` : ""}${form(e, mine)}${e.course ? `<button class="quiet" data-nocourse="${esc(id)}">remove the course</button><br>` : ""}${mine ? "" : `<button class="quiet" data-drop="${esc(id)}">remove this event</button>`}</div>`;
+      return;
+    }
+    const open = panel ?? (runs_ && !run && e.run !== "none" ? "connect" : ""), opens = k => `data-panel="${k}" aria-expanded="${open === k}"`;
+    const acts = [run && act("watch", "your run", `href="#log-${esc(run.id)}"`), runs_ && !run && act("link", "connect a run", opens("connect")), mine && !run && act("watch", "how to run it", `href="#run-${e.day}"`), e.day > now && !mine && inside(e, p), ahead && !e.course && act("hills", "add course", opens("course")), /^https?:\/\//.test(e.link || "") && act("page", "event page", `href="${esc(e.link)}" target="_blank" rel="noopener"`)].filter(Boolean);
+    app.innerHTML = `${top}<div class="event">${head}
       <p class="fact">${e.km} km${run ? ` in ${clock(run.s)}` : e.pace ? `, aiming for ${target(e)}` : ""}</p>${run ? `<p class="sub">${pace(run.s / run.km)} per km${e.pace ? won ? ". You made it." : `. The target was ${target(e)}.` : ""}</p>` : e.pace ? `<p class="sub">${pace(e.pace)} per km, ${kph(e.pace)} kph</p>` : ""}
       ${ahead && !run ? `<div class="marks">${mark("interested", "interested", !signed)}${mark("in", "signed up", signed)}</div>` : ""}
       ${e.details ? `<p class="lines">${esc(e.details)}</p>` : ""}
-      ${course(e, ahead)}
-      <div class="rows">${run ? `<a href="#log-${esc(run.id)}">the run ›</a>` : ""}${mine && !run ? `<a href="#run-${e.day}">how to run it ›</a>` : ""}${e.day > now && !mine ? inside(e, p) : ""}${/^https?:\/\//.test(e.link || "") ? `<a href="${esc(e.link)}" target="_blank" rel="noopener">event page ↗</a>` : ""}
-      ${runs_ && !run ? `<details${e.run === "none" ? "" : " open"}><summary>connect a run</summary>${runs_}</details>` : ""}
-      ${ahead && !e.course ? `<details class="add"><summary>add the course</summary><div class="chips"><label class="file"><input type="file" data-course="${esc(id)}">from a GPX file</label>${ranIt(e).map(r => `<button data-ranit="${esc(r.id)}" data-event="${esc(id)}">your run ${dm(r.day)}, ${+r.km.toFixed(1)} km</button>`).join("")}</div></details>` : ""}
-      <details class="edit"><summary>${mine ? "change target" : "edit"}</summary>${mine ? `<p class="src">A new target moves the race pace, and the 10 km test when there is one. Your easy runs stay, since they follow what you can do now. For another date or distance, make a new plan.</p>` : ""}${runs_ && run ? `<p class="src">your run that day</p>${runs_}` : ""}${form(e, mine)}${e.course ? `<button class="quiet" data-nocourse="${esc(id)}">remove the course</button><br>` : ""}${mine ? "" : `<button class="quiet" data-drop="${esc(id)}">remove this event</button>`}</details></div></div>`;
+      ${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}
+      ${open === "connect" && runs_ && !run ? runs_ : ""}${open === "course" && ahead && !e.course ? `<div class="chips"><label class="file"><input type="file" data-course="${esc(id)}">from a GPX file</label>${ranIt(e).map(r => `<button data-ranit="${esc(r.id)}" data-event="${esc(id)}">your run ${dm(r.day)}, ${+r.km.toFixed(1)} km</button>`).join("")}</div>` : ""}
+      ${course(e, ahead)}</div>`;
   }
 
   function home() {
@@ -640,7 +648,7 @@
   function route(keep) {
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
-    if (keep !== true) { trouble = ""; editing = draft = weighing = null; reachOpen = false; }
+    if (keep !== true) { trouble = ""; revising = false; panel = null; editing = draft = weighing = null; reachOpen = false; }
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
     // A run opens at its top, but coming back from its graphs you are where you left
@@ -699,10 +707,12 @@
     else if (s.unlog) { Store.logged(s.unlog, { gone: true }); location.hash = "#timeline"; }
     else if ("ranges" in s) { rangeOpen = !rangeOpen; route(true); }
     else if (s.range) { range = { kind: s.range, ...(s.n && { n: Number(s.n) }) }; try { localStorage.setItem(RANGE, JSON.stringify(range)); } catch (e) {} if (!s.n) rangeOpen = false; route(true); }
+    else if ("revise" in s) { revising = !revising; panel = null; route(true); scrollTo(0, 0); $(".pencil").focus({ preventScroll: true }); }
+    else if (s.panel) { panel = b.getAttribute("aria-expanded") === "true" ? "" : s.panel; route(true); $(`[data-panel="${s.panel}"]`)?.focus({ preventScroll: true }); }
     else if (s.status) { Store.event(s.event, { status: s.status }); route(true); }
     else if (s.evrun) { Store.event(s.event, { run: s.evrun }); route(true); }
-    else if (s.ranit) { const r = Store.runs().find(x => x.id === s.ranit); if (r?.hills) { trouble = ""; Store.event(s.event, { course: r.hills }); route(true); } }
-    else if (s.nocourse) { Store.event(s.nocourse, { course: null }); route(true); }
+    else if (s.ranit) { const r = Store.runs().find(x => x.id === s.ranit); if (r?.hills) { trouble = ""; panel = null; Store.event(s.event, { course: r.hills }); route(true); } }
+    else if (s.nocourse) { Store.event(s.nocourse, { course: null }); revising = false; route(true); }
     else if (s.drop) { if (b.dataset.sure) { Store.event(s.drop, { gone: true }); location.hash = "#events"; } else { b.dataset.sure = "1"; b.textContent = "tap again to remove it"; } }
     else if (s.pick) { Store.pick(s.day, s.pick).then(() => lately(s.day) && look(s.day)); route(true); }
     else if (s.shoe) { Store.wore(s.day, s.shoe); route(true); }
@@ -746,7 +756,7 @@
   addEventListener("change", async e => {
     const id = e.target.dataset?.course, file = id && e.target.files[0], here = location.hash;
     if (!file) return;
-    try { if (file.size > 3e7) throw new Error("That file is too big to be a course."); const c = Hills.gpx(await file.text()); trouble = ""; Store.event(id, { course: c }); }
+    try { if (file.size > 3e7) throw new Error("That file is too big to be a course."); const c = Hills.gpx(await file.text()); trouble = ""; panel = null; Store.event(id, { course: c }); }
     catch (x) { trouble = /^(That|There)/.test(x.message) ? x.message : "That file couldn't be read."; }
     if (location.hash === here) route(true);
   });
