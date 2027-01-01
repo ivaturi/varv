@@ -9,7 +9,7 @@ What we're testing: whether one line through time shows at a glance what's behin
 - A ring is an event you're interested in, a dot is one you've signed up for, and a tick is one you've run, with your time.
 - Every event ahead shows the days left.
 - The further apart two events are, the longer the line between them.
-- An event's own page is smaller and calmer: its name, one line with the distance and your target or time, the same ring and dot to tap, and one row of icons for the rest.
+- An event's own page is smaller and calmer: its name, one line with the distance and your target or time, the same ring and dot to tap, and a short list with icons for the rest.
 - The pencil beside the name opens the form. There you can also change which run it was.
 - Add a course from a GPX file or from a run you've done there, both in one place.
 - A long line opens at today. Scroll up for what you've run, and down for what's ahead.
