@@ -1,5 +1,7 @@
 # Learning log
 
+- **2027-01-01, trends.** Tried: five even graphs, and a list, a box and a drop-down to pick the period. Learned: one graph leads and the rest stays small, and two wheels that the graphs follow beat any list. Next: see if the wheels are found, and if metres per heartbeat is missed.
+- **2027-01-01, the run page.** Tried: a standing line with numbers, splits under a line, graphs side by side, then one graph with bars. Learned: graphs beat numbers, and a graph is read from left to right. Pale bars with a line over them are calm and still quick to read. Next: see if what's behind the three drawings gets found.
 - **2027-01-01, a timeline of runs.** Tried: the name timeline for the year and its months, and words in the menu. Learned: those are stats, and a timeline is one line you look back along. Next: see if the drawings are found without words.
 - **2027-01-01, from the year into a month.** Tried: a small arrow after the month's name, then a button, letters to tap, and a card. Learned: the small link was hidden between the numbers. The card won, with the name on top. Next: see if the card gets tapped.
 - **2027-01-01, the year's totals.** Tried: opening on the current month, with the plan in pale bars. Learned: the timeline is for what's done, and the whole year comes first. Next: see if the plan is missed there.
