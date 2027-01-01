@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.25.0 · Trends on one page (2027-01-01)
+
+What we're testing: whether you look at trends more often when they fit on one screen, and whether turning two wheels beats picking from a list.
+
+**What's new for you**
+- Trends fits on one screen: pace in bars with your heart rate as a line, and steps, sleep and weight small under it.
+- Put a finger on any graph to read a day, a week or a month in all of them at once.
+- Pick the period with two wheels at the top right. Turn the number, turn the word between days, weeks, months and years, and the graphs follow. It remembers your last number for each word.
+- One sentence says what matters most, instead of a line under every graph.
+- Log your weight with the plus beside it. It gets a graph once there are two days, weeks or months to compare.
+
+Known gaps: the totals, the distance graphs and wrapped are in stats only. Metres per heartbeat and how hard runs felt have no graph anymore. "This month" and "this year" are gone, since the wheels count back from today. Pace includes the watch's guess for treadmill runs that you haven't corrected.
+
 ## 0.24.0 · The run page (2027-01-01)
 
 What we're testing: whether a run says more when its graph is the page, and the rest is a tap away.

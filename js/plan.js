@@ -111,17 +111,16 @@ const Plan = (() => {
     return { ...rest, paces: { ...plan.paces, easy, slow: easy + 15, tempo: five(plan.paces.tempo), test: five(plan.paces.test), ...(!plan.race?.goal && { race: five(plan.paces.race) }) } };
   }
   // The first day of what trends look at: this month, this year, or the last n months or years up to today.
-  function since({ kind, n = 12 }, now) {
-    if (kind === "month") return now.slice(0, 7) + "-01";
-    if (kind === "year") return now.slice(0, 4) + "-01-01";
+  function since({ kind, n }, now) {
+    if (kind === "days" || kind === "weeks") return plus(now, 1 - n * (kind === "weeks" ? 7 : 1));
     const d = at(now), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() - (kind === "years" ? 12 * n : n)); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
     return plus(iso(d), 1);
   }
-  // The same stretch in even pieces, { from, to, unit }: days up to a month, weeks up to a year, and then months.
-  function pieces(from, now) {
-    const n = Math.round((at(now) - at(from)) / 864e5) + 1, unit = n <= 31 ? "day" : n <= 366 ? "week" : "month", out = [];
-    for (let a = unit === "week" ? plus(from, -((at(from).getDay() + 6) % 7)) : unit === "month" ? from.slice(0, 7) + "-01" : from; a <= now;) { const b = unit === "day" ? a : unit === "week" ? plus(a, 6) : plus(plus(a.slice(0, 7) + "-28", 7).slice(0, 7) + "-01", -1); out.push({ from: a, to: b, unit }); a = plus(b, 1); }
-    return out;
+  // The same stretch in even pieces, { from, to, unit }: days up to a month, weeks up to half a year, months up to two years, and then quarters. The first one is whole, so eight weeks can touch nine: most says how many there may be when the pieces are what was asked for.
+  function pieces(from, now, most) {
+    const n = Math.round((at(now) - at(from)) / 864e5) + 1, unit = n <= 31 ? "day" : n <= 190 ? "week" : n <= 800 ? "month" : "quarter", out = [], m = { month: 1, quarter: 3 }[unit], start = m === 3 ? `${from.slice(0, 5)}${String(Math.floor((from.slice(5, 7) - 1) / 3) * 3 + 1).padStart(2, "0")}-01` : from.slice(0, 7) + "-01";
+    for (let a = unit === "week" ? plus(from, -((at(from).getDay() + 6) % 7)) : m ? start : from; a <= now;) { let b = a; if (unit === "week") b = plus(a, 6); else if (m) { const d = at(a); d.setMonth(d.getMonth() + m); b = plus(iso(d), -1); } out.push({ from: a, to: b, unit }); a = plus(b, 1); }
+    return unit === "month" || unit === "week" ? out.slice(-(most || out.length)) : out;
   }
   // The run of an event: the one you connected, or else the longest on its day.
   // What kind of run it was, from what you wrote about it. Nothing when the words don't say.

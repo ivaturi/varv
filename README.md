@@ -20,7 +20,7 @@ Run locally: `python3 -m http.server` and open it in a browser. The themes come 
 - `js/store.js`: the ticks on this device, and the sync. The token is under `varv.repo.token`.
 - `js/wrapped.js`: the cards of a month's or a year's wrapped.
 - `js/quotes.js`: the quotes on home until a run is done.
-- `js/chart.js`: the small graphs. `js/ran.js`: the graphs of a run, with a bar for each km, and the finger that reads them.
+- `js/chart.js`: the small graphs. `js/ran.js`: the graphs in bars, of a run and of trends, and the finger that reads them. `js/wheels.js`: the two wheels that pick the period in trends.
 - `js/app.js`: the screens. `js/theme.js`: the theme, the texture, the typeface and light or dark.
 - New runs and sleep are fetched from Garmin by a job in `varv-log`. "done" starts it; it also runs a few times a day.
 - `coach.json` comes from the same job, which asks Claude and uses `js/plan.js` from here, so the coach and the app agree on the plan.

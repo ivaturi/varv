@@ -1,4 +1,4 @@
-// A run's own graphs, km by km, and what a finger on them reads: one for the run page, and one with how you moved.
+// The graphs in bars, and what a finger on them reads: a run km by km, how you moved in it, and trends over days, weeks or months.
 // A bar is a km (or a lap of the watch), as wide as it was long. Its height is what the watch measured for it, and no number is made up.
 const Ran = (() => {
   const kept = {}, INK = "var(--ink)", SOFT = "var(--soft)", r1 = v => v.toFixed(1), esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -70,8 +70,45 @@ const Ran = (() => {
         y = low + 20;
       }
       return [y + 2, out + (on ? finger(X((on.from + on.to) / 2), 20, y - 20) + dots : "") + foot(c, X, y - 2, W, on)];
+    },
+    // Trends: a bar is a day, a week, a month or a quarter. Pace and heart rate as on the run page, and the rest small under it.
+    trends(c, W, i) {
+      const on = c.bars[i], small = c.rows.length, free = innerHeight - 560 - (c.weighed ? 52 : 0), h = Math.max(34, Math.min(56, free * .2)), x0 = 38, x1 = W - 38, X = k => x0 + k / c.km * (x1 - x0); let y = 0, out = "", dots = "";
+      if (c.pace) {
+        const H = Math.max(84, Math.min(190, free * .6)), top = 28, low = top + H + 8, v = k => c.bars.filter(b => b[k] > 0), P = scale(v("pace").map(b => b.pace), top, H, { down: true, few: 40, steps: [10, 15, 30, 60, 120, 240], most: 4 }), B = v("heart").length && scale(v("heart").map(b => b.heart), top, H, { few: 20, steps: [5, 10, 20, 50], most: 4 });
+        const pace = on ? on.pace : c.pace, beat = on ? on.heart : c.beat;
+        out += `<g class="tops"><text x="0" y="12"><tspan class="strong">${pace ? c.say(pace) : "–"}</tspan><tspan dx="5">pace</tspan></text>${B ? `<text x="${W}" y="12" text-anchor="end">heart<tspan dx="5" class="strong">${beat ? Math.round(beat) : "–"}</tspan></text>` : ""}</g>
+          ${P.marks.map(m => word(0, P.Y(m) + 4, c.say(m))).join("")}${B ? B.marks.map(m => word(W, B.Y(m) + 4, m, { to: "end" })).join("") : ""}
+          ${v("pace").map(b => bar(X(b.from), X(b.to), P.Y(b.pace), low, `fill:${c.grade ? Chart.shade(c.grade(b.pace)) : SOFT};opacity:${on ? b === on ? 1 : .22 : .42}`)).join("")}
+          ${B ? through(v("heart").map(b => [X((b.from + b.to) / 2), B.Y(b.heart)]), `color-mix(in srgb, ${INK} 72%, var(--paper))`) : ""}`;
+        if (on?.pace) dots += dot(X(i + .5), P.Y(on.pace)); if (on?.heart && B) dots += dot(X(i + .5), B.Y(on.heart));
+        y = low + 20;
+      }
+      const top0 = c.pace ? 22 : 20;
+      for (const q of c.rows) { const [low, drawn, d] = strip(c, q, y, h, X, x0, x1, W, on); out += drawn; dots += d; y = low + 20; }
+      return [y + 2, out + (on ? finger(X(i + .5), top0, y - 20) + dots : "") + under(c, X, y - 2, W, on)];
+    },
+    weight(c, W, i) {
+      const on = c.bars[i], x0 = 38, x1 = W - 38, X = k => x0 + k / c.km * (x1 - x0), [low, out, d] = strip(c, c.rows[0], 0, 34, X, x0, x1, W - 34, on);
+      return [low + 2, out + (on ? finger(X(i + .5), 20, low) + d : "")];
     }
   };
+  // One small graph: the bar is the average, and the line is the same, calmed by its neighbours
+  function strip(c, q, y, h, X, x0, x1, W, on) {
+    const l = c.bars.filter(b => b[q.key] > 0), v = b => b[q.key], top = y + 25, low = y + 21 + h, s = scale(l.map(v), top, h - 9, { few: q.few, steps: q.steps, most: 2 }), color = `var(--m-${q.key})`, now = on ? v(on) : q.value;
+    return [low, `<text x="0" y="${r1(y + 12)}" class="strong" style="fill:${color}">${q.title}</text><text x="${W}" y="${r1(y + 12)}" text-anchor="end"><tspan class="strong">${now ? q.say(now) : "–"}</tspan><tspan dx="4">${q.unit}</tspan></text>
+      ${s.marks.map(m => `<path class="rule" d="M${x0} ${r1(s.Y(m))}H${x1}"/>` + word(0, s.Y(m) + 4, q.mark ? q.mark(m) : +m.toFixed(1))).join("")}${l.map(b => bar(X(b.from), X(b.to), s.Y(v(b)), low, `fill:${color};opacity:${on ? b === on ? .5 : .14 : .2}`)).join("")}
+      ${through(l.map((b, n) => { const k = l.slice(Math.max(0, n - 1), n + 2); return [X((b.from + b.to) / 2), s.Y(q.key === "weight" ? v(b) : k.reduce((a, z) => a + v(z), 0) / k.length)]; }), color)}`, on && v(on) > 0 ? dot(X((on.from + on.to) / 2), s.Y(v(on))) : ""];
+  }
+  // A line from its first point to its last. A single one is a dot.
+  const through = (p, color) => p.length > 1 ? `<path class="line" d="${Chart.curve(p)}" style="stroke:${color}"/>` : p.map(q => `<path class="line" d="M${r1(q[0])} ${r1(q[1])}h.01" style="stroke:${color};stroke-width:5"/>`).join("");
+  // When it was: every month with its letter, or about four of the others
+  function under(c, X, y, W, on) {
+    if (on) { const half = on.name.length * 3.9, x = X((on.from + on.to) / 2); return word(Math.max(half, Math.min(W - half, x)), y, on.name, { to: "middle", color: INK, bold: true }); }
+    const n = c.bars.length, by = c.every ? 1 : Math.max(1, Math.ceil(n / 4)), l = []; let was = "";
+    for (let i = n - 1; i >= 0; i -= by) { const t = c.label(c.bars[i]); if (c.years && t === was) continue; was = t; l.push(word(Math.min(W - 18, X(i + .5)), y, t, { to: "middle" })); }
+    return l.join("");
+  }
   const wide = () => { const a = document.getElementById("app"), s = getComputedStyle(a); return a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
   const svg = (c, W, i) => { const [h, inside] = paint[c.as](c, W, i); return `<svg width="${W}" height="${Math.round(h)}" viewBox="0 0 ${W} ${Math.round(h)}" aria-hidden="true">${inside}</svg>`; };
   function put(c, label) { kept[c.as] = c; return `<div class="chart ran-graph" data-ran="${c.as}" role="img" aria-label="${esc(label)}">${svg(c, wide())}</div>`; }
@@ -95,15 +132,24 @@ const Ran = (() => {
   }
   function moved(run) { const rows = moves(run); return rows.length ? put({ as: "moved", bars: rows[0].bars, km: run.km, rows }, rows.map(q => `${q.title} ${q.value} ${q.unit}`).join(", ")) : ""; }
 
+  function trends(c, { say, slept, grade }) {
+    const some = (k, n = 1) => c.bars.filter(b => b[k] > 0).length >= n, base = { bars: c.bars, km: c.bars.length, label: c.label, every: c.every, years: c.years };
+    const rows = [some("steps") && { key: "steps", title: "steps", unit: "a minute", value: c.steps, say: Math.round, few: 12, steps: [5, 10, 20, 50] }, some("sleep") && { key: "sleep", title: "sleep", unit: "a night", value: c.sleep, say: slept, mark: m => +(m / 60).toFixed(1) + "h", few: 90, steps: [30, 60, 120, 240] }].filter(Boolean), weighed = some("weight", 2);
+    return { main: some("pace") || rows.length ? put({ ...base, as: "trends", rows, weighed, pace: c.pace, beat: c.beat, say, grade }, [c.pace && `pace ${say(c.pace)} per km`, c.beat && `heart rate ${Math.round(c.beat)}`, ...rows.map(q => `${q.title} ${q.say(q.value)} ${q.unit}`)].filter(Boolean).join(", ") + ", on average") : "",
+      weight: weighed ? put({ ...base, as: "weight", rows: [{ key: "weight", title: "weight", unit: "kg", value: c.weight, say: v => v.toFixed(1), few: 6, steps: [2, 5, 10] }] }, `weight ${c.weight.toFixed(1)} kg, average of four weeks`) : "" };
+  }
+
   // A finger reads the bar it is on. Only the drawing inside changes, never the box that the finger is on, or the phone would lose the touch.
   function read(e) {
     const box = e.target.closest?.("[data-ran]"), c = box && kept[box.dataset.ran]; if (!c) return;
-    const W = wide(), x0 = c.as === "run" ? 38 : 36, x1 = c.as === "run" ? W - (c.heart.length ? 40 : c.hills ? 44 : 0) : W, k = (e.clientX - box.getBoundingClientRect().left - x0) / (x1 - x0) * c.km, n = c.bars.findIndex(b => k < b.to), i = n < 0 ? c.bars.length - 1 : n;
-    if (box.dataset.on !== String(i)) { box.dataset.on = i; box.innerHTML = svg(c, W, i); }
+    const W = wide(), x0 = c.as === "moved" ? 36 : 38, x1 = c.as === "run" ? W - (c.heart.length ? 40 : c.hills ? 44 : 0) : c.as === "moved" ? W : W - 38, k = (e.clientX - box.getBoundingClientRect().left - x0) / (x1 - x0) * c.km, n = c.bars.findIndex(b => k < b.to), i = n < 0 ? c.bars.length - 1 : n;
+    if (box.dataset.on !== String(i)) for (const b of beside(c)) { b.dataset.on = i; b.innerHTML = svg(kept[b.dataset.ran], W, i); }
   }
+  // Graphs over the same bars are read together
+  const beside = c => [...document.querySelectorAll("[data-ran]")].filter(b => kept[b.dataset.ran].bars === c.bars);
   const rest = box => { const c = kept[box.dataset.ran]; if (c) { delete box.dataset.on; box.innerHTML = svg(c, wide()); } };
   addEventListener("pointerdown", read); addEventListener("pointermove", read);
-  document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && !box.contains(e.relatedTarget)) rest(box); });
+  document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && !box.contains(e.relatedTarget)) beside(kept[box.dataset.ran]).forEach(rest); });
   addEventListener("resize", () => document.querySelectorAll("[data-ran]").forEach(rest));
-  return { graph, moved, moves };
+  return { graph, moved, moves, trends };
 })();
