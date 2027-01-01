@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-01, a quote before the run.** Tried: a quote in place of the tip, at the foot, or in front of the run. Learned: the foot won, whole sentences only, and it stays until the run is done. In large, a digit with a flat top reads as cut off. Next: see if the quotes get read.
 - **2026-12-31, the year, again.** Tried: a switch between distance and time. Learned: both are wanted at once, one growing up and one growing down. Next: see if the month's switch should go too.
 - **2026-12-31, the month.** Tried: calendars, week bars, a list of days, one big number. Learned: they were too big, or time ran in two directions. Small bars from left to right won, with dates for the runs only and pace on top of the bars. A phone's own safe areas have to be in the tests, or a switch ends up under the menu. Next: see if sleep is missed.
 - **2026-12-31, the year.** Tried: twelve rows with numbers. Learned: one graph with one big number reads calmer, and months and weeks are both wanted, as are distance and time. Next: see which of them stays on.

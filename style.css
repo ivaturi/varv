@@ -178,3 +178,5 @@ html { --calm: #1f7a52; --tough: #c8402c; --l-pace: var(--ink); --l-heart: #b455
 
 /* The numbers that stand large, on every screen. Last, so that it wins over each one's own typeface. */
 :is(.huge, .goal b, .at, .span .read b, .stats b, .conv b, .dist input, .big .num) { font-family: var(--digits); } .huge em { font-family: var(--title); }
+/* Its flat 4 reads as cut off when the strokes are thick, so the run's number and Wrapped's are set thinner. */
+[data-font=space] :is(.huge, .wrap-big.num) { font-weight: 400; } [data-font=space] .huge :is(span, em) { font-weight: 600; }

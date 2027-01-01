@@ -1,13 +1,13 @@
 # Changelog
 
-## 0.16.0 · A line before the run (2026-12-31)
+## 0.16.0 · A line before the run (2027-01-01)
 
 What we're testing: whether a good line makes the next run something to look forward to.
 
 **What's new for you**
 - Home shows a quote at the foot until you finish the run, and a new one for each run.
 - There are 46: Tolkien, Kipling, Thoreau, Karin Boye, Eric Thomas and more.
-- With the typeface space, big numbers on every screen are in a clearer one, as in Wrapped. They no longer look cut off at the top.
+- With the typeface space, big numbers on every screen are in a clearer one, as in Wrapped. The run's number on home and the big ones in wrapped are also thinner, so a 4 looks less cut off at the top.
 
 Known gaps: after the last quote they start over. If the plan moves, a quote can come back sooner.
 
