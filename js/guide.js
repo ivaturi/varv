@@ -52,6 +52,27 @@ const Guide = P => {
     ["how fast can i build?", "Make one run longer or harder at a time. A single run much longer than anything in the past month is the risky kind.", "Fellrnr. Limited evidence"],
     ["running and the gym", "Keep heavy squats and deadlifts away from the run that matters most that week.", "Fellrnr"],
     ["dark and ice", "Wear something reflective and a headlamp. On ice use studded shoes, or take the treadmill. It counts.", "Common sense"]];
-  return { kinds, notes, guess: G };
+  // A planned run, block by block, for its picture: how long each takes at its pace, in minutes. lift is how high it stands: walking is low and hard is high.
+  // The minutes are what the plan's paces add up to. A walk in the warm-up doesn't count towards the km, as on the watch.
+  const blocks = (id, x) => {
+    const at = (name, min, sec, lift, color, more) => ({ name, min, lift, color, pace: G || !sec ? "" : pace(sec), kph: G || !sec ? "" : kph(sec), ...more }), EASY = "calm", MID = "long", HARD = "tough";
+    const far = (from, to, sec, what, lift, color, more) => at(`km ${from + 1}${to > from + 1 ? " to " + (Number.isInteger(to) ? to : Math.ceil(to)) : ""}, ${what}`, (to - from) * sec / 60, sec, lift, color, { kph: "", ...more });
+    if (id === "race") return [far(0, a, r1, "hold back", .55, EASY), far(a, b, r2, "settle", .75, MID, { main: 1 }), far(b, N, r3, "spend it", 1, HARD)];
+    if (id === "test") return [at("jog 10 min", 10, E, .35, EASY), far(0, 2, X + 8, "hold back", .75, MID), far(2, 8, X, "hold it", .88, HARD, { main: 1 }), far(8, 10, X, "all in", 1, HARD, { pace: "" }), at("walk 5 min", 5, 0, .2, "", { walk: 1, kph: "5.5" })];
+    const fast = { tempo: T, intervals: I }[id], out = []; let km = 0;
+    // One step of the card, or what is left of it when the km run out
+    const put = ([size, what, , , h], left = Infinity) => {
+      const walk = what === "walk", sec = walk ? 655 : h ? fast : what === "easy jog" ? 600 : id === "long" && size === "2 km" ? S : E, n = parseFloat(size), full = /km$/.test(size) ? n * sec / 60 : /sec$/.test(size) ? n / 60 : n, min = walk ? full : Math.min(full, left * sec / 60), cut = min < full - .1;
+      out.push(at(`${what} ${cut ? Math.max(1, Math.round(min)) + " min" : size}`, min, walk || what === "easy jog" ? 0 : sec, walk ? .2 : h ? 1 : fast ? .48 : sec === S && S !== E ? .62 : .72, walk ? "" : h ? HARD : id === "long" ? MID : EASY, { ...(walk && { walk: 1, kph: "5.5" }), ...(what === "easy jog" && { kph: "6.0" }), ...((h || !fast && !walk && sec === E) && { main: 1 }) }));
+      return min * 60 / sec;
+    };
+    for (const r of kinds[id].quick(x).rows) {
+      if (!r.rows) { const d = put(r); if (r[1] !== "walk") km += d; }
+      else if (/^until/.test(r.times)) { while (x.km - km > .15) for (const s of r.rows) if (x.km - km > .15) km += put(s, x.km - km); if (out.at(-1).walk) out.pop(); }
+      else for (let i = parseInt(r.times); i > 0; i--) r.rows.forEach(s => put(s));
+    }
+    return out;
+  };
+  return { kinds, notes, guess: G, ceiling: C, blocks };
 };
 if (typeof module !== "undefined") module.exports = Guide;

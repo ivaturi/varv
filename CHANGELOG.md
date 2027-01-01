@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.26.0 · A planned run as a picture (2027-01-01)
+
+What we're testing: whether one look at the picture is enough before you go out.
+
+**What's new for you**
+- A planned run is a picture now: wide blocks last longer, tall ones are faster, and the color says how hard they are. Put a finger on a block to read it.
+- Its steps are three or four short lines under it, with pace, treadmill speed and the heart rate to stay under always in sight.
+- The long text, with why, the trap and what to do before you go, is behind the sentence under the steps.
+
+Known gaps: the minutes along the foot are what the plan's paces add up to, so a slower day takes longer.
+
 ## 0.25.1 · The year in sight (2027-01-01)
 
 What we're testing: nothing new, this is a small addition.

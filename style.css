@@ -97,7 +97,6 @@ html { --digits: var(--title); } html[data-font=space] { --digits: "Inter", sans
 .big + .sub + .at { margin-top: .9rem; }
 .unit { display: block; min-height: 44px; margin: .9rem 0 0 auto; font-size: .9375rem; color: var(--soft); }
 .q { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr) auto; align-items: baseline; gap: .4rem; padding: .42rem 0; font: 600 1.75rem/1.2 var(--title); letter-spacing: -.03em; } .q span { font-weight: 400; } .q em { font-style: normal; } .q.hard { color: var(--hard); }
-.at + div > .q:first-child { margin-top: 1.3rem; }
 .loop { margin: .5rem -1rem; padding: .5rem 1rem; border-radius: 18px; background: color-mix(in srgb, var(--c, var(--easy)) 16%, var(--paper)); } .loop p { color: var(--soft); }
 .tell { margin-top: 1.1rem; font: 500 1.375rem/1.35 var(--title); }
 h3 { margin: 1.5rem 0 .2rem; font: 600 1.0625rem/1.4 var(--title); } .more { margin-top: 2.6rem; }
@@ -188,6 +187,9 @@ html { --calm: #1f7a52; --tough: #c8402c; } html[data-mode=dark] { --calm: #8fd6
 /* A run that was done: its graph is the page. Green to red is how hard it was. How you moved is neither, so each of those has a quiet tone that keeps clear of green and red. */
 html { --m-steps: #566f93; --m-stride: #8c6685; --m-bounce: #4c7f83; --m-ground: #7b766b; --m-sleep: #8c6685; --m-weight: var(--soft); } html[data-mode=dark] { --m-steps: #9db0c9; --m-stride: #c4a9c2; --m-bounce: #93bcbd; --m-ground: #b9b4a8; --m-sleep: #c4a9c2; }
 .heading > span { font-weight: 400; color: var(--soft); } .heading:has(+ .sub) { margin-bottom: 0; } .heading + .sub { font-size: .875rem; }
+#app:has(> .ahead) { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+.ahead { margin-top: 1rem; font-size: .9375rem; color: var(--soft); } .ahead p { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 30px; } .ahead .on > :first-child { color: var(--ink); }
+.cue { display: block; margin-top: .6rem; padding: .7rem 0; font-size: .9375rem; line-height: 1.5; } .cue span { color: var(--soft); }
 .ran-graph { margin-top: 1.7rem; touch-action: pan-y; cursor: crosshair; } .ran-graph svg { display: block; pointer-events: none; overflow: visible; }
 .ran-graph text { font: 400 12px "Inter", sans-serif; fill: var(--soft); font-variant-numeric: tabular-nums; } .ran-graph .strong { font-family: var(--title); font-size: 13px; font-weight: 600; fill: var(--ink); }
 .ran-graph .line { fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ran-graph .land { fill: color-mix(in srgb, var(--ink) 11%, var(--paper)); } .ran-graph .rule { stroke: color-mix(in srgb, var(--ink) 9%, var(--paper)); } .ran-graph .finger { stroke: var(--ink); } .ran-graph circle { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }

@@ -88,6 +88,15 @@ const Ran = (() => {
       for (const q of c.rows) { const [low, drawn, d] = strip(c, q, y, h, X, x0, x1, W, on); out += drawn; dots += d; y = low + 20; }
       return [y + 2, out + (on ? finger(X(i + .5), top0, y - 20) + dots : "") + under(c, X, y - 2, W, on)];
     },
+    // A run that is still to come: as wide as each block lasts, and as high as it is fast
+    planned(c, W, i) {
+      const on = c.bars[i], now = on || c.main, X = m => m / c.km * W, low = 30 + c.h, mid = on && X((on.from + on.to) / 2), step = [5, 10, 20, 30, 60].find(s => c.km / s < 6) || 60, marks = [];
+      for (let m = step; X(m) < W - 42; m += step) marks.push(word(X(m), low + 18, marks.length ? m : m + " min", { to: "middle" }));
+      const top = c.guess ? `<tspan>${c.how}</tspan>` : `${now.pace || !now.kph ? `<tspan class="strong">${now.pace || "–"}</tspan><tspan dx="5">pace</tspan>` : ""}${now.kph ? `<tspan dx="${now.pace ? 12 : 0}" class="strong">${now.kph}</tspan><tspan dx="5">kph</tspan>` : ""}`, half = on && on.name.length * 3.9;
+      return [low + 24, `<text x="0" y="12">${top}</text>${c.up ? `<text x="${W}" y="12" text-anchor="end">heart up to<tspan dx="5" class="strong">${c.up}</tspan></text>` : ""}
+        ${c.bars.map(b => bar(X(b.from), X(b.to), low - b.lift * c.h, low, `fill:${b.color ? `var(--${b.color})` : SOFT};opacity:${on ? b === on ? 1 : .2 : b.walk ? .28 : .5}`)).join("")}
+        ${on ? finger(mid, 22, low) + word(Math.max(half, Math.min(W - half, mid)), low + 18, on.name, { to: "middle", color: INK, bold: true }) : marks.join("") + word(W, low + 18, Math.round(c.km), { to: "end" })}`];
+    },
     weight(c, W, i) {
       const on = c.bars[i], x0 = 38, x1 = W - 38, X = k => x0 + k / c.km * (x1 - x0), [low, out, d] = strip(c, c.rows[0], 0, 34, X, x0, x1, W - 34, on);
       return [low + 2, out + (on ? finger(X(i + .5), 20, low) + d : "")];
@@ -132,6 +141,12 @@ const Ran = (() => {
   }
   function moved(run) { const rows = moves(run); return rows.length ? put({ as: "moved", bars: rows[0].bars, km: run.km, rows }, rows.map(q => `${q.title} ${q.value} ${q.unit}`).join(", ")) : ""; }
 
+  // blocks: from the guide. up: the heart rate to stay under. how: what to say while the paces are only a guess.
+  function planned(blocks, { up, how, guess, rows }) {
+    let at = 0; const l = blocks.map(b => ({ ...b, from: at, to: at += b.min }));
+    return put({ as: "planned", bars: l, km: at, main: l.find(b => b.main) || l[0], up, how, guess, h: Math.max(64, Math.min(150, innerHeight - 490 - rows * 30)) }, `about ${Math.round(at)} minutes: ${[...new Set(l.map(b => b.name))].join(", ")}`);
+  }
+
   function trends(c, { say, slept, grade }) {
     const some = (k, n = 1) => c.bars.filter(b => b[k] > 0).length >= n, base = { bars: c.bars, km: c.bars.length, label: c.label, every: c.every, years: c.years };
     const rows = [some("steps") && { key: "steps", title: "steps", unit: "a minute", value: c.steps, say: Math.round, few: 12, steps: [5, 10, 20, 50] }, some("sleep") && { key: "sleep", title: "sleep", unit: "a night", value: c.sleep, say: slept, mark: m => +(m / 60).toFixed(1) + "h", few: 90, steps: [30, 60, 120, 240] }].filter(Boolean), weighed = some("weight", 2);
@@ -142,7 +157,7 @@ const Ran = (() => {
   // A finger reads the bar it is on. Only the drawing inside changes, never the box that the finger is on, or the phone would lose the touch.
   function read(e) {
     const box = e.target.closest?.("[data-ran]"), c = box && kept[box.dataset.ran]; if (!c) return;
-    const W = wide(), x0 = c.as === "moved" ? 36 : 38, x1 = c.as === "run" ? W - (c.heart.length ? 40 : c.hills ? 44 : 0) : c.as === "moved" ? W : W - 38, k = (e.clientX - box.getBoundingClientRect().left - x0) / (x1 - x0) * c.km, n = c.bars.findIndex(b => k < b.to), i = n < 0 ? c.bars.length - 1 : n;
+    const W = wide(), x0 = c.as === "planned" ? 0 : c.as === "moved" ? 36 : 38, x1 = c.as === "run" ? W - (c.heart.length ? 40 : c.hills ? 44 : 0) : /^(moved|planned)$/.test(c.as) ? W : W - 38, k = (e.clientX - box.getBoundingClientRect().left - x0) / (x1 - x0) * c.km, n = c.bars.findIndex(b => k < b.to), i = n < 0 ? c.bars.length - 1 : n;
     if (box.dataset.on !== String(i)) for (const b of beside(c)) { b.dataset.on = i; b.innerHTML = svg(kept[b.dataset.ran], W, i); }
   }
   // Graphs over the same bars are read together
@@ -151,5 +166,5 @@ const Ran = (() => {
   addEventListener("pointerdown", read); addEventListener("pointermove", read);
   document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && !box.contains(e.relatedTarget)) beside(kept[box.dataset.ran]).forEach(rest); });
   addEventListener("resize", () => document.querySelectorAll("[data-ran]").forEach(rest));
-  return { graph, moved, moves, trends };
+  return { graph, moved, moves, trends, planned };
 })();

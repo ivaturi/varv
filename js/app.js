@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the guide, and settings with its pages.
 (() => {
-  const VERSION = "0.25.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.26.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -524,10 +524,26 @@
     if (!x) return location.replace("#home");
     const got = d.done[day];
     if (got?.run) return ranScreen(d, got.run, x);
-    app.innerHTML = `${back()}<h1 class="big">${figures(nameOf(x, d.plan))}</h1><p class="sub">${wd(day)} ${dm(day)}${got ? ", done" : ""}</p>${got ? "" : `<p class="at">${how(x, d.plan)}</p>`}
+    const guide = guideFor(x, d.plan), past = day < d.now, more = (t, c) => `<a class="${c}" href="#why-${day}">${t} <span>›</span></a>`;
+    app.innerHTML = `${back()}<h1 class="heading">${titleOf(x, d.plan)}</h1><p class="sub">${day === d.now ? "today" : day === plus(d.now, 1) ? "tomorrow" : `${wd(day)} ${dm(day)}`}${got ? ", done" : ""}</p>
+      ${got ? "" : ahead(x, d.plan, guide, day <= d.now) + more(guide.kinds[x.kind].quick(x).cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " "), "cue")}
       <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got ? yours(d, day, null, tone(x)) : ""}
-      <div class="${tone(x)}">${got ? "" : card(x.kind, x, guideFor(x, d.plan))}${!got && day <= d.now ? doneFor(day, day < d.now ? "i did run it" : "done") + (Store.watch() ? `<a class="sub twice" href="#add-${day}">or type in km and time</a>` : "") : ""}${got ? `<button class="quiet" data-undo="${day}">undo</button>` : ""}${deep(x.kind, x, guideFor(x, d.plan))}</div>`;
+      <div class="${tone(x)}">${!got && day <= d.now ? doneFor(day, past ? "i did run it" : "done") + (Store.watch() ? `<a class="sub twice" href="#add-${day}">or type in km and time</a>` : "") : ""}${got ? `<button class="quiet" data-undo="${day}">undo</button>${more("how to run it", "cue")}` : ""}</div>`;
+  }
+  const titleOf = (x, plan) => x.kind === "race" ? `${esc(plan.race.name)}<span> ${plan.race.km} km</span>` : x.kind === "test" ? "10 km<span> test</span>" : `${x.reps ? `${x.reps[0]} × ${x.reps[1]} min` : x.km + " km"}<span> ${x.kind}</span>`;
+  // The run as a picture, and its steps in three or four lines. What repeats stands out.
+  function ahead(x, plan, guide, due) {
+    const q = guide.kinds[x.kind].quick(x), loops = q.rows.some(r => r.rows), l = guide.blocks(x.kind, x), usual = l.find(b => b.main)?.pace, calm = !hard(x.kind);
+    const rows = q.rows.map(r => r.rows ? [r.rows.map(s => `${s[1]} ${s[0]}`).join(", "), r.times, 1] : [q.out && /^km/.test(r[0]) ? `${r[0]}: ${r[1]}` : `${r[1]} ${r[0]}`, r[2] && !guide.guess && (q.out || calm && r[2] !== usual) ? `at ${r[2]}` : "", q.out ? r[4] : !loops && r[1] === "jog"]);
+    return Ran.planned(l, { up: calm && guide.ceiling, guess: guide.guess, how: how(x, plan), rows: rows.length + (due ? 4 : 0) }) + `<div class="ahead">${rows.map(([a, b, on]) => `<p${on ? ' class="on"' : ""}><span>${a}</span><span>${b}</span></p>`).join("")}</div>`;
+  }
+  // The long version: why, each step in full, and what to look out for
+  function whyScreen(day) {
+    const d = all(), x = d?.days.find(y => y.day === day);
+    if (!x) return location.replace("#home");
+    const guide = guideFor(x, d.plan);
+    app.innerHTML = `<header class="top"><a href="#run-${day}">‹ run</a></header><h1 class="heading">${titleOf(x, d.plan)}</h1><p class="sub">${guide.kinds[x.kind].line}</p>${deep(x.kind, x, guide)}`;
   }
   function logScreen(id) {
     const d = all(), run = d && Store.runs().find(r => r.id === id);
@@ -673,10 +689,10 @@
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
     if (keep !== true) { trouble = ""; revising = false; panel = null; editing = draft = weighing = null; }
-    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs|yours|coach)-(.+)$/) || [], y = scrollY;
+    const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs|yours|coach|why)-(.+)$/) || [], y = scrollY;
     if (hash === "home" || hash === "timeline" || hash === "stats" || kind === "month") from = hash;
     // A run opens at its top, but coming back from a page of its own you are where you left
-    if (/^(run|log)$/.test(kind) && !/^(graphs|yours|coach)-/.test(last) && keep !== true) delete spots[hash];
+    if (/^(run|log)$/.test(kind) && !/^(graphs|yours|coach|why)-/.test(last) && keep !== true) delete spots[hash];
     // The timeline opens at today, but coming back from a run or an event you are where you left
     if (hash === "timeline" && !/^(run|log|event)-/.test(last) && keep !== true) delete spots[hash];
     if (keep !== true) yearOn.key = "";   // a year always opens on its totals
@@ -684,7 +700,7 @@
     if (hash === "plan" && !/^(run|log|event)-/.test(last) && keep !== true) { delete spots[hash]; openWeek = ""; }
     last = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen, why: whyScreen })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (/^(timeline|plan)$/.test(hash) ? todayAt() : 0));
     sayYear();
