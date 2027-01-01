@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.0 · One timeline (2027-01-01)
+
+What we're testing: whether one line for both what's coming and what you've run is enough, without a screen of its own for events.
+
+**What's new for you**
+- The timeline is redrawn. Months and days are on the left of the line, and what happened is on the right.
+- The line swells at each run, and more for a longer one.
+- Each run says how far and what kind it was, with the time and the pace in small under it. Tap it to open it.
+- Your coming events are on the same line, above today, with the days left. A dot is signed up and a ring is interested.
+- The events screen is gone. Add an event with the plus beside "timeline", and tap an event to open its page.
+
+Known gaps: the kind of a run outside the plan is read from what you wrote, so a run without notes shows only its distance. Events you didn't run are kept but not listed.
+
 ## 0.22.0 · Timeline and stats (2027-01-01)
 
 What we're testing: whether you find your way with drawings instead of words, and look back along the line of runs.

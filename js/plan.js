@@ -124,6 +124,11 @@ const Plan = (() => {
     return out;
   }
   // The run of an event: the one you connected, or else the longest on its day.
+  // What kind of run it was, from what you wrote about it. Nothing when the words don't say.
+  const kindOf = words => {
+    const w = (words || "").toLowerCase(), t = w.split("\n")[0];
+    return /hill rep/.test(w) ? "hills" : /on ?\/? ?offs?\b|onoff|\b\d+s\b.*reps|\d00s\b|under and overs|practice k|up downs|intervals?\b/.test(t) || /reps of/.test(w) ? "intervals" : /\b(easy|recovery) run/.test(t) ? "easy" : /staircase/.test(t) ? "stairs" : /progression|ladder/.test(t) ? "progression" : /\blong\s+run/.test(t) && !/supposed/.test(t) ? "long" : /tempo/.test(t) ? "tempo" : /endurance \d/.test(w) || /endurance/.test(t) ? "endurance" : "";
+  };
   const runOf = (event, runs) => event.run === "none" ? undefined : event.run ? runs.find(r => r.id === event.run) : runs.filter(r => r.day === event.day).sort((a, b) => b.km - a.km)[0];
   // Shoes: { id: { name, base, since, limit, gone } }. base is what was on them before the log. A run is in the pair picked for it, or else in the pair worn since the latest day.
   const shoeOf = (run, entry, shoes) => entry?.shoe ?? run.shoe ?? Object.entries(shoes).filter(([, s]) => s.since && s.since <= run.day).sort(([, a], [, b]) => a.since < b.since ? 1 : a.since > b.since ? -1 : a.at < b.at ? 1 : -1)[0]?.[0];
@@ -149,6 +154,6 @@ const Plan = (() => {
   }
   // Each weight with the average of the four weeks up to it
   const steady = list => list.map((w, i) => { const l = list.slice(0, i + 1).filter(x => x.day > plus(w.day, -28)); return { ...w, mean: l.reduce((a, x) => a + x.kg, 0) / l.length }; });
-  return { at, iso, plus, steady, since, pieces, duration, target, tune, runOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
+  return { at, iso, plus, steady, since, pieces, duration, target, tune, runOf, kindOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;
