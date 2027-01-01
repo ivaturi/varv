@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.1 · A runner (2027-01-01)
+
+What we're testing: whether you spot Varv at a glance among your other apps.
+
+**What's new for you**
+- Varv's icon is a runner now: a dot and a few curved lines, in the same red.
+
+Known gaps: an icon already on a phone's Home Screen may keep the old track until Varv is added there again.
+
 ## 0.17.0 · Weight (2027-01-01)
 
 What we're testing: whether weighing in on run days becomes a habit, and whether an average is calmer to read than a number a day.
