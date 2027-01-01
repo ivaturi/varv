@@ -22,9 +22,9 @@ const Plan = (() => {
       return kept.sort((a, b) => a.day < b.day ? -1 : 1);
     };
     const before = change(out.splice(0), "0000", plus(plan.start, -1), 0); out.push(...before);
-    let step = 0, empty = 0;
+    let step = 0, empty = 0, i = 0;
     // A plan without a race has no last day: a week that comes back makes it a week longer.
-    for (let i = 0; plan.open ? step < weeks.length && i < 500 : i < weeks.length; i++) {
+    for (; plan.open ? step < weeks.length && i < 500 : i < weeks.length; i++) {
       const at_ = plan.open ? step : i >= last ? i : Math.max(0, Math.min(step, last - 1)), monday = plus(plan.start, i * 7), row = spread(plan, weeks[at_], plan.more[at_], (chosen[monday] && !chosen[monday].none && chosen[monday].days) || plan.pick, !plan.open && i === weeks.length - 1 ? days_(monday, plan.race.day) : -1);
       const mine = change(row.map(([d, v, long]) => {
         const day = plus(monday, d);
@@ -37,6 +37,9 @@ const Plan = (() => {
       empty = over && !mine.some(x => done[x.day]) ? empty + 1 : 0;
       if (over ? could.some(x => done[x.day] && (done[x.day].km ?? x.km) >= goal) : !mineNow || could.some(x => x.km >= goal)) step++; else if (over && empty === 2) step = Math.max(0, step - 1);
     }
+    // What you put in by hand after the plan's last week. It belongs to no week of the plan, so it moves nothing.
+    const after = plus(plan.start, i * 7);
+    out.push(...change([], after, "9999", 999).map(x => ({ ...x, after: true })));
     return out;
   }
   const days_ = (a, b) => Math.round((at(b) - at(a)) / 864e5);
