@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.25.1 · The year in sight (2027-01-01)
+
+What we're testing: nothing new, this is a small addition.
+
+**What's new for you**
+- When you scroll the timeline, the year you're looking at stays at the top.
+
+Known gaps: none that we know of.
+
 ## 0.25.0 · Trends on one page (2027-01-01)
 
 What we're testing: whether you look at trends more often when they fit on one screen, and whether turning two wheels beats picking from a list.
