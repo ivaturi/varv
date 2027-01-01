@@ -5,7 +5,7 @@
 What we're testing: whether you spot Varv at a glance among your other apps.
 
 **What's new for you**
-- Varv's icon is a runner now: a dot and a few curved lines, in the same red.
+- Varv's icon is a runner now: a few bold lines, in the same red.
 
 Known gaps: an icon already on a phone's Home Screen may keep the old track until Varv is added there again.
 
