@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.24.0 · The run page (2027-01-01)
+
+What we're testing: whether a run says more when its graph is the page, and the rest is a tap away.
+
+**What's new for you**
+- A run's page is down to its name, one graph and one sentence, and fits on one screen.
+- The graph has a bar for each km. Taller is faster, and green to red is how hard it was. The line is your heart rate, and the hills lie under it.
+- Put a finger on it to read a km: pace, heart rate and height.
+- Treadmill runs show the pace too. It's the watch's guess until you type in what the treadmill said.
+- Three drawings at the foot. The pencil has your notes, how hard it felt, shoes, event, sleep and the treadmill. The arrow shows how you moved: steps, stride, bounce and time on the ground. The last one opens the run on Garmin.
+- A tap on the coach's sentence opens all that the coach wrote, in parts.
+- A new run still asks how hard it felt, once.
+
+Known gaps: laying other lines over each other, such as steps over hills, is gone. The advice on how to run it no longer shows once you've run it.
+
 ## 0.23.0 · One timeline (2027-01-01)
 
 What we're testing: whether one line for both what's coming and what you've run is enough, without a screen of its own for events.

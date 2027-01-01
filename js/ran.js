@@ -1,0 +1,109 @@
+// A run's own graphs, km by km, and what a finger on them reads: one for the run page, and one with how you moved.
+// A bar is a km (or a lap of the watch), as wide as it was long. Its height is what the watch measured for it, and no number is made up.
+const Ran = (() => {
+  const kept = {}, INK = "var(--ink)", SOFT = "var(--soft)", r1 = v => v.toFixed(1), esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const word = (x, y, t, { to = "start", color = SOFT, bold } = {}) => `<text x="${r1(x)}" y="${r1(y)}" text-anchor="${to}" style="fill:${color}"${bold ? ' class="strong"' : ""}>${t}</text>`;
+  // The run in bars: the watch's laps, or its km. What they add up to is the run's own distance.
+  function bars(run) {
+    const ok = x => x[3] >= 50 && x[0] >= 10, laps = (run.laps || []).filter(ok), all = laps.length > 1 ? laps : (run.splits || []).filter(ok).length ? run.splits.filter(ok) : laps, sum = all.reduce((a, x) => a + x[3], 0), to = run.km / sum;
+    const even = all.every((x, i) => i === all.length - 1 ? x[3] <= 1050 : x[3] >= 950 && x[3] <= 1050), mid = [...all].sort((a, b) => a[3] - b[3])[Math.floor(all.length / 2)]?.[3];
+    let at = 0;
+    return all.map((x, i) => {
+      const from = at; at += x[3] * to;
+      // A last bit of a km is shown, but doesn't stretch the scale, so a sprint at the end can't flatten the rest
+      return { from, to: at, pace: Math.min(900, x[0] / x[3] * 1000), heart: x[1] || 0, steps: x[2] || 0, stride: x[2] > 0 ? x[3] / (x[0] / 60 * x[2]) : 0, bit: i === all.length - 1 && i > 1 && x[3] < mid / 2, name: even ? x[3] >= 950 ? `km ${i + 1}` : `to ${+at.toFixed(1)} km` : `lap ${i + 1}, ${+(x[3] * to).toFixed(x[3] * to < .995 ? 2 : 1)} km` };
+    });
+  }
+  // The watch's finer data as [km, value], each averaged with its neighbours. Without it, one point for each bar.
+  function fine(run, k, list, key) {
+    const t = run.track || [], sum = t.reduce((a, x) => a + x[0], 0); let at = 0;
+    const l = t.map(x => { const p = [(at + x[0] / 2) / sum * run.km, x[k]]; at += x[0]; return p; }).filter(p => p[1] > 0);
+    return l.length > 2 ? l.map(([x], i) => { const n = l.slice(Math.max(0, i - 1), i + 2); return [x, n.reduce((a, p) => a + p[1], 0) / n.length]; }) : list.filter(b => b[key] > 0).map(b => [(b.from + b.to) / 2, b[key]]);
+  }
+  // What the finer data says over one bar
+  function over(run, k, b) {
+    const t = run.track || [], sum = t.reduce((a, x) => a + x[0], 0); let at = 0, v = 0, w = 0;
+    for (const x of t) { const a = at / sum * run.km; at += x[0]; const part = Math.min(b.to, at / sum * run.km) - Math.max(b.from, a); if (part > 0 && x[k] > 0) { v += x[k] * part; w += part; } }
+    return w ? v / w : 0;
+  }
+  // A scale with round numbers on it. few: the smallest range shown, so that a small wobble doesn't look like a cliff.
+  function scale(values, y, h, { down, few, steps, most = 3 }) {
+    let lo = Math.min(...values), hi = Math.max(...values); const more = Math.max(0, few - (hi - lo)) / 2; lo -= more; hi += more;
+    const pad = (hi - lo) * .07, a = lo - pad, b = hi + pad, step = steps.find(s => Math.floor(b / s + 1e-9) - Math.ceil(a / s - 1e-9) < most) || steps.at(-1), marks = [];
+    for (let n = Math.ceil(a / step - 1e-9); n * step <= b + 1e-9; n++) marks.push(n * step);
+    return { marks, Y: v => { const f = Math.max(0, Math.min(1, (v - a) / (b - a))); return y + (down ? f : 1 - f) * h; } };
+  }
+  const bar = (x0, x1, top, low, style) => { const a = x0 + Math.min(1, (x1 - x0) * .15), b = x1 - Math.min(1, (x1 - x0) * .15), r = Math.max(0, Math.min(3, (b - a) / 2, low - top)); return `<path d="M${r1(a)} ${r1(low)}V${r1(top + r)}Q${r1(a)} ${r1(top)} ${r1(a + r)} ${r1(top)}H${r1(b - r)}Q${r1(b)} ${r1(top)} ${r1(b)} ${r1(top + r)}V${r1(low)}Z" style="${style}"/>`; };
+  // The line goes on, level, from its first and last point to the edges
+  const line = (l, X, Y, x0, x1, color) => l.length < 2 ? "" : `<path class="line" d="${Chart.curve([[x0, Y(l[0][1])], ...l.map(([k, v]) => [X(k), Y(v)]), [x1, Y(l.at(-1)[1])]])}" style="stroke:${color}"/>`;
+  const dot = (x, y) => `<circle cx="${r1(x)}" cy="${r1(y)}" r="5"/>`, finger = (x, y0, y1) => `<path class="finger" d="M${r1(x)} ${y0}V${r1(y1)}"/>`;
+  // Along the foot: a few km, or the one under your finger
+  function foot(c, X, y, W, on) {
+    if (on) { const t = on.name, half = t.length * 3.9, x = X((on.from + on.to) / 2); return word(Math.max(half, Math.min(W - half, x)), y, t, { to: "middle", color: INK, bold: true }); }
+    const step = c.km <= 1.5 ? .5 : c.km <= 6.5 ? 1 : c.km <= 12.5 ? 2 : c.km <= 32 ? 5 : 10, l = [];
+    for (let k = step, first = true; k <= c.km + .05; k += step, first = false) l.push(word(Math.min(X(k), W - 4), y, first ? `${k} km` : k, { to: "middle" }));
+    return l.join("");
+  }
+  const at = (l, x) => l.reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a);
+
+  // The run page: pace in bars with its numbers on the left, heart rate as a line with its own on the right, and the hills under them
+  const paint = {
+    run(c, W, i) {
+      const H = Math.max(120, Math.min(210, innerHeight - (c.hills ? 560 : 490))), on = c.bars[i], x0 = 38, x1 = W - (c.heart.length ? 40 : c.hills ? 44 : 0), X = k => x0 + k / c.km * (x1 - x0), top = 28, low = top + H + 8, whole = c.bars.filter(b => !b.bit);
+      const P = scale(whole.map(b => b.pace), top, H, { down: true, few: 60, steps: [10, 15, 30, 60, 120, 240], most: 4 }), h = c.heart.length > 1 && scale(c.heart.map(p => p[1]), top, H, { few: 30, steps: [5, 10, 20, 50], most: 4 });
+      const mid = on && X((on.from + on.to) / 2), beat = on && h && at(c.heart, (on.from + on.to) / 2)[1], hill = c.hills && c.hills.h, lo = hill && Math.min(...hill), hi = hill && Math.max(...hill), y2 = low + 58, Z = v => y2 - 4 - (v - lo) / Math.max(20, hi - lo) * 40, up = on && hill && hill[Math.round((on.from + on.to) / 2 / c.km * (hill.length - 1))], end = hill ? y2 : low;
+      return [end + 20, `<text x="0" y="12"><tspan class="strong">${c.say(on ? on.pace : c.pace)}</tspan><tspan dx="5">pace</tspan></text>${h ? `<text x="${W}" y="12" text-anchor="end">heart<tspan dx="5" class="strong">${Math.round(on ? beat : c.beat)}</tspan></text>` : ""}
+        ${P.marks.map(v => word(0, P.Y(v) + 4, c.say(v))).join("")}${h ? h.marks.map(v => word(W, h.Y(v) + 4, v, { to: "end" })).join("") : ""}
+        ${c.bars.map(b => bar(X(b.from), X(b.to), P.Y(b.pace), low, `fill:${c.grade ? Chart.shade(c.grade(b.pace)) : SOFT};opacity:${on ? b === on ? 1 : .22 : .42}`)).join("")}
+        ${hill ? `<path class="land" d="M${x0} ${y2}${hill.map((v, n) => `L${r1(X(n / (hill.length - 1) * c.km))} ${r1(Z(v))}`).join("")}L${r1(x1)} ${y2}Z"/>${word(W, y2 - 4, on ? `${Math.round(up)} m` : `↑ ${c.hills.up}`, { to: "end", ...(on && { color: INK, bold: true }) })}` : ""}
+        ${h ? line(c.heart, X, h.Y, x0, x1, `color-mix(in srgb, ${INK} 72%, var(--paper))`) : ""}
+        ${on ? finger(mid, top - 6, end) + dot(mid, P.Y(on.pace)) + (h ? dot(mid, h.Y(beat)) : "") + (hill ? dot(mid, Z(up)) : "") : ""}${foot(c, X, end + 15, W, on)}`];
+    },
+    // How you moved: each measurement with a tone of its own. The bar is the average for the km, and the line is what happened within it.
+    moved(c, W, i) {
+      const on = c.bars[i], H = Math.max(50, Math.min(74, (innerHeight - 330) / c.rows.length - 41)), x0 = 36, X = k => x0 + k / c.km * (W - x0); let y = 0, out = "", dots = "";
+      for (const q of c.rows) {
+        const top = y + 21, low = top + H, v = b => b[q.key], s = scale([...c.bars.filter(b => !b.bit && v(b) > 0).map(v), ...q.line.filter(p => p[0] < (c.bars.at(-1).bit ? c.bars.at(-1).from : c.km)).map(p => p[1])], top, H - 8, { few: q.few, steps: q.steps, most: H < 60 ? 2 : 3 }), color = `var(--m-${q.key})`;
+        out += `<text x="0" y="${r1(y + 12)}" class="strong" style="fill:${color}">${q.title}</text><text x="${W}" y="${r1(y + 12)}" text-anchor="end"><tspan class="strong">${on ? q.say(v(on)) : q.value}</tspan><tspan dx="4">${q.unit}</tspan></text>
+          ${s.marks.map(m => `<path class="rule" d="M${x0} ${r1(s.Y(m))}H${W}"/>` + word(0, s.Y(m) + 4, +m.toFixed(2))).join("")}${c.bars.filter(b => v(b) > 0).map(b => bar(X(b.from), X(b.to), s.Y(v(b)), low, `fill:${color};opacity:${on ? b === on ? .5 : .14 : .2}`)).join("")}${line(q.line, X, s.Y, x0, W, color)}`;
+        if (on && v(on) > 0) dots += dot(X((on.from + on.to) / 2), s.Y(v(on)));
+        y = low + 20;
+      }
+      return [y + 2, out + (on ? finger(X((on.from + on.to) / 2), 20, y - 20) + dots : "") + foot(c, X, y - 2, W, on)];
+    }
+  };
+  const wide = () => { const a = document.getElementById("app"), s = getComputedStyle(a); return a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
+  const svg = (c, W, i) => { const [h, inside] = paint[c.as](c, W, i); return `<svg width="${W}" height="${Math.round(h)}" viewBox="0 0 ${W} ${Math.round(h)}" aria-hidden="true">${inside}</svg>`; };
+  function put(c, label) { kept[c.as] = c; return `<div class="chart ran-graph" data-ran="${c.as}" role="img" aria-label="${esc(label)}">${svg(c, wide())}</div>`; }
+
+  // say(seconds): a pace in words. grade(seconds): how hard it is, from 0 to 1.
+  function graph(run, { say, grade }) {
+    const l = bars(run); if (!l.length || !(run.km > 0)) return "";
+    const heart = l.length > 7 ? l.filter(b => b.heart).map(b => [(b.from + b.to) / 2, b.heart]) : fine(run, 2, l, "heart"), p = l.map(b => b.pace);
+    return put({ as: "run", bars: l, km: run.km, heart: heart.length > 1 ? heart : [], hills: !run.tread && run.hills?.h?.length > 1 ? run.hills : null, pace: run.s / run.km, beat: run.hr || heart.reduce((a, x) => a + x[1], 0) / (heart.length || 1), say, grade }, `pace from ${say(Math.max(...p))} to ${say(Math.min(...p))} per km${run.hr ? `, heart rate ${run.hr} on average` : ""}`);
+  }
+  // Indoors the distance is only a guess until you say what the treadmill said, and so would the stride be
+  function moves(run) {
+    // Bars and line come from the same data, since the watch counts the steps of a lap a little differently than along the way
+    const far = { km: run.km, track: (run.track || []).map(x => [x[0], x[3] > 0 ? x[0] / (x[1] / 60 * x[3]) : 0]) };
+    const l = bars(run).map(b => ({ ...b, steps: over(run, 3, b) || b.steps, stride: over(far, 1, b) || b.stride, bounce: over(run, 4, b), ground: over(run, 5, b) })); if (!l.length) return [];
+    const some = k => l.some(b => b[k] > 0);
+    return [some("steps") && { key: "steps", title: "steps", unit: "a minute", value: run.spm, say: Math.round, line: fine(run, 3, l, "steps"), few: 20, steps: [5, 10, 20, 50] },
+      some("stride") && !(run.tread && !run.fixed) && { key: "stride", title: "stride", unit: "m", value: (run.stride || run.km * 1000 / (run.s / 60 * run.spm)).toFixed(2), say: v => v.toFixed(2), line: fine(far, 1, l, "stride"), few: .15, steps: [.05, .1, .2, .5] },
+      some("bounce") && { key: "bounce", title: "bounce", unit: "cm", value: run.bounce, say: v => v.toFixed(1), line: fine(run, 4, l, "bounce"), few: 2, steps: [1, 2, 5] },
+      some("ground") && { key: "ground", title: "on the ground", unit: "ms", value: run.ground, say: Math.round, line: fine(run, 5, l, "ground"), few: 40, steps: [10, 20, 25, 50, 100] }].filter(Boolean).map(q => ({ ...q, bars: l }));
+  }
+  function moved(run) { const rows = moves(run); return rows.length ? put({ as: "moved", bars: rows[0].bars, km: run.km, rows }, rows.map(q => `${q.title} ${q.value} ${q.unit}`).join(", ")) : ""; }
+
+  // A finger reads the bar it is on. Only the drawing inside changes, never the box that the finger is on, or the phone would lose the touch.
+  function read(e) {
+    const box = e.target.closest?.("[data-ran]"), c = box && kept[box.dataset.ran]; if (!c) return;
+    const W = wide(), x0 = c.as === "run" ? 38 : 36, x1 = c.as === "run" ? W - (c.heart.length ? 40 : c.hills ? 44 : 0) : W, k = (e.clientX - box.getBoundingClientRect().left - x0) / (x1 - x0) * c.km, n = c.bars.findIndex(b => k < b.to), i = n < 0 ? c.bars.length - 1 : n;
+    if (box.dataset.on !== String(i)) { box.dataset.on = i; box.innerHTML = svg(c, W, i); }
+  }
+  const rest = box => { const c = kept[box.dataset.ran]; if (c) { delete box.dataset.on; box.innerHTML = svg(c, wide()); } };
+  addEventListener("pointerdown", read); addEventListener("pointermove", read);
+  document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && !box.contains(e.relatedTarget)) rest(box); });
+  addEventListener("resize", () => document.querySelectorAll("[data-ran]").forEach(rest));
+  return { graph, moved, moves };
+})();
