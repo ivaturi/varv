@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.19.0 · The plan on a line (2027-01-01)
+
+What we're testing: whether you can see the whole plan at a glance, and fill a week in a few taps.
+
+**What's new for you**
+- The plan is one line through time, like your events, with a row for each week and your events on it.
+- A week without a plan is an empty row, also after your race. Tap it and its days come up.
+- Tap a date to put a run there, and again to take it away. Tap the number under it to change the run.
+- In the weeks of your plan, the runs spread over the days you pick, as before.
+- "Use these days from here on" gives every later week of the plan the same days. Runs you changed by hand stay.
+- Runs you plan after your race show up on the main page too.
+
+Known gaps: the choice of "for 4 weeks" or "until an event" is gone. Use one week, or every week from there on.
+
 ## 0.18.0 · Events on a line (2027-01-01)
 
 What we're testing: whether one line through time shows at a glance what's behind you, what's next and what you still have to sign up for.
