@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-01, the icon.** Tried: a runner in thin curves, then nine ideas side by side. Learned: the bold runner won, the same in every place. Next: see if Varv is spotted at a glance.
 - **2027-01-01, weight.** Tried: a graph in trends, a page of its own, or a line under the year. Learned: trends won, and a place to log isn't enough, it also has to come up by itself on a day when the app is open anyway. Next: see if it gets logged after runs.
 - **2027-01-01, a quote before the run.** Tried: a quote in place of the tip, at the foot, or in front of the run. Learned: the foot won, whole sentences only, and it stays until the run is done. In large, a digit with a flat top reads as cut off. Next: see if the quotes get read.
 - **2026-12-31, the year, again.** Tried: a switch between distance and time. Learned: both are wanted at once, one growing up and one growing down. Next: see if the month's switch should go too.
