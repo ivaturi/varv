@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-01, home.** Tried: the run's picture on home, and a button as a pill, a bar or a circle. Learned: home needs one number, and that number is the run's goal, which isn't always a distance. A circle beside a word looks odd when all else is centered. Next: see if runs by time get used.
 - **2027-01-01, a planned run.** Tried: only a picture, and a picture with its steps. Learned: before a run you want to read and not to search with a finger, so the steps stay. Next: see if the long text behind the sentence gets found.
 - **2027-01-01, trends.** Tried: five even graphs, and a list, a box and a drop-down to pick the period. Learned: one graph leads and the rest stays small, and two wheels that the graphs follow beat any list. Next: see if the wheels are found, and if metres per heartbeat is missed.
 - **2027-01-01, the run page.** Tried: a standing line with numbers, splits under a line, graphs side by side, then one graph with bars. Learned: graphs beat numbers, and a graph is read from left to right. Pale bars with a line over them are calm and still quick to read. Next: see if what's behind the three drawings gets found.

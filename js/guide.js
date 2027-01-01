@@ -4,15 +4,15 @@ const Guide = P => {
   const { pace, kph } = Plan, G = !!P.guess, two = s => G ? ["", ""] : [pace(s), kph(s)], E = P.paces.easy, S = P.paces.slow, T = P.paces.tempo, X = P.paces.test, I = P.paces.intervals || T - 20, C = P.ceiling, [r1, r2, r3] = P.race?.paces || [P.paces.race + 5, P.paces.race, P.paces.race - 5], N = P.race?.km || 10, a = Math.max(1, Math.round(N * .24)), b = Math.max(a + 1, Math.round(N * .71));
   const walk = n => [n, "walk", "", "5.5"], jog = (n, s = E) => [n, "jog", ...two(s)], around = G ? "slow enough to talk" : `${pace(E - 15)} to ${pace(E + 15)} per km`, heart = C ? `<br>Heart rate up to ${C}.` : "", alarm = C ? `Set a heart rate alert at ${C}. ` : "";
   const WALK = ["5 min", "Walk briskly", "Start your watch when you begin to jog."], COOL = ["3 min", "Walk", "Let your breathing settle."], talk = `Say a full sentence. Can't? Walk.${heart}`;
-  const breaks = x => x && (x.walk || x.week <= P.walkWeeks), turn = x => x.walk || [5, 1], reps = x => x?.reps || [4, 3];
+  const breaks = x => x && (x.walk || x.week <= P.walkWeeks), turn = x => x.walk || [5, 1], reps = x => x?.reps || [4, 3], size = x => x.min ? x.min + " min" : x.km + " km";
   const kinds = {
     easy: { line: "most of your running",
-      quick: x => ({ rows: breaks(x) ? [walk("5 min"), { times: `until ${x.km} km`, rows: [jog(turn(x)[0] + " min"), walk(turn(x)[1] + " min")] }, walk("3 min")] : [walk("5 min"), jog(x ? x.km + " km" : "the run"), walk("3 min")], cue: talk }),
+      quick: x => ({ rows: breaks(x) ? [walk("5 min"), { times: `until ${size(x)}`, rows: [jog(turn(x)[0] + " min"), walk(turn(x)[1] + " min")] }, walk("3 min")] : [walk("5 min"), jog(x ? size(x) : "the run"), walk("3 min")], cue: talk }),
       why: "It lets you run often without digging a hole you then have to climb out of. The engine grows here.",
-      steps: x => breaks(x) ? [WALK, [turn(x)[0] + " min", `Jog slowly, ${around}`, "3 out of 10. You can say a full sentence out loud."], [turn(x)[1] + " min", "Walk, even if you feel fine", `Take the break before you need it. Repeat until ${x.km} km.`], COOL] : [WALK, [x ? x.km + " km" : "the run", `Jog slowly, ${around}`, "3 out of 10. You can say a full sentence out loud."], ["every km", "Say a sentence out loud", "Can't finish it in one breath? Walk for 1 minute, then jog slower."], ["last 5 min", "Keep the same pace", "No sprint at the end."], COOL],
+      steps: x => breaks(x) ? [WALK, [turn(x)[0] + " min", `Jog slowly, ${around}`, "3 out of 10. You can say a full sentence out loud."], [turn(x)[1] + " min", "Walk, even if you feel fine", `Take the break before you need it. Repeat until ${size(x)}.`], COOL] : [WALK, [x ? size(x) : "the run", `Jog slowly, ${around}`, "3 out of 10. You can say a full sentence out loud."], ["every km", "Say a sentence out loud", "Can't finish it in one breath? Walk for 1 minute, then jog slower."], ["last 5 min", "Keep the same pace", "No sprint at the end."], COOL],
       watch: C ? alarm + "When it buzzes, slow down or walk." : "Look at it afterwards, not on the way.", trap: "It will feel too slow. That's the point, so don't speed up because you feel good.", before: "Lay out your clothes and watch the night before, so there's nothing to decide in the morning.", from: "The talk test is from Fellrnr. The walk breaks are a rule of thumb for coming back." },
     long: { line: "easy, just longer",
-      quick: x => x?.walk ? kinds.easy.quick(x) : ({ rows: [walk("5 min"), ...(x && x.km < 5 ? [] : [jog("2 km", S)]), { times: x ? `until ${x.km} km` : "then repeat", rows: [jog("3 km"), walk("1 min")] }, walk("3 min")], cue: `Full sentences all the way.${heart}` }),
+      quick: x => x?.walk ? kinds.easy.quick(x) : ({ rows: [walk("5 min"), ...(x && x.km < 5 ? [] : [jog("2 km", S)]), { times: x ? `until ${size(x)}` : "then repeat", rows: [jog("3 km"), walk("1 min")] }, walk("3 min")], cue: `Full sentences all the way.${heart}` }),
       why: "It teaches your legs and your patience to last. This is the run that gets you round the race.",
       steps: x => x?.walk ? kinds.easy.steps(x) : [WALK, ["first 2 km", G ? "Jog slower than you think you should" : `Jog at ${pace(S)} per km or slower`, "3 out of 10. Almost silly slow."], ["the rest", G ? "Jog, slow enough to talk" : `Jog at ${around}`, "Full sentences, all the way."], ["every 3 km", "Walk for 1 minute", "Drink something if you'll be out for over an hour."], ["hills", "Walk the steep ones", "Your heart rate should stay calm, not your pace."], COOL],
       watch: alarm + "Late in the run your heart rate creeps up by itself, so slow down with it.", trap: "Starting at your normal pace. The first 2 km decide how the last 2 feel.", before: "Plan the time first: 10 km takes about an hour and a half with the walks. Pick a loop that passes home, in case you need to stop.", from: "No long run is more than about 10% longer than the last. That limit rests on limited evidence." },
@@ -61,14 +61,17 @@ const Guide = P => {
     if (id === "test") return [at("jog 10 min", 10, E, .35, EASY), far(0, 2, X + 8, "hold back", .75, MID), far(2, 8, X, "hold it", .88, HARD, { main: 1 }), far(8, 10, X, "all in", 1, HARD, { pace: "" }), at("walk 5 min", 5, 0, .2, "", { walk: 1, kph: "5.5" })];
     const fast = { tempo: T, intervals: I }[id], out = []; let km = 0;
     // One step of the card, or what is left of it when the km run out
-    const put = ([size, what, , , h], left = Infinity) => {
-      const walk = what === "walk", sec = walk ? 655 : h ? fast : what === "easy jog" ? 600 : id === "long" && size === "2 km" ? S : E, n = parseFloat(size), full = /km$/.test(size) ? n * sec / 60 : /sec$/.test(size) ? n / 60 : n, min = walk ? full : Math.min(full, left * sec / 60), cut = min < full - .1;
+    const put = ([size, what, , , h], left = Infinity, mins = Infinity) => {
+      const walk = what === "walk", sec = walk ? 655 : h ? fast : what === "easy jog" ? 600 : id === "long" && size === "2 km" ? S : E, n = parseFloat(size), full = /km$/.test(size) ? n * sec / 60 : /sec$/.test(size) ? n / 60 : n, min = Math.min(mins, walk ? full : Math.min(full, left * sec / 60)), cut = min < full - .1;
       out.push(at(`${what} ${cut ? Math.max(1, Math.round(min)) + " min" : size}`, min, walk || what === "easy jog" ? 0 : sec, walk ? .2 : h ? 1 : fast ? .48 : sec === S && S !== E ? .62 : .72, walk ? "" : h ? HARD : id === "long" ? MID : EASY, { ...(walk && { walk: 1, kph: "5.5" }), ...(what === "easy jog" && { kph: "6.0" }), ...((h || !fast && !walk && sec === E) && { main: 1 }) }));
       return min * 60 / sec;
     };
     for (const r of kinds[id].quick(x).rows) {
       if (!r.rows) { const d = put(r); if (r[1] !== "walk") km += d; }
-      else if (/^until/.test(r.times)) { while (x.km - km > .15) for (const s of r.rows) if (x.km - km > .15) km += put(s, x.km - km); if (out.at(-1).walk) out.pop(); }
+      else if (/^until/.test(r.times)) {
+        // By time, every minute counts from the first jog. By distance, every km does.
+        let t = out.reduce((a, b) => a + (b.walk ? 0 : b.min), 0); const more = () => x.min ? x.min - t > .5 : x.km - km > .15;
+        while (more()) for (const s of r.rows) if (more()) { km += put(s, x.min ? Infinity : x.km - km, x.min ? x.min - t : Infinity); t += out.at(-1).min; } if (out.at(-1).walk) out.pop(); }
       else for (let i = parseInt(r.times); i > 0; i--) r.rows.forEach(s => put(s));
     }
     return out;

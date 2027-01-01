@@ -12,13 +12,13 @@ const Plan = (() => {
   // Every planned run, given what's done so far: { day: { km } }, km only when it was measured.
   // The plan moves on only when the week's long run is done, at three quarters of its distance or more. Otherwise the same week comes back.
   // After two empty weeks it goes back one more. The last two weeks, taper and race, never move.
-  // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, pace } or { rest } }, a single day.
+  // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, min, pace } or { rest } }, a single day. min: a run by time, where km is only what its pace would make of it.
   function days(plan, done, now, own) {
     const { more, weeks: chosen = {}, runs: set = {} } = own && typeof own === "object" ? own : { more: !!own };
     const weeks = more ? plan.more : plan.normal, last = weeks.length - 2, out = [...(plan.past || []).map(x => ({ ...x, week: 0 })), ...plan.warmup.map(([day, km]) => ({ day, kind: "easy", km, week: 0, ...(plan.walk?.[0] && { walk: plan.walk[0] }) }))];
     const change = (list, from, to, week) => {
       const kept = list.filter(x => !(set[x.day] && !set[x.day].none) || x.kind === "race");
-      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.pace && { pace: r.pace }), week, own: true });
+      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.min && { min: r.min }), ...(r.pace && { pace: r.pace }), week, own: true });
       return kept.sort((a, b) => a.day < b.day ? -1 : 1);
     };
     const before = change(out.splice(0), "0000", plus(plan.start, -1), 0); out.push(...before);
@@ -73,7 +73,7 @@ const Plan = (() => {
     const A = big.slice(0, n), B = big.slice(-n), all = mean(k, p), a = mean(A, p), b = mean(B, p), gap = b - a, jump = (sum(big.slice(1).map((x, i) => Math.abs(p(x) - p(big[i]))), x => x) - Math.abs(p(big.at(-1)) - p(big[0]))) / (big.length - 1);   // back and forth, beyond a steady rise or fall
     const h1 = mean(A, x => x[1]), h2 = mean(B, x => x[1]), s1 = mean(A, x => x[2]), s2 = mean(B, x => x[2]), end = k.at(-1), kick = end[3] < 800 && p(end) < all - 40;
     const of = l => { const km = Math.round(sum(l, x => x[3]) / 1000); return km === 1 ? "km" : km + " km"; }, ps = big.map(p), two = `first ${of(A)} averaged ${pace(a)} and the last ${of(B)} averaged ${pace(b)}`;
-    const calm = plan && ["easy", "long"].includes(planned?.kind), hot = calm && all < (planned.pace || plan.paces.easy) - 25, far = calm && run.km > planned.km * 1.15 + .3;
+    const calm = plan && ["easy", "long"].includes(planned?.kind), hot = calm && all < (planned.pace || plan.paces.easy) - 25, far = calm && !planned.min && run.km > planned.km * 1.15 + .3;
     if (["tempo", "intervals"].includes(planned?.kind)) return { main: `Your fastest km was ${pace(Math.min(...ps))}.`, why: `The slowest was ${pace(Math.max(...ps))}, which includes the jogs between the blocks.${plan ? ` The blocks were meant to be around ${pace(planned.pace || plan.paces.tempo - (planned.kind === "intervals" ? 20 : 0))}.` : ""}`, next: "Aim for every block at the same speed, the last like the first." };
     const shape = jump >= 25 ? `Stop and go. Your pace swung between ${pace(Math.min(...ps))} and ${pace(Math.max(...ps))}.` : gap >= 20 ? `You faded. The ${two}.` : gap <= -12 ? `You got faster. The ${two}.` : `Steady. The ${two}.`;
     const why = kick ? `You sprinted the last ${Math.round(end[3] / 10) * 10} m at ${pace(p(end))}.` : h1 && h2 - h1 >= 12 ? `Your heart rate climbed from ${Math.round(h1)} to ${Math.round(h2)}.` : s1 && s2 && s1 - s2 >= 5 ? `Your steps slowed from ${Math.round(s1)} to ${Math.round(s2)} a minute.` : h1 ? `Your heart rate held around ${Math.round(mean(k, x => x[1]))}.` : "";

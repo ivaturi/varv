@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.27.0 · A calmer home (2027-01-01)
+
+What we're testing: whether home says what's next at a glance, and whether runs by time get used.
+
+**What's new for you**
+- Home has one big number, and everything around it is smaller and quieter.
+- The big number is the goal of the run: a distance, blocks, a time, or your target in the race.
+- A run can be by time. In the plan, type the minutes instead of the km, and 30 minutes stays 30 minutes, however far you get.
+- On home you tick off a run in a small circle. On the other pages the button is a pale bar.
+
+Known gaps: a plan that Varv makes for you still counts in km. Only runs that you change yourself can be by time.
+
 ## 0.26.0 · A planned run as a picture (2027-01-01)
 
 What we're testing: whether one look at the picture is enough before you go out.
