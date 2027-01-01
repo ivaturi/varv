@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (a year in one graph), a month, a run, look up, and settings with its pages.
 (() => {
-  const VERSION = "0.20.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.21.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -323,7 +323,9 @@
     const b = yearBars[i] || yearAll, box = $(".span");
     if (!b || !box) return;
     yearOn.i = i;
-    box.querySelector(".read").innerHTML = `<b>${b.big}</b>${b.time ? `<b class="time">${b.time}</b>` : ""}<p>${b.later === false ? `<a href="#month-${b.month}">${b.name} &nbsp;→</a>` : b.name}</p><p class="sub">${b.sub}</p>`;
+    // A bar you can open is a card, and all of it is the link. The whole year is laid out the same, without the card, so nothing moves.
+    const open = b.later === false, t = open ? "a" : "div";
+    box.querySelector(".read").innerHTML = `<${t} class="tile"${open ? ` href="#month-${b.month}"` : ""}><p>${b.name}</p><p class="sub">${b.sub}</p><div><b>${b.big}</b>${b.time ? `<b class="time">${b.time}</b>` : ""}</div>${open ? `<i aria-hidden="true">→</i>` : ""}</${t}>`;
     box.classList.toggle("whole", i < 0);
     box.querySelectorAll(".bars a").forEach((a, k) => a.classList.toggle("on", k === i));
     box.querySelectorAll(".names span").forEach((s, k) => s.classList.toggle("on", i >= 0 && k === Number(b.month.slice(5)) - 1));

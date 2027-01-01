@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 · A card for each month (2027-01-01)
+
+What we're testing: whether you find your way from the year into a month without looking for it.
+
+**What's new for you**
+- Pick a bar in the year and its numbers become a card with an arrow. Tap anywhere on the card to open that month.
+- The name comes first now, with the runs beside it and the numbers below.
+- A second tap on the bar still opens the month too.
+
+Known gaps: a week opens the month it starts in, not a page of its own.
+
 ## 0.20.1 · Weeks in the year (2027-01-01)
 
 What we're testing: nothing new, this is a fix.
