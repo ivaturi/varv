@@ -1,6 +1,6 @@
-// The screens: home (the goal and one run), the timeline (a year in one graph), a month, a run, look up, and settings with its pages.
+// The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the guide, and settings with its pages.
 (() => {
-  const VERSION = "0.21.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.22.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -70,7 +70,7 @@
     };
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="plan-head"><h1 class="heading">plan</h1><a href="#new">make a new plan</a></div>${!plan.race && plan.name ? `<p class="sub">${esc(plan.name)}</p>` : ""}${Store.made() && b ? `<button class="quiet" data-first>back to the plan for ${esc(b.race?.name || "before")}</button>` : ""}
       <div class="weeks-key seven" aria-hidden="true">${[...DAYS].map(c => `<b>${c}</b>`).join("")}</div>
-      <ol class="weeks">${mondays.map((m, n) => `${n && mondays[n - 1].slice(0, 4) === m.slice(0, 4) ? "" : `<li class="year${m <= this_ ? " past" : ""}">${m.slice(0, 4)}</li>`}${row(m)}`).join("")}</ol>${editing && at_[editing]?.kind !== "race" ? sheet(editing, at_[editing], d) : foot().replace('<a href="#plan">plan</a>', "")}`;
+      <ol class="weeks">${mondays.map((m, n) => `${n && mondays[n - 1].slice(0, 4) === m.slice(0, 4) ? "" : `<li class="year${m <= this_ ? " past" : ""}">${m.slice(0, 4)}</li>`}${row(m)}`).join("")}</ol>${editing && at_[editing]?.kind !== "race" ? sheet(editing, at_[editing], d) : foot("plan")}`;
   }
   // A tap on a date: a run there, or none
   function flip(day) {
@@ -127,7 +127,7 @@
     const i = l.findIndex(e => !e.past), rows = l.some(e => e.day === now) ? l : l.toSpliced(i < 0 ? l.length : i, 0, { day: now, is: "now" });
     // The further apart in time, the longer the line between them, within reason
     const gap = (a, b) => b ? Math.min(6, Math.max(1, (at(b.day) - at(a.day)) / 864e5 / 30 * .8)).toFixed(2) : 1.2, year = d => d.slice(0, 4);
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="heading">events</h1><ol class="road">${rows.map((e, n) => `${n && year(rows[n - 1].day) === year(e.day) ? "" : `<li class="year${e.day <= now ? " past" : ""}">${year(e.day)}</li>`}<li class="${e.is}${e.day < now ? " past" : ""}" style="--gap:${gap(e, rows[n + 1])}rem">${e.is === "now" ? "<span>today</span><i></i>" : `<a href="#event-${esc(e.id)}"><span>${e.day === now ? "today" : dm(e.day)}</span><i></i><b>${esc(e.name)}</b>${e.day > now ? `<em>${until(e.day)}</em>` : ""}<small>${e.km} km${e.word}</small></a>`}</li>`).join("")}<li class="plus"><a href="#event-new"><i></i><b>add an event</b></a></li></ol>`;
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="heading">events</h1><ol class="road">${rows.map((e, n) => `${n && year(rows[n - 1].day) === year(e.day) ? "" : `<li class="year${e.day <= now ? " past" : ""}">${year(e.day)}</li>`}<li class="${e.is}${e.day < now ? " past" : ""}" style="--gap:${gap(e, rows[n + 1])}rem">${e.is === "now" ? "<span>today</span><i></i>" : `<a href="#event-${esc(e.id)}"><span>${e.day === now ? "today" : dm(e.day)}</span><i></i><b>${esc(e.name)}</b>${e.day > now ? `<em>${until(e.day)}</em>` : ""}<small>${e.km} km${e.word}</small></a>`}</li>`).join("")}<li class="plus"><a href="#event-new"><i></i><b>add an event</b></a></li></ol>${foot("events")}`;
   }
   // Where to open the events: at the top when today is in sight, or else with today a third of the way down, with what you did last above it
   const todayAt = () => { const row = $(":is(.road, .weeks) .now") || [...app.querySelectorAll(":is(.road, .weeks) li:not(.year)")].find(r => !r.matches(".past")); const y = row ? row.getBoundingClientRect().top + scrollY : 0; return y > innerHeight * .6 ? y - innerHeight / 3 : 0; };
@@ -136,7 +136,7 @@
       ${goals(e)}`}
       <label>link<input id="ev-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="the event's page" value="${esc(e.link || "")}"></label><label>sign-up details<textarea id="ev-details" rows="2" maxlength="3000" placeholder="start number, start group, where to pick it up…">${esc(e.details || "")}</textarea></label><p class="message" role="status"></p><button class="do k-easy"><span>save</span></button></form>`;
   // What you can do with an event, one under another: a drawing and a word or two each
-  const DRAWN = { plan: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', ticked: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 15l2.2 2.2L15.2 13"/>', page: '<path d="M19 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4.5M14.5 4H20v5.5M20 4l-9 9"/>', hills: '<path d="M4 18.5l5.5-10.5 3.5 6 2-3 5 7.5z"/>', watch: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M9.5 3h5M12 3v3.5"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>', pencil: '<path d="M4.5 19.5l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L9 18.5zM14 6.5l3.5 3.5"/>' };
+  const DRAWN = { timeline: '<path d="M6.5 3.5v2M6.5 10v4M6.5 18.5v2M12 7.75h8M12 16.25h8"/><circle cx="6.5" cy="7.75" r="2.25"/><circle cx="6.5" cy="16.25" r="2.25"/>', events: '<path d="M6 20.5v-17M6 4.5c4-2 8 2.5 12.5.3v8.7c-4.5 2.2-8.5-2.3-12.5-.3"/>', stats: '<path d="M5.5 20v-6.5M12 20V4.5M18.5 20V10"/>', trends: '<path d="M3.5 17l5.5-5.5 4 3L20.5 7M15.5 6.5h5v5"/>', guide: '<path d="M12 6.5C9.8 5 7 4.5 3.5 4.8v13.4c3.5-.3 6.3.2 8.5 1.8 2.2-1.6 5-2.1 8.5-1.8V4.8C17 4.5 14.2 5 12 6.5zM12 6.5V20"/>', plan: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', ticked: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 15l2.2 2.2L15.2 13"/>', page: '<path d="M19 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4.5M14.5 4H20v5.5M20 4l-9 9"/>', hills: '<path d="M4 18.5l5.5-10.5 3.5 6 2-3 5 7.5z"/>', watch: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M9.5 3h5M12 3v3.5"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>', pencil: '<path d="M4.5 19.5l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L9 18.5zM14 6.5l3.5 3.5"/>' };
   const drawn = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${DRAWN[k]}</svg>`, act = (k, word, how) => { const tag = how.startsWith("href") ? "a" : "button"; return `<${tag} ${how}>${drawn(k)}<span>${word}</span></${tag}>`; };
   // A shorter one before the race you train for is part of that plan. Any other can have a plan of its own.
   const inside = (e, p) => p.race && e.day < p.race.day && e.km < p.race.km ? (r => r && !r.none && r.km === e.km ? act("ticked", "in your plan", `href="#run-${e.day}"`) : act("plan", "add to plan", `data-inplan="${esc(e.id)}"`))(Store.own().runs[e.day]) : act("plan", "make a plan", `href="#new-${esc(e.id)}"`);
@@ -194,20 +194,37 @@
   // With a watch the run comes by itself. Without one you type it in.
   const doneFor = (day, t) => Store.watch() ? `<button class="do" data-done="${day}"><span>${t}</span></button>` : `<a class="do" href="#add-${day}"><span>${t}</span></a>`;
   const feels = (day, got) => `<div class="feel">${Array.from({ length: 10 }, (_, i) => `<button data-feel="${i + 1}" data-day="${day}" aria-pressed="${got.feel === i + 1}">${i + 1}</button>`).join("")}</div>`;
-  const foot = () => `<nav class="foot"><div><a href="#plan">plan</a><a href="#timeline">timeline</a><a href="#trends">trends</a><a href="#lookup">look up</a></div></nav>`;
+  // The menu at the foot, in drawings. Each page says its own name, and the one you're on is marked.
+  const MENU = ["plan", "timeline", "events", "stats", "trends", "guide"];
+  const foot = on => `<nav class="foot" aria-label="pages"><div>${MENU.map(k => `<a href="#${k}" aria-label="${k}" title="${k}"${k === on ? ' aria-current="page"' : ""}>${drawn(k)}</a>`).join("")}</div></nav>`;
   function start() {
     const on = Store.hasToken();
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div><section class="now-run k-easy"><p class="at">one run at a time</p><p class="sub">${on ? "Three questions, and your first run is waiting." : "Your plan and your runs live in a private GitHub repo of your own. Nobody else can see them."}</p><a class="do" href="${on ? "#new" : "#sync"}"><span>${on ? "make my plan" : "connect"}</span></a>${on ? "" : `<a class="sub twice" href="#new">start now, connect later</a>`}</section>`;
   }
 
-  // A month is two graphs over its days. A year is one graph, and the timeline opens it.
+  // A month is two graphs over its days. A year is one graph, and stats opens it.
   const thisMonth = () => today().slice(0, 7), next = (m, n) => { const d = at(m + "-15"); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
   // Only what is finished. What's ahead is on the plan page.
   const finished = d => [...d.extra.map(run => ({ day: run.day, run })), ...d.days.filter(x => d.done[x.day]).map(x => ({ day: x.day, x, run: d.done[x.day].run }))].sort((a, b) => a.day < b.day ? -1 : 1);
   const kmOf = y => y.run ? y.run.km : y.x.km, sum = (l, f) => Math.round(l.reduce((a, y) => a + f(y), 0));
   const hours = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}`; };
-  // The timeline is the year you're in, or the latest one with a run
+  // Everything you've run on one line, like the events, with the latest at the top: a dot for a run, in the color of how hard it was, a tick for an event, and a dash for today until you've run.
   function timeline() {
+    const d = all();
+    if (!d) return start();
+    const { plan, now } = d, done = finished(d).reverse(), rows = done[0]?.day === now ? done : [{ day: now }, ...done], year = y => y.day.slice(0, 4);
+    // The more days between two runs, the longer the line, within reason
+    const gap = (a, b) => b ? Math.min(2.5, Math.max(0, (at(a.day) - at(b.day)) / 864e5 * .25 - .5)).toFixed(2) : 0;
+    const row = (y, n) => {
+      const { day, x, run } = y, head = n && year(rows[n - 1]) === year(y) || !n && year(y) === now.slice(0, 4) ? "" : `<li class="year">${year(y)}</li>`, same = n && rows[n - 1].day === day;
+      if (!x && !run) return `${head}<li class="now" style="--gap:${gap(y, rows[n + 1])}rem"><span>today</span><i></i></li>`;
+      const name = run?.name || (x && ["race", "test"].includes(x.kind) ? nameOf(x, plan) : ""), far = `${+kmOf(y).toFixed(1)} km`;
+      return `${head}<li class="${name ? "done" : "ran"} ${x ? tone(x) : run.name ? "k-hard" : run.km >= 13 ? "k-long" : "k-easy"}" style="--gap:${gap(y, rows[n + 1])}rem"><a href="#${x ? "run-" + day : "log-" + esc(run.id)}"><span>${same ? "" : day === now ? "today" : dm(day)}</span><i></i><b>${name ? esc(name) : far}</b><em>${run ? clock(run.s) : "done"}</em>${name ? `<small>${far}</small>` : ""}</a></li>`;
+    };
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="heading">timeline</h1>${done.length ? `<ol class="road log">${rows.map(row).join("")}</ol>` : `<p class="sub">Your runs gather here, one by one.</p>`}${foot("timeline")}`;
+  }
+  // Stats open on the year you're in, or the latest one with a run
+  function stats() {
     const d = all();
     if (!d) return start();
     yearScreen(finished(d).at(-1)?.day.slice(0, 4) || d.now.slice(0, 4));
@@ -219,7 +236,7 @@
   function monthScreen(m) {
     const d = all();
     if (!d) return start();
-    if (!/^\d{4}-\d\d$/.test(m)) return location.replace("#timeline");
+    if (!/^\d{4}-\d\d$/.test(m)) return location.replace("#stats");
     const { plan, now, days, done } = d, items = finished(d), month_ = now.slice(0, 7), first = items[0]?.day.slice(0, 7) || month_, last = [month_, items.at(-1)?.day.slice(0, 7) || ""].sort()[1], mine = items.filter(y => y.day.startsWith(m)), sh = k => month(k + "-15").slice(0, 3), before = next(m, -1);
     const secs = y => y.run?.s || 0, add = (l, f) => l.reduce((a, y) => a + f(y), 0), events = Store.events().filter(e => e.day.startsWith(m)), timed = yearOf === "time";
     // What the bars measure: distance, or time
@@ -253,7 +270,7 @@
         <div class="told first" data-of="km"><b></b><span></span></div><div class="both"><div class="bars">${days_.map(x => `${x.href ? `<a href="${x.href}" draggable="false" aria-label="${esc(`${wd(x.day)} ${x.n}, ${x.much ? words(x.much) : ""} ${x.name}`)}"` : "<span"} class="${x.tone}">${x.much ? `<i style="height:${Math.max(4, x.much / top * 100)}%"></i>` : x.later ? "" : `<i class="rest"></i>`}${x.href ? "</a>" : "</span>"}`).join("")}</div>${paced.length ? `<div class="points" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${Chart.curve(paced.map(x => [X(x), P(x)]))}"/></svg>${paced.map(x => `<u data-n="${x.n}" style="left:${X(x)}%;top:${P(x).toFixed(1)}%"></u>`).join("")}</div>` : ""}</div>
         <div class="dates" aria-hidden="true">${dated.map(x => `<span class="${x.tone}${x.day === now ? " now" : ""}" data-n="${x.n}" style="left:${X(x)}%">${x.n}</span>`).join("")}</div>
         <div class="told" data-of="up"><b></b><span></span></div><div class="sums"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${oldAll ? `<path class="past" d="${line(old_)}"/>` : ""}${so.length ? `<path d="${line(so.map(x => [x.n, x.up]))}"/>` : ""}</svg><u></u></div>
-      </div></section>`}${foot()}`;
+      </div></section>`}${foot("stats")}`;
     slider = { n, read: readDay, on: () => dayOn.i, open: () => days_[dayOn.i].href };
     monthScale = { X, U, before: month(before + "-15"), any: !!oldAll, words, whole, timed };
     readDay(dayOn.i);
@@ -287,7 +304,7 @@
     const d = all();
     if (!d) return start();
     const runs = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0), list = Wrapped.ready(key, d.now) ? Wrapped.cards(runs, key, { plan: d.plan, now: d.now, noteOf: r => d.ticks[d.key(r)]?.note ?? r.words, shoeOf: r => d.shoes[Plan.shoeOf(r, d.ticks[d.key(r)], d.shoes)]?.name }) : [];
-    if (!list.length) return location.replace("#timeline");
+    if (!list.length) return location.replace("#stats");
     if (wrap.key !== key) wrap = { key, i: 0 };
     wrap.i = Math.max(0, Math.min(list.length - 1, wrap.i));
     const c = list[wrap.i], n = c.big.length, last = wrap.i === list.length - 1, home = key.length === 4 ? "year-" + key : "month-" + key;
@@ -302,7 +319,7 @@
     const d = all();
     if (!d) return start();
     const { now } = d, items = finished(d), y_ = now.slice(0, 4), first = items[0]?.day.slice(0, 4) || y_, last = [y_, items.at(-1)?.day.slice(0, 4) || ""].sort()[1], mine = items.filter(x => x.day.startsWith(y));
-    if (!(y >= first && y <= last)) return location.replace("#timeline");
+    if (!(y >= first && y <= last)) return location.replace("#stats");
     const parts = [], long = o => say(o.day, o.month ? { day: "numeric", month: "long" } : { day: "numeric" });
     if (yearBy === "months") for (let m = y + "-01"; m.startsWith(y); m = next(m, 1)) parts.push({ from: m + "-01", to: m + "-31", name: month(m + "-15"), month: m });
     else for (let a = y + "-01-01"; a.startsWith(y);) { const w = plus(a, 6 - (at(a).getDay() + 6) % 7), to = w.startsWith(y) ? w : y + "-12-31"; parts.push({ from: a, to, name: a === to ? long({ day: a, month: true }) : `${long({ day: a, month: a.slice(0, 7) !== to.slice(0, 7) })} to ${long({ day: to, month: true })}`, month: a.slice(0, 7) }); a = plus(to, 1); }
@@ -313,8 +330,8 @@
     yearAll = told(mine, y === y_ ? "so far" : "all year", {});
     const key = y + yearBy; if (yearOn.key !== key) yearOn = { key, i: -1 };
     const top = Math.max(1, ...yearBars.map(b => b.km)), low = Math.max(1, ...yearBars.map(b => b.t)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, bar = (v, of) => v ? `<i style="height:${v / of * 100}%"></i>` : "";
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="head"><h1 class="month">${y}</h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav></div>${opener(y, now)}
-      <section class="span chart k-easy by-${yearBy}"><div class="read" aria-live="polite"></div><div class="key"><span>distance</span><span>time</span>${switches([["months", "weeks"]])}</div><div class="bars slide">${yearBars.map(b => `<a${b.later ? "" : ` href="#month-${b.month}"`} draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}"><span class="up">${bar(b.km, top) || (b.later ? "" : '<i class="rest"></i>')}</span><span class="down">${bar(b.t, low)}</span></a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div></section>${y === (items.at(-1)?.day.slice(0, 4) || y_) ? foot().replace('<a href="#timeline">timeline</a>', "") : foot()}`;
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="head"><h1 class="month">${y} <span>stats</span></h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav></div>${opener(y, now)}
+      <section class="span chart k-easy by-${yearBy}"><div class="read" aria-live="polite"></div><div class="key"><span>distance</span><span>time</span>${switches([["months", "weeks"]])}</div><div class="bars slide">${yearBars.map(b => `<a${b.later ? "" : ` href="#month-${b.month}"`} draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}"><span class="up">${bar(b.km, top) || (b.later ? "" : '<i class="rest"></i>')}</span><span class="down">${bar(b.t, low)}</span></a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div></section>${foot("stats")}`;
     slider = { n: yearBars.length, read: readBar, on: () => yearOn.i, open: () => yearBars[yearOn.i]?.later === false ? "#month-" + yearBars[yearOn.i].month : "", twice: true };
     readBar(yearOn.i);
   }
@@ -435,7 +452,7 @@
   function trends() {
     const d = all();
     if (!d) return start();
-    const t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4)), top = `<header class="top"><a href="#home">‹ home</a></header><div class="titled"><h1 class="big">trends</h1>${latest(d.now).slice(0, 1).map(k => `<a href="#wrapped-${k}">${k.length === 4 ? k : month(k + "-15")} wrapped</a>`).join("")}</div>${ranges()}`, bottom = weighing ? weighSheet() : foot().replace('<a href="#trends">trends</a>', "");
+    const t = day => at(day).getTime() / 864e5, mean = l => l.reduce((a, y) => a + y, 0) / l.length, date = day => dm(day) + (day.slice(0, 4) === d.now.slice(0, 4) ? "" : " " + day.slice(0, 4)), top = `<header class="top"><a href="#home">‹ home</a></header><div class="titled"><h1 class="big">trends</h1>${latest(d.now).slice(0, 1).map(k => `<a href="#wrapped-${k}">${k.length === 4 ? k : month(k + "-15")} wrapped</a>`).join("")}</div>${ranges()}`, bottom = weighing ? weighSheet() : foot("trends");
     const every = [...Store.runs()].sort((a, b) => a.day < b.day ? -1 : 1), start0 = Plan.since(range, d.now), from = every[0]?.day > start0 && range.kind.endsWith("s") ? every[0].day : start0, runs = every.filter(r => r.day >= from), own = runs.filter(r => r.from === "garmin");
     if (runs.length < 2) { app.innerHTML = `${top}<p class="sub">${runs.length ? "One run so far." : "No runs yet."} Graphs start at two.</p><div class="charts">${weightGraph(start0, t, date)}</div>${bottom}`; return; }
     const per = (l, f) => l.map(r => ({ x: t(r.day), y: f(r), at: date(r.day) }));
@@ -470,7 +487,7 @@
   const analysis = c => `<h3>next time</h3><p>${esc(c.cue)}</p><details class="essay"><summary>the full analysis</summary>${c.sections.map(x => `<h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>`).join("")}<h3>next time</h3><p>${esc(c.next)}</p></details><p class="src">from your coach, Claude</p>`;
   function weekScreen(monday) {
     const c = Store.coach().weeks[monday];
-    if (!c) return location.replace("#timeline");
+    if (!c) return location.replace("#stats");
     app.innerHTML = `${back()}<h1 class="big">week ${Plan.week(monday)}</h1><p class="sub">${dm(monday)} to ${dm(plus(monday, 6))}</p><p class="says">${esc(c.head)}</p><p>${esc(c.brief)}</p>${analysis(c)}`;
   }
   // A treadmill run: the watch guesses, you know
@@ -542,22 +559,22 @@
     app.innerHTML = `${back()}<h1 class="big">${run.name ? esc(run.name) : figures(run.km.toFixed(1) + " km")}</h1><p class="sub">${wd(run.day)} ${dm(run.day)} ${run.day.slice(0, 4)}${run.name ? `, ${run.km.toFixed(1)} km` : ""}</p>${measured(run, d)}${yours(d, d.key(run), run, "k-easy")}${link(run)}`;
   }
 
-  function lookup() {
+  function guidePage() {
     const plan = thePlan();
     if (!plan) return start();
     const guide = Guide(plan);
     if (!secs) { secs = plan.paces.easy; kmh = 3600 / secs; }
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">look up</h1><h2 class="month">pace</h2>
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="big">guide</h1><h2 class="month">pace</h2>
       <div class="conv"><button data-sec="-5" aria-label="5 seconds faster">−</button><div><b>${pace(secs)}</b><span>min per km</span></div><button data-sec="5" aria-label="5 seconds slower">+</button></div>
       <div class="conv"><button data-kmh="-.1" aria-label="slower">−</button><div><b>${kmh.toFixed(1)}</b><span>kph</span></div><button data-kmh=".1" aria-label="faster">+</button></div>
       <div class="dist"><label><input id="km" inputmode="decimal" autocomplete="off" value="${km}">km</label><label><input id="mi" inputmode="decimal" autocomplete="off" value="${+(km / 1.609344).toFixed(2)}">miles</label></div>
       <h2 class="month">runs</h2>${Object.entries(guide.kinds).map(([id, k]) => `<a class="pick" href="#kind-${id}">${id} <small>${k.line}</small></a>`).join("")}
-      <h2 class="month">questions</h2>${guide.notes.map(([q, a, f]) => `<details><summary>${q}</summary>${[a].flat().map(t => `<p>${t}</p>`).join("")}<p class="src">${f}</p></details>`).join("")}`;
+      <h2 class="month">questions</h2>${guide.notes.map(([q, a, f]) => `<details><summary>${q}</summary>${[a].flat().map(t => `<p>${t}</p>`).join("")}<p class="src">${f}</p></details>`).join("")}${foot("guide")}`;
   }
   function kindScreen(id) {
     const plan = Store.plan(), guide = plan && Guide(plan), k = guide?.kinds[id];
-    if (!k) return location.replace("#lookup");
-    app.innerHTML = `<header class="top"><a href="#lookup">‹ look up</a></header><h1 class="big">${id}</h1><p class="sub">${k.line}${k.not ? ", not in the plan" : ""}</p><div class="${tone({ kind: k.not ? "tempo" : id })}">${card(id, null, guide)}${deep(id, null, guide)}</div>`;
+    if (!k) return location.replace("#guide");
+    app.innerHTML = `<header class="top"><a href="#guide">‹ guide</a></header><h1 class="big">${id}</h1><p class="sub">${k.line}${k.not ? ", not in the plan" : ""}</p><div class="${tone({ kind: k.not ? "tempo" : id })}">${card(id, null, guide)}${deep(id, null, guide)}</div>`;
   }
 
   // ---- A run typed in: km and time, for a day, or for one typed in before ----
@@ -681,17 +698,19 @@
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
     if (keep !== true) { trouble = ""; revising = false; panel = null; editing = draft = weighing = null; }
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs)-(.+)$/) || [], y = scrollY;
-    if (hash === "home" || hash === "timeline" || kind === "month") from = hash;
+    if (hash === "home" || hash === "timeline" || hash === "stats" || kind === "month") from = hash;
     // A run opens at its top, but coming back from its graphs you are where you left
     if (/^(run|log)$/.test(kind) && !last.startsWith("graphs-") && keep !== true) delete spots[hash];
     // The events open at today, but coming back from one you are where you left
     if (hash === "events" && !last.startsWith("event-") && keep !== true) delete spots[hash];
+    // The timeline opens at the latest run, but coming back from one you are where you left
+    if (hash === "timeline" && !/^(run|log)-/.test(last) && keep !== true) delete spots[hash];
     if (keep !== true) yearOn.key = "";   // a year always opens on its totals
     // The plan too, with the week that you had open
     if (hash === "plan" && !/^(run|log|event)-/.test(last) && keep !== true) { delete spots[hash]; openWeek = ""; }
     last = hash;
     app.className = "";
-    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: graphScreen })[kind](id); else ({ timeline, lookup, trends, shoes, events, new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
+    if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: graphScreen })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events, new: () => newPlan(), plan: planScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
     if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (/^(events|plan)$/.test(hash) ? todayAt() : 0));
   }
@@ -709,7 +728,7 @@
   // After disconnecting: nothing of the last runs stays in the open page either
   const forget = () => { round++; looking = ""; from = "home"; spots = {}; range = {}; openWeek = ""; picked = ["hills", "pace"]; [yearBy, yearOf] = ["months", "distance"]; };
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (!/^(tell|shoe-|tread-|ev-|pl-|kg-)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|trends|shoes|events|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (!/^(tell|shoe-|tread-|ev-|pl-|kg-)/.test(document.activeElement?.id || "") && /^(home|plan|timeline|stats|trends|shoes|events|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|events$|plan$|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });

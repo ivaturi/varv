@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.0 · Timeline and stats (2027-01-01)
+
+What we're testing: whether you find your way with drawings instead of words, and look back along the line of runs.
+
+**What's new for you**
+- The timeline is new: every run you've done on one line, the latest at the top. Green is easy, yellow is long and red is hard, and an event has a tick. Tap one to open it.
+- The year and its months, which were called timeline, are now called stats.
+- "Look up" is now called guide.
+- The menu at the foot has drawings instead of words: plan, timeline, events, stats, trends and guide. The page you're on is marked. Events and the guide have the menu too.
+
+Known gaps: the timeline can't be searched, and shows every run since the first.
+
 ## 0.21.0 · A card for each month (2027-01-01)
 
 What we're testing: whether you find your way from the year into a month without looking for it.

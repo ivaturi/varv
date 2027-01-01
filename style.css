@@ -26,9 +26,10 @@ a { color: inherit; text-decoration: none; }
 .top #mode { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -11px 0 .5rem; padding: 0; }
 [data-mode=dark] #mode circle { fill: currentColor; }
 .heading { margin: .9rem 0 .5rem; font: 600 1.65rem/1.2 var(--title); letter-spacing: -.025em; }
-.foot { position: fixed; z-index: 2; inset: auto 0 0; pointer-events: none; background: linear-gradient(transparent, var(--paper) 45%); }
+.foot { position: fixed; z-index: 2; inset: auto 0 0; pointer-events: none; background: linear-gradient(transparent, var(--paper) 2rem); }
 .foot div { display: flex; flex-wrap: wrap; justify-content: space-between; max-width: 34rem; margin: 0 auto; padding: 1.6rem 1.5rem calc(1rem + env(safe-area-inset-bottom)); }
 .foot :is(a, button) { pointer-events: auto; min-height: 44px; line-height: 44px; font-weight: 500; }
+.foot a { display: grid; place-items: center; width: 44px; color: var(--soft); } .foot a:first-child { margin-left: -11px; } .foot a:last-child { margin-right: -11px; } .foot svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .foot [aria-current] { color: var(--name); } .foot [aria-current] svg { stroke-width: 2.2; }
 .foot .key { width: 100%; font-size: .8125rem; color: var(--soft); }
 .lens { display: flex; gap: 1rem; } .lens button { color: var(--soft); font-weight: 400; } .lens [aria-pressed=true] { color: var(--ink); font-weight: 600; } .lens [data-by]::after { content: attr(data-by); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
 
@@ -52,11 +53,11 @@ a { color: inherit; text-decoration: none; }
 @media (max-height: 760px) { .now-run:has(+ .quote):has(.do) { .huge { font-size: 4.6rem; } .huge span, .huge em { display: inline; margin: 0 0 0 .35rem; font-size: 1.25rem; } .at { font-size: 1.25rem; } } }
 @media (max-height: 620px) { .now-run:has(+ .quote):has(.do) { .huge { margin: 0; font-size: 3.6rem; } .do { min-height: 48px; margin-top: .7rem; } } .now-run:has(.do) + .quote { margin-top: .5rem; font-size: .875rem; } .now-run:has(.do) + .quote span { font-size: .875rem; line-height: 1.35; } }
 
-/* Timeline: a row for each day or month, and a bar as long as the run */
+/* Stats: a year, and its months */
 .month { display: flex; justify-content: space-between; align-items: baseline; margin: 2.6rem 0 .5rem; font: 600 1.75rem/1.2 var(--title); letter-spacing: -.03em; }
 .month small { font: 400 .9375rem "Inter", sans-serif; letter-spacing: 0; color: var(--soft); }
 .steps { display: flex; justify-content: space-between; font-size: .9375rem; line-height: 44px; color: var(--soft); } .steps span { display: flex; gap: 1.6rem; } .steps + .month { margin: .2rem 0 1rem; }
-.head { display: grid; grid-template-columns: 1fr auto; align-items: center; } .head .month { margin: 0; } .head nav { display: flex; gap: 1.4rem; font-size: .9375rem; line-height: 44px; color: var(--soft); } .head small { grid-column: 1 / -1; font-size: .9375rem; color: var(--soft); } .head + .open-wrap { margin: 0; }
+.head { display: grid; grid-template-columns: 1fr auto; align-items: center; } .head .month { margin: 0; } .head .month span { margin-left: .4rem; font-weight: 400; color: var(--soft); } .head .month:has(span) { justify-content: flex-start; } .head nav { display: flex; gap: 1.4rem; font-size: .9375rem; line-height: 44px; color: var(--soft); } .head small { grid-column: 1 / -1; font-size: .9375rem; color: var(--soft); } .head + .open-wrap { margin: 0; }
 /* A month: four numbers, and two graphs over the same days that share the height of the screen */
 .head small a { float: right; line-height: 44px; margin: -11px 0; } .aside { margin: .3rem 0 0; font-size: .9375rem; color: var(--soft); } a.aside { min-height: 44px; }
 .four { display: grid; grid-template-columns: 2fr 3fr 2.75fr 4.2rem; column-gap: .5rem; margin-top: 1.5rem; } .four div { min-width: 0; } .four div:last-child { grid-column: 4; } .four b { display: block; font: 500 1.1875rem/1.3 var(--title); letter-spacing: -.02em; white-space: nowrap; } .four span { font-size: .8125rem; color: var(--soft); }
@@ -122,6 +123,8 @@ h3 { margin: 1.5rem 0 .2rem; font: 600 1.0625rem/1.4 var(--title); } .more { mar
 .road .now i { top: .8rem; width: 16px; height: 2px; margin: -1px -8px; border: 0; border-radius: 1px; background: var(--name); box-shadow: none; } .road .off i { width: 8px; height: 8px; margin: -4px; border-color: var(--soft); } .road .off b { font-weight: 500; color: var(--soft); }
 .road .done i { border: 0; border-radius: 0; } .road .done i::before { content: ""; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .road .plus i { border: 0; border-radius: 0; background: linear-gradient(var(--soft), var(--soft)) center / 14px 2px no-repeat, linear-gradient(var(--soft), var(--soft)) center / 2px 14px no-repeat, var(--paper); } .road .plus b { font-weight: 500; color: var(--soft); }
+/* The timeline: the same line, with a small row for each run */
+.log { --x: 4.2rem; } .log li { padding-bottom: var(--gap, 0); } .log li::before { background: color-mix(in srgb, var(--ink) 30%, var(--paper)); } .log .ran b { font-weight: 500; } .log .ran i { width: 10px; height: 10px; margin: -5px; border: 0; background: var(--c); } .log .now { min-height: 44px; padding-top: .55rem; } .log .now i { top: calc(.55rem + .8rem); } .log li:first-child::before { top: 1.35rem; } .log li:last-child::before { bottom: auto; height: 1.35rem; } .log li:only-child::before { display: none; }
 /* The plan: the same line, with a row for each week and a column for each day */
 .top:has(~ .weeks) { background: var(--paper); } .plan-head { display: flex; justify-content: space-between; align-items: baseline; } .plan-head a { min-height: 44px; line-height: 44px; font-size: .9375rem; color: var(--soft); }
 .seven { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; } .weeks, .weeks-key { --x: 3.9rem; --in: calc(var(--x) + 1rem); list-style: none; }

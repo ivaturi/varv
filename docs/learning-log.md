@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-01, a timeline of runs.** Tried: the name timeline for the year and its months, and words in the menu. Learned: those are stats, and a timeline is one line you look back along. Next: see if the drawings are found without words.
 - **2027-01-01, from the year into a month.** Tried: a small arrow after the month's name, then a button, letters to tap, and a card. Learned: the small link was hidden between the numbers. The card won, with the name on top. Next: see if the card gets tapped.
 - **2027-01-01, the year's totals.** Tried: opening on the current month, with the plan in pale bars. Learned: the timeline is for what's done, and the whole year comes first. Next: see if the plan is missed there.
 - **2027-01-01, the icon.** Tried: a runner in thin curves, then nine ideas side by side. Learned: the bold runner won, the same in every place. Next: see if Varv is spotted at a glance.
