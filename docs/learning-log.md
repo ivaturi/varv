@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-01, a run in the plan.** Tried: a sheet from the bottom, wheels, a line, and pictures. Learned: a sheet hides the week that you're planning, and the room under the week was free all along. Pictures won once only the picked one had color. Next: see if the minus and plus are quick enough for a long run.
 - **2027-01-01, the guide.** Tried: everything on one page, one thing at a time, and runs as pictures. Learned: pictures for the runs and a line to slide for the pace won, and the questions weren't needed at all. Next: see if the runs get opened before a run.
 - **2027-01-01, the plan page.** Tried: the weeks as a list, a graph with two rows of numbers under it, circles, tiles and bubbles. Learned: dates and km side by side confuse, and counting days is work. One bubble a day with weekday, date and km won, and a week needs its number. Starting over has to feel safe, so a plan is put away and not lost. Next: see if weeks get planned by hand.
 - **2027-01-01, home.** Tried: the run's picture on home, and a button as a pill, a bar or a circle. Learned: home needs one number, and that number is the run's goal, which isn't always a distance. A circle beside a word looks odd when all else is centered. Next: see if runs by time get used.

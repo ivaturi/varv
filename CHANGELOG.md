@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.30.0 · A run under its week (2027-01-01)
+
+What we're testing: whether planning a run without leaving the week feels lighter, and whether a plan and its event belong together.
+
+**What's new for you**
+- Tap a day in the plan, and its run shows under the week. Nothing pops up any more.
+- Tap a picture for another kind of run, and minus or plus for how far. The flat line is a rest day. A tap on the number goes from km to minutes, or from how many blocks to how long they are.
+- A change is saved as you tap, and only that day changes. "As planned" takes it back.
+- Arrows beside the week's number go to the week before and after.
+- A plan and an event can be connected, from the event or from my plans, and a tap takes you from one to the other. An event that only falls within your plan is shown there too, without being its goal.
+- Another pace for a planned run is set on the run's own page.
+
+Known gaps: the other days of a week no longer take over what you take away. On a small phone the page scrolls to the run you tap.
+
 ## 0.29.0 · Runs and pace (2027-01-01)
 
 What we're testing: whether a picture says what a kind of run is, and whether sliding beats tapping for a pace.

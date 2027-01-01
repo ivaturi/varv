@@ -25,7 +25,11 @@ const Store = (() => {
     return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, log, weight, plans, plan: newest(x.plan, y.plan), changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
   }
   const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs, p.log, p.weight, p.plans].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)), p.plan?.at]);
-  function change(fn) { const p = load(), at = new Date().toISOString(); fn(p, at); p.changedAt = at; set(KEY, p); return sync().catch(() => {}); }
+  // soon: for taps that come one after another. Each is kept here at once, and they go to GitHub together when you stop or leave.
+  let waiting = 0;
+  const send = () => { clearTimeout(waiting); waiting = 0; return sync().catch(() => {}); };
+  function change(fn, soon) { const p = load(), at = new Date().toISOString(); fn(p, at); p.changedAt = at; set(KEY, p); if (!soon) return send(); clearTimeout(waiting); waiting = setTimeout(send, 1500); return Promise.resolve(); }
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden && waiting) send(); });
 
   const token = () => localStorage.getItem(TOKEN);
   async function gh(path, { method = "GET", body, raw, repo = REPO } = {}) {
@@ -115,9 +119,12 @@ const Store = (() => {
     // One weight a day, oldest first: [{ day, kg, own }]. What you typed goes before Garmin's, and one you took back is kept as { none }, so that two devices agree on it.
     weights: () => { const own = Object.entries(load().weight).filter(([, w]) => !w.none).map(([day, w]) => [day, { ...w, own: true }]); return Object.entries({ ...get(SAVED).weight, ...Object.fromEntries(own) }).filter(([, w]) => w.kg > 0).map(([day, w]) => ({ day, kg: w.kg, own: !!w.own })).sort((a, b) => a.day < b.day ? -1 : 1); },
     weigh: (day, kg) => change((p, at) => { p.weight[day] = { ...(kg ? { kg } : { none: true }), at }; }),
+    // The event that the plan is for: the race it was made for, or one that you connected to it. "" when there is none.
+    goalId: () => { const p = plan(), id = p?.race ? raceId(p) : p?.event || ""; return id && events().some(e => e.id === id) ? id : ""; },
+    aim: id => made() && !made().race ? change((p, at) => { const { event, ...rest } = p.plan.plan; p.plan = { plan: { ...rest, ...(id && { event: id }) }, at }; }) : Promise.resolve(),
     // What you changed in the plan. A day that is taken back is kept as { none }, so that two devices agree on it.
     own: () => { const p = load(); return { more: !!p.more?.on, weeks: mineNow(p.weeks), runs: mineNow(p.runs) }; },
-    setRun: (day, run) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), ...(planId() && { plan: planId() }), at }; }),
+    setRun: (day, run, soon) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), ...(planId() && { plan: planId() }), at }; }, soon),
     setWeeks: (weeks, free) => change((p, at) => { for (const [m, days] of Object.entries(weeks)) p.weeks[m] = { days, ...(planId() && { plan: planId() }), at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, ...(planId() && { plan: planId() }), at }; }),
     // Another plan takes over, and the one before is put away with what you changed in it. null goes back to the plan in the repository.
     // kept: what the screens know about the runs so far, { runs: [[id, its day, the plan's day or ""]], days: done without a measured run, [{ day, kind, km }] }, so that no note and no day is lost on the way.
