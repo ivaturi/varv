@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-02, the month on the timeline.** Tried: the month's name only beside its latest run. Learned: a month with many runs fills the screen and its name is gone, so it now stays at the top. Next: see whether the year above it is still needed.
 - **2027-01-02, from the timeline to the week.** Tried: the next run on the timeline opened its own page. Learned: a planned run belongs in its week, so the tap goes there with the run open. Next: see whether home's run should do the same.
 - **2027-01-02, one list.** Tried: eight times in two columns. Learned: hard to read, since the eye has to find the right column first. One list with slightly lower rows still fits on one screen. Next: nothing, unless it feels long.
 - **2027-01-02, times for a pace.** Tried: eight distances in one list. Learned: two columns keep them on one screen, short ones on the left. 4:08 for 500 m and 2:54 for a half marathon looked alike, so hours need their h. Next: see which distances get looked up.

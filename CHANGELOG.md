@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.2 · The month stays (2027-01-02)
+
+What we're testing: whether you always know which month you're looking at.
+
+**What's new for you**
+- On the timeline, the name of the month stays at the top while you scroll through its runs, in both directions, until the next month pushes it away. The year is above it, as before.
+
+Known gaps: none that we know of.
+
 ## 0.34.1 · From the timeline to the week (2027-01-02)
 
 What we're testing: whether seeing the next run in its week beats seeing it alone.
