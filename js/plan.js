@@ -151,8 +151,12 @@ const Plan = (() => {
     if (usual.ground && mean(l, x => x[5]) - usual.ground >= 15) out.ground = "Heavier feet than usual. That can be tiredness.";
     return out;
   }
+  // Five zones of pace, from your easy and your tempo pace: where each one ends, from slow to fast. None while the paces are only a guess.
+  const PACES = ["easy", "steady", "tempo", "fast", "all out"];
+  const paceZones = plan => { const e = plan?.paces?.easy, t = plan?.paces?.tempo; return plan?.guess || !(e - t > 20) ? null : [.5, .13, -.28, -.73].map(f => Math.round(t + f * (e - t))); };
+  const zoneOfPace = (sec, ends) => ends.filter(e => sec < e).length, zoneOfHeart = (beat, tops) => tops.filter(t => beat > t).length;
   // Each weight with the average of the four weeks up to it
   const steady = list => list.map((w, i) => { const l = list.slice(0, i + 1).filter(x => x.day > plus(w.day, -28)); return { ...w, mean: l.reduce((a, x) => a + x.kg, 0) / l.length }; });
-  return { at, iso, plus, steady, since, pieces, duration, target, tune, runOf, kindOf, adjust, shoeOf, shoeKm, remarks, week, pace, kph, days, match, read };
+  return { at, iso, plus, steady, since, pieces, duration, target, tune, runOf, kindOf, adjust, shoeOf, shoeKm, remarks, PACES, paceZones, zoneOfPace, zoneOfHeart, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

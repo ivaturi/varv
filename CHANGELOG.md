@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.33.3 · From the timeline to the week (2027-01-02)
+## 0.34.1 · From the timeline to the week (2027-01-02)
 
 What we're testing: whether seeing the next run in its week beats seeing it alone.
 
@@ -10,6 +10,15 @@ What we're testing: whether seeing the next run in its week beats seeing it alon
 
 Known gaps: the run's own page is one tap further, on its name under the week.
 
+## 0.34.0 · Zones (2027-01-02)
+
+What we're testing: whether the colors show at a glance if an easy run was easy.
+
+**What's new for you**
+- On a run's page, each bar has the color of its pace zone, and the heart rate line the color of its heart rate zone, from green for easy to red for hard. The numbers beside the line are where your watch's zones end. Put a finger on a km to read its zones.
+- "All graphs", under the graph, opens one page with your minutes in each zone of heart rate and pace, your VO2 max, and how you moved.
+
+Known gaps: the watch makes no VO2 max on a treadmill, so those runs show the last one. The watch has no pace zones, so Varv makes them from your plan's easy and tempo paces. A run without the watch has no heart rate zones.
 ## 0.33.2 · One list of distances (2027-01-02)
 
 What we're testing: whether one list is quicker to read than two columns.
