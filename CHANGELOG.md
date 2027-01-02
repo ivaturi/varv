@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.44.0 · Pyramids (2027-01-02)
+
+What we're testing: whether the sentence can hold any run you want to do.
+
+**What's new for you**
+- The hard blocks of a run can differ in length: "Then run hard for 1, 2, 3, 2 and 1 min." Tap the times or the length of the blocks, then "different lengths". It starts as a pyramid.
+- Tap a block to change it, add one after it or remove it. "All the same" goes back to blocks of one length.
+- It works for every run with hard blocks, yours and Varv's, in runs and for one run in the plan.
+
+Known gaps: strides are still all the same length, and so are the breaks between blocks.
+
 ## 0.43.0 · The same height (2027-01-02)
 
 What we're testing: whether bars and a line are easier to compare when both use the whole height.

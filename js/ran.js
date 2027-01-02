@@ -36,12 +36,12 @@ const Ran = (() => {
   }
   // Where along the run each planned block falls, for the blocks that have a pace. A block counted in minutes takes its minutes, and one counted in km its km.
   // A walk before or after isn't on the watch, and in an easy or a long run the line goes on over the walks between, since the pace to hold stays the same.
-  function follow(blocks, l, km, { min, reps, kind, km: size }) {
-    const even = !reps && !/^(race|test)$/.test(kind), list = blocks.filter((b, i) => !(b.walk && (!i || i === blocks.length - 1))), out = [], end = l.reduce((a, b) => a + (b.to - b.from) * b.pace, 0);
+  function follow(blocks, l, km, { min, reps, parts, kind, km: size }) {
+    const even = !reps && !parts?.n && !/^(race|test)$/.test(kind), list = blocks.filter((b, i) => !(b.walk && (!i || i === blocks.length - 1))), out = [], end = l.reduce((a, b) => a + (b.to - b.from) * b.pace, 0);
     const time = k => l.reduce((a, b) => a + Math.max(0, Math.min(b.to, k) - b.from) * b.pace, 0), far = t => { for (const b of l) { const s = (b.to - b.from) * b.pace; if (t <= s) return b.from + t / b.pace; t -= s; } return km; };
     let k = 0;
     for (const b of list) {
-      const from = k; k = b.m ? Math.min(km, k + b.m / 1000) : min || reps || kind === "test" && !/^km /.test(b.name) ? Math.min(km, far(Math.min(end, time(k) + b.min * 60))) : Math.min(km, k + (b.walk ? b.min / 60 * b.kph : b.min * 60 / b.sec));
+      const from = k; k = b.m ? Math.min(km, k + b.m / 1000) : min || reps || parts?.n || kind === "test" && !/^km /.test(b.name) ? Math.min(km, far(Math.min(end, time(k) + b.min * 60))) : Math.min(km, k + (b.walk ? b.min / 60 * b.kph : b.min * 60 / b.sec));
       if (!(k > from)) break;
       if (b.walk && even && out.length) out.at(-1).to = k;
       else if (b.sec && b.pace) { const was = out.at(-1); if (was && was.sec === b.sec && Math.abs(was.to - from) < .001) was.to = k; else out.push({ from, to: k, sec: b.sec, main: !!b.main }); }
@@ -217,7 +217,7 @@ const Ran = (() => {
   function graph(run, { say, paces, plan, against }) {
     const l = bars(run); if (!l.length || !(run.km > 0)) return "";
     const heart = l.length > 7 ? l.filter(b => b.heart).map(b => [(b.from + b.to) / 2, b.heart]) : fine(run, 2, l, "heart"), p = l.map(b => b.pace);
-    return put({ as: "run", plan: plan ? follow(plan.blocks, l, run.km, plan.x) : [], hard: !!plan && (!!plan.x.reps || plan.x.kind === "test"), against, bars: l, km: run.km, heart: heart.length > 1 ? heart : [], hills: !run.tread && run.hills?.h?.length > 1 ? run.hills : null, pace: run.s / run.km, beat: run.hr || heart.reduce((a, x) => a + x[1], 0) / (heart.length || 1), say, paces, tops: run.zones?.top }, `pace from ${say(Math.max(...p))} to ${say(Math.min(...p))} per km${run.hr ? `, heart rate ${run.hr} on average` : ""}`);
+    return put({ as: "run", plan: plan ? follow(plan.blocks, l, run.km, plan.x) : [], hard: !!plan && (!!plan.x.reps || !!plan.x.parts?.n || plan.x.kind === "test"), against, bars: l, km: run.km, heart: heart.length > 1 ? heart : [], hills: !run.tread && run.hills?.h?.length > 1 ? run.hills : null, pace: run.s / run.km, beat: run.hr || heart.reduce((a, x) => a + x[1], 0) / (heart.length || 1), say, paces, tops: run.zones?.top }, `pace from ${say(Math.max(...p))} to ${say(Math.min(...p))} per km${run.hr ? `, heart rate ${run.hr} on average` : ""}`);
   }
   // Seconds in each pace zone, from the watch's finer data, or else km by km. The distance is the run's own.
   function paced(run, paces) {

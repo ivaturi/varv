@@ -259,3 +259,5 @@ input.heading { display: block; width: 100%; min-width: 0; padding: 0; border: 0
 [data-font=space] :is(.huge, .wrap-big.num) { font-weight: 400; } [data-font=space] .huge span { font-weight: 600; } .huge em { font-weight: 400; }
 /* Your note on a kind of run: on its page, on a run of that kind and, in two lines, under its day in the plan */
 .note-on { margin-top: 1.5rem; } #kind-note { overflow: hidden; } #kind-note::placeholder { color: var(--soft); } .noted { margin-top: .3rem; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; } .noted.short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: .4rem 0 .5rem; font-size: .875rem; }
+/* Blocks that differ in length: one more, one less, or all the same again */
+.pieces { display: flex; gap: 1.4rem; } .pieces button { min-height: 44px; font-size: .9375rem; color: var(--soft); white-space: nowrap; } .pieces [data-piece=same] { margin-left: auto; } .with-comma { white-space: nowrap; } .made-of > :last-child { flex: none; }

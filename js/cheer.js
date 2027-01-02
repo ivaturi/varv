@@ -22,7 +22,7 @@ const Cheer = (() => {
     if (run.name || kind === "race") add("race", `${run.name ? run.name[0].toUpperCase() + run.name.slice(1) : km}, in ${time(run.s)}.`, true);
     if (gap >= 14) add("back", `${km}, after ${gap} days away.`, true);
     if (before.length >= 5 && !longer) add("record", `${km}, your longest run yet.`, true);
-    if (x?.km && !x.min && !x.reps && kind !== "race" && run.km >= x.km * 1.15 && run.km - x.km >= .5) add("more", `${one(x.km)} km was the plan. You ran ${one(run.km)}.`, true);
+    if (x?.km && !x.min && !x.reps && !x.parts?.n && kind !== "race" && run.km >= x.km * 1.15 && run.km - x.km >= .5) add("more", `${one(x.km)} km was the plan. You ran ${one(run.km)}.`, true);
     if (since >= 42) add("longest", `${km}, your longest since ${longer.name || (since > 330 ? month(longer.day) + " " + longer.day.slice(0, 4) : month(longer.day))}.`, true);
     if (week && week.of > 1 && !week.left) add("week", `${week.of} runs planned, ${week.of} done.`, true);
     if (["tempo", "intervals", "test"].includes(kind)) add("hard", x?.reps ? `${x.reps[0]} × ${x.reps[1]} ${{ m: "metres", km: "km", sec: "seconds" }[x.unit] || "minutes"}, all behind you.` : `${km} in ${time(run.s)}.`, true);

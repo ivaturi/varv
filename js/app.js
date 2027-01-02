@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.43.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.44.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -40,7 +40,7 @@
   const retold = (x, id) => { const k = saidToBe(id), { day, week, km, min, after } = x; return !k || x.kind === "race" || k.kind === x.kind && k.as === x.as ? x : { day, week, km, ...(min && { min }), ...(after && { after }), ...k, was: x }; };
   const sets = x => `${x.reps[0]} × ${x.reps[1]} ${x.unit || "min"}`; // the blocks of a run: 4 × 3 min, or 5 × 800 m
   const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${sets(x)} ${label(x)}` : `${label(x)} ${x.min ? x.min + " min" : x.km + " km"}`;
-  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? x.parts ? `${x.reps[0]} times ${x.reps[1]} ${x.unit} hard.` : `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.parts?.on ? `Jog ${Plan.amount(x.parts.on)}, walk ${Plan.amount(x.parts.off)}, and repeat.` : x.min && !(x.walk || x.week <= plan.walkWeeks && x.kind === "easy") ? "However far you get is fine." : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
+  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.parts?.each ? `${Plan.row(x.parts.each)} hard.` : x.reps ? x.parts ? `${x.reps[0]} times ${x.reps[1]} ${x.unit} hard.` : `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.parts?.on ? `Jog ${Plan.amount(x.parts.on)}, walk ${Plan.amount(x.parts.off)}, and repeat.` : x.min && !(x.walk || x.week <= plan.walkWeeks && x.kind === "easy") ? "However far you get is fine." : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
   const noteOn = x => esc(theKinds()[x.as || x.kind]?.note || "").replace(/\n/g, "<br>"), grow = f => { f.style.height = "auto"; f.style.height = f.scrollHeight + 1 + "px"; };
   // What the coach said to do on this run, after the one before
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
@@ -165,7 +165,7 @@
     const kind = x?.as || x?.kind || "rest", picks = [...inUse().filter(k => k.mine || PLANNED.includes(k.id)).map(k => k.id), "rest"], guide = x ? guideFor(x, d.plan) : Guide(d.plan), set = d.own.runs[day], mine = set && !set.none && w.under.some(u => u.day === day), says = x?.own ? warn({ ...x, day }, d) : "";
     const pick = k => `<button data-kind="${k}" aria-label="${k === "rest" ? k : label({ kind: k })}" aria-pressed="${k === kind}">${picture(k === "rest" ? [{ min: 1, lift: .06 }] : k === kind ? guide.blocks(x.kind, x) : pictured(k, d.plan))}</button>`;
     const n = (i, t) => `<span${sizing === i ? "" : ' class="off"'}>${t}</span>`, other = x && (x.reps ? `${x.reps[0]} times ${x.reps[1]} ${x.unit || "minutes"}. Change the ${sizing ? "times" : "length"} instead` : x.min ? `${x.min} minutes. Go by km instead` : `${x.km} km. Go by minutes instead`);
-    const size = !x ? "" : x.kind === "test" ? "<span>10 km</span>" : amount(day, `<button data-size="${day}" aria-label="${other}">${x.reps ? `${n(0, x.reps[0])} × ${n(1, x.reps[1])} ${x.unit || "min"}` : x.min ? x.min + " min" : x.km + " km"}</button>`);
+    const size = !x ? "" : x.kind === "test" ? "<span>10 km</span>" : x.parts?.each ? `<span>${x.km} km</span>` : amount(day, `<button data-size="${day}" aria-label="${other}">${x.reps ? `${n(0, x.reps[0])} × ${n(1, x.reps[1])} ${x.unit || "min"}` : x.min ? x.min + " min" : x.km + " km"}</button>`);
     return `<div class="in-day"><div class="picks${picks.length > 7 ? " many" : ""}">${(picks.includes(kind) ? picks : [kind, ...picks]).map(pick).join("")}</div><div class="this">${x ? open(label(x)) : "<b>rest</b>"}${size}</div>${x && guide.partsOf(x.kind, x) ? `<a class="made-of" href="${esc(c.href)}"><span>${madeOf(x, guide)}</span><span>${d.plan.guess && !x.pace ? "" : `at ${pace(aim(x, d.plan))} `}›</span></a>` : ""}${x && noteOn(x) ? `<p class="noted short">${noteOn(x)}</p>` : ""}${says || mine || onward_ ? `<div class="below">${says ? `<p class="warn">${says}</p>` : onward_}${mine ? `<button class="quiet" data-back-to="${day}">undo my change</button>` : ""}</div>` : ""}</div>`;
   }
   // What a day gets when you pick a kind: what the plan had there if it's the same kind, or else as much as the last one like it
@@ -694,24 +694,27 @@
   // ---- A run as a sentence. Every number in it can be tapped, and then changed under it. ----
   let part = ""; // the one you tapped: a part of the run, "n", "pace" or "size"
   const PACED = { warm: 1, off: 1, cool: 1 };
+  const nth = () => /^each\d/.test(part) ? Number(part.slice(4)) : -1; // which of the blocks, when they differ
   function said(x, guide, own) {
     const p = guide.partsOf(x.kind, x), fast = x.kind === "strides", G = guide.guess && !x.pace, sz = x.min ? x.min + " min" : x.km + " km", whole = own?.kind; // the guide doesn't say how long a run is
     const w = (k, t) => own ? `<button data-part="${k}" aria-pressed="${part === k}">${t}</button>` : `<b>${t}</b>`, len = k => w(k, Plan.amount(p[k])), at_ = G ? "" : ` at ${w("pace", pace(guide.paceOf(x.kind, "on", p)))}`;
     const text = fast ? `Run easy first. Then ${w("n", p.n)} times ${len("on")} fast, with ${len("off")} of walking between.`
-      : p.n ? `Jog ${len("warm")}. Then ${w("n", p.n)} times ${len("on")}${G ? " hard" : at_}, with ${len("off")} easy between. Jog ${len("cool")} home.`
+      : p.n ? `Jog ${len("warm")}. Then ${p.each ? `run hard for ${Plan.row(p.each, (t, i) => w("each" + i, t))}${at_}` : `${w("n", p.n)} times ${len("on")}${G ? " hard" : at_}`}, with ${len("off")} easy between. Jog ${len("cool")} home.`
       : `Walk ${len("warm")}. ${p.on && p.first ? `Jog the first ${len("first")} slowly. ` : ""}Then jog ${p.on ? `${len("on")}${at_} and walk ${len("off")}, ${whole ? "again and again" : `until ${w("size", sz)}`}` : `${whole ? "" : w("size", sz)}${at_}, ${w("on", "without walks")}`}. Walk ${len("cool")} home.`;
-    const to = own ? own.day ? ` data-of="${own.day}"` : ` data-of="${own.kind}"` : "", chosen = own && (part === "size" ? !whole : part === "pace" ? !G : part === "n" ? p.n : part === "on" || p[part]);
-    return `<div class="in-words ${tone(x)}"${to}><p>${text}</p>${chosen ? turning(x, guide, p) : ""}${own?.back ? `<button class="quiet" data-own-back>${own.back}</button>` : ""}</div>`;
+    const to = own ? own.day ? ` data-of="${own.day}"` : ` data-of="${own.kind}"` : "", chosen = own && (part === "size" ? !whole : part === "pace" ? !G : part === "n" ? p.n : part === "on" || p[part] || p.each?.[nth()]);
+    return `<div class="in-words ${tone(x)}"${to}><p>${text.replace(/(<button[^>]*>[^<]*<\/button>)([,.])/g, '<span class="with-comma">$1$2</span>')}</p>${chosen ? turning(x, guide, p) : ""}${own?.back ? `<button class="quiet" data-own-back>${own.back}</button>` : ""}</div>`;
   }
   const byTime = (on, none) => `<span class="by-what">${[...(none ? [["none", "no walks"]] : []), ["s", "time"], ["m", "distance"]].map(([k, t]) => `<button data-unit="${k}" aria-pressed="${k === on}">${t}</button>`).join("")}</span>`;
   const turner = (label, v, more) => `<div class="this turn">${label}${v ? `<span class="amount"><button data-nudge="-1"${more} aria-label="less">−</button><b>${v}</b><button data-nudge="1"${more} aria-label="more">+</button></span>` : ""}</div>`;
   function turning(x, guide, p) {
     const paceRow = s => turner("<span>pace</span>", pace(s), ` data-pace="1"`);
-    if (part === "n") return turner("<span>times</span>", p.n, "");
+    const i = nth(), piece = (k, t) => `<button data-piece="${k}">${t}</button>`, differ = p.n && x.kind !== "strides" ? `<div class="pieces">${piece("differ", "different lengths")}</div>` : "";
+    if (i >= 0) return turner(byTime(p.each[i].m >= 0 ? "m" : "s"), Plan.amount(p.each[i]), "") + `<div class="pieces">${p.each.length < 15 ? piece("add", "add one") : ""}${p.each.length > 2 ? piece("remove", "remove") : ""}${piece("same", "all the same")}</div>`;
+    if (part === "n") return turner("<span>times</span>", p.n, "") + differ;
     if (part === "pace") return paceRow(guide.paceOf(x.kind, "on", p));
     if (part === "size") return turner(byTime(x.min ? "s" : "m"), x.min ? x.min + " min" : x.km + " km", "");
     const a = p[part], s = a && (PACED[part] && p.n || part === "first") && !guide.guess ? guide.paceOf(x.kind, part, p) : 0;
-    return turner(byTime(!a ? "none" : a.m >= 0 ? "m" : "s", part === "on" && !p.n), a && Plan.amount(a), "") + (s ? paceRow(s) : "");
+    return turner(byTime(!a ? "none" : a.m >= 0 ? "m" : "s", part === "on" && !p.n), a && Plan.amount(a), "") + (s ? paceRow(s) : "") + (part === "on" ? differ : "");
   }
   // Small steps for short parts and larger ones for long ones. The part you run can't be nothing, the others can.
   function nudge(a, by, k) {
@@ -725,9 +728,16 @@
     const v = m * sec / 1000, r = v < 120 ? 15 : v < 600 ? 30 : 60; return { s: m ? Math.max(r, Math.round(v / r) * r) : 0, ...rest };
   }
   // One tap under the sentence, as what changes in the run
-  function retell(x, guide, { by, unit, paced }) {
+  function retell(x, guide, { by, unit, paced, piece }) {
     const p = guide.partsOf(x.kind, x), put = a => ({ parts: { ...p, [part]: a } }), sec = k => guide.paceOf(x.kind, k, p), slower = s => step(s, -by, 5, 180, 900);
     if (part === "pace") return { pace: slower(sec("on")) };
+    // Blocks that differ start as a pyramid. A new one is like the one you're on, and comes after it.
+    const i = nth(), each = l => ({ parts: { ...p, each: l, n: l.length, on: l[0] } });
+    if (piece === "differ") { part = "each0"; return each(p.on.m >= 0 ? [200, 400, 600, 400, 200].map(m => ({ m })) : [60, 120, 180, 120, 60].map(s => ({ s }))); }
+    if (piece === "same") { const { each: l, ...rest } = p; part = "on"; return { parts: { ...rest, on: l[i] } }; }
+    if (piece === "add") { part = "each" + (i + 1); return each([...p.each.slice(0, i + 1), ...p.each.slice(i)]); }
+    if (piece === "remove") { part = "each" + Math.max(0, i - 1); return each(p.each.filter((_, k) => k !== i)); }
+    if (i >= 0) return each(unit ? p.each.map(a => other(a, unit, sec("on"))) : p.each.map((a, k) => k === i ? nudge(a, by, "on") : a));
     if (paced) return put({ ...p[part], pace: slower(sec(part)) });
     if (part === "n") return { parts: { ...p, n: step(p.n, by, 1, 1, 30) } };
     if (unit === "none") return { parts: { warm: p.warm, on: null, cool: p.cool } };
@@ -737,7 +747,7 @@
   // In a few words, for under the week
   function madeOf(x, guide) {
     const p = guide.partsOf(x.kind, x), a = Plan.amount;
-    return p.n ? `${a(p.on)} hard, ${a(p.off)} easy` : p.on ? `jog ${a(p.on)}, walk ${a(p.off)}` : "without walks";
+    return p.each ? `${Plan.row(p.each)} hard` : p.n ? `${a(p.on)} hard, ${a(p.off)} easy` : p.on ? `jog ${a(p.on)}, walk ${a(p.off)}` : "without walks";
   }
   // The long version: why, each step in full, and what to look out for
   function whyScreen(day) {
@@ -991,12 +1001,12 @@
     else if (s.revive) { Store.setKind(s.revive, { gone: undefined }); route(true); }
     else if (s.as) { const t = Store.done()[s.day]?.kind, x = planned(all(), s.day), had = x?.was || x; Store.as(s.day, s.as === t || s.as === (had?.as || had?.kind) ? undefined : s.as); route(true); refocus(`[data-as="${s.as}"]`); }
     else if (s.part) { part = part === s.part ? "" : s.part; route(true); refocus(`[data-part=${s.part}]`); }
-    else if (s.nudge || s.unit || "ownBack" in s) {
+    else if (s.nudge || s.unit || s.piece || "ownBack" in s) {
       const of = b.closest("[data-of]").dataset.of, d = all(), day = d?.days.find(x => x.day === of), x = day || sample(of), plan = d?.plan || thePlan(), by = Number(s.nudge), guide = guideFor(x, plan);
       if ("ownBack" in s) { part = ""; if (!day) Store.setKind(of, { parts: undefined, pace: undefined }); else { const was = shape(d).under.find(u => u.day === of), { parts, pace, reps, ...rest } = x, k = theKinds()[x.as || x.kind]; Store.setRun(of, !x.as && was?.kind === x.kind ? null : sized({ ...rest, ...(inBlocks(x.kind) && { reps: SAMPLE[x.kind].reps }), parts: k?.parts, pace: k?.pace }, plan), true); } route(true); return; }
       if (day && part === "size") { if (by) resize(x, d, by); else if ((s.unit === "s") !== !!x.min) otherSize(x, d); }
-      else { const more = retell(x, guide, { by, unit: s.unit, paced: s.pace }); if (day) alter(x, d, more); else { const { parts, pace } = { ...x, ...more }; if (of === "new") Object.assign(draft, { parts, pace }); else Store.setKind(of, { parts, pace }); } }
-      route(true); refocus(s.nudge ? `[data-nudge="${s.nudge}"]${s.pace ? "[data-pace]" : ":not([data-pace])"}` : `[data-unit=${s.unit}]`);
+      else { const more = retell(x, guide, { by, unit: s.unit, paced: s.pace, piece: s.piece }); if (day) alter(x, d, more); else { const { parts, pace } = { ...x, ...more }; if (of === "new") Object.assign(draft, { parts, pace }); else Store.setKind(of, { parts, pace }); } }
+      route(true); refocus(s.piece ? `[data-part=${part}]` : s.nudge ? `[data-nudge="${s.nudge}"]${s.pace ? "[data-pace]" : ":not([data-pace])"}` : `[data-unit=${s.unit}]`);
     }
     else if (s.less || s.more || s.size) {
       const key = ["less", "more", "size"].find(k => s[k]), d = all(), x = d.days.find(x => x.day === s[key]);

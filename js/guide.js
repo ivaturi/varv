@@ -4,10 +4,12 @@ const Guide = P => {
   const { pace, kph } = Plan, G = !!P.guess, two = s => G ? ["", ""] : [pace(s), kph(s)], E = P.paces.easy, S = P.paces.slow, T = P.paces.tempo, X = P.paces.test, I = P.paces.intervals || T - 20, C = P.ceiling, [r1, r2, r3] = P.race?.paces || [P.paces.race + 5, P.paces.race, P.paces.race - 5], N = P.race?.km || 10, a = Math.max(1, Math.round(N * .24)), b = Math.max(a + 1, Math.round(N * .71));
   const walk = n => [n, "walk", "", "5.5"], jog = (n, s = E) => [n, "jog", ...two(s)], around = G ? "slow enough to talk" : `${pace(E - 15)} to ${pace(E + 15)} per km`, heart = C ? `<br>Heart rate up to ${C}.` : "", alarm = C ? `Set a heart rate alert at ${C}. ` : "";
   const some = l => l.filter(([a]) => a.m !== 0 && a.s !== 0).map(([a, ...rest]) => [typeof a === "string" ? a : say(a), ...rest]), slowly = a => a.pace && !G ? `Jog slowly, ${pace(a.pace)} per km` : "";
+  const blocksOf = p => p.each ? Plan.row(p.each) : p.on, again = p => p.each ? "Do this after every block." : `Do these two ${p.n} times.`;
   const WALK = a => [a, "Walk briskly", "Start your watch when you begin to jog."], COOL = a => [a, "Walk", "Let your breathing settle."], talk = `Say a full sentence. Can't? Walk.${heart}`;
   const breaks = x => x && (x.walk || x.week <= P.walkWeeks), turn = x => x.walk || [5, 1], size = x => x.min ? x.min + " min" : x.km + " km", say = Plan.amount;
   // What a run is made of, each part { s } by time or { m } by distance, with its own pace if you gave it one: warm, first (a slow start), on and off, n times or until the run is long enough, and cool.
   // on is null when nothing breaks up the run. A run with parts of its own brings them as x.parts. The pace of the on part is the run's own.
+  // each: the hard blocks one by one, when they differ in length. There are n of them then too, and on is the first.
   const partsOf = (id, x) => {
     if (x?.parts) return x.parts;
     const [n, m] = x?.reps || (id === "tempo" ? [4, 3] : [5, 3]), ends = { warm: { s: 300 }, cool: { s: 180 } };
@@ -33,7 +35,7 @@ const Guide = P => {
     tempo: { line: "hard blocks with short jogs between",
       quick: () => ({ cue: "Hard is 7 out of 10: 3 or 4 words.<br>Every block the same speed." }),
       why: "It raises the speed you can hold before your breathing runs away from you.",
-      steps: x => { const p = partsOf("tempo", x); return some([[p.warm, slowly(p.warm) || `Jog slowly, ${around}`, "3 out of 10."], [p.on, G ? "Run hard but steady" : `Run hard but steady, about ${pace(T)} per km`, "7 out of 10. You can get out 3 or 4 words, not a sentence."], [p.off, slowly(p.off) || "Jog very slowly, or walk", `Until your breathing calms down. Do these two ${p.n} times.`], [p.cool, slowly(p.cool) || "Jog slowly", "3 out of 10."]]); },
+      steps: x => { const p = partsOf("tempo", x); return some([[p.warm, slowly(p.warm) || `Jog slowly, ${around}`, "3 out of 10."], [blocksOf(p), G ? "Run hard but steady" : `Run hard but steady, about ${pace(T)} per km`, "7 out of 10. You can get out 3 or 4 words, not a sentence."], [p.off, slowly(p.off) || "Jog very slowly, or walk", `Until your breathing calms down. ${again(p)}`], [p.cool, slowly(p.cool) || "Jog slowly", "3 out of 10."]]); },
       watch: "Build it once as a workout in Garmin Connect. The watch then beeps at every change.", trap: "Racing the first block. If you slow down, stop the blocks and jog home.", before: "Choose somewhere flat, or the treadmill. Keep heavy leg work away from the day before.", from: "The method is from Fellrnr. The pace is an estimate, so go by the 7 out of 10." },
     test: { line: "10 km, timed. sets the goal",
       quick: () => ({ out: 1, rows: [jog("10 min"), ["km 1", "hold back", pace(X + 8), ""], ["km 3", "hold it", pace(X), "", 1], ["km 9", "all in", "", "", 1]], cue: P.testLine || "An even run tells you more than a brave one." }),
@@ -51,7 +53,7 @@ const Guide = P => {
       watch: "No need for it. Pick a lamp post and run to it.", trap: "Sprinting flat out. If you're clenching your jaw, it's too fast.", before: "Know your flat stretch before you set off. 60 to 80 metres is enough.", from: "Coaching practice." },
     intervals: { line: "very hard minutes, with as many easy ones between", not: 1,
       quick: () => ({ cue: "9 out of 10: one word at a time.<br>Finish with one more in you." }),
-      why: "They lift your ceiling. That matters for a fast 10 km more than for a long race.", steps: x => { const p = partsOf("intervals", x); return some([[p.warm, slowly(p.warm) || "Jog slowly", "3 out of 10."], [p.on, G ? "Run very hard" : `Run very hard, about ${pace(I)} per km`, "9 out of 10. One word at a time."], [p.off, slowly(p.off) || "Jog very slowly, or walk", `Rest properly, or the next one is wasted. Do these two ${p.n} times.`], [p.cool, slowly(p.cool) || "Jog slowly", "3 out of 10."]]); },
+      why: "They lift your ceiling. That matters for a fast 10 km more than for a long race.", steps: x => { const p = partsOf("intervals", x); return some([[p.warm, slowly(p.warm) || "Jog slowly", "3 out of 10."], [blocksOf(p), G ? "Run very hard" : `Run very hard, about ${pace(I)} per km`, "9 out of 10. One word at a time."], [p.off, slowly(p.off) || "Jog very slowly, or walk", `Rest properly, or the next one is wasted. ${again(p)}`], [p.cool, slowly(p.cool) || "Jog slowly", "3 out of 10."]]); },
       watch: "Build it once as a workout in Garmin Connect, like the tempo run.", trap: "Going all out on the first one.", before: "Only when you've slept well and nothing hurts. Take an easy day on either side.", from: "Coaching practice." }
   };
   for (const [id, text] of Object.entries(P.traps || {})) if (kinds[id]) kinds[id].trap = text;
@@ -74,7 +76,7 @@ const Guide = P => {
     if (p.n) {
       const fast = id === "strides";
       if (fast) out.push(at("the end of an easy run", 5, E, .5, EASY, { far: 300 / E })); else put("warm", "jog", p.warm);
-      for (let i = 0; i < p.n; i++) { put("on", fast ? "fast" : id === "intervals" ? "very hard" : "hard", p.on); put("off", fast ? "walk" : "easy jog", p.off); }
+      for (let i = 0; i < p.n; i++) { put("on", fast ? "fast" : id === "intervals" ? "very hard" : "hard", p.each?.[i] || p.on); put("off", fast ? "walk" : "easy jog", p.off); }
       if (!fast) put("cool", "jog", p.cool);
       return out;
     }
