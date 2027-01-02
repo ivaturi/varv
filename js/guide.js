@@ -4,7 +4,7 @@ const Guide = P => {
   const { pace, kph } = Plan, G = !!P.guess, two = s => G ? ["", ""] : [pace(s), kph(s)], E = P.paces.easy, S = P.paces.slow, T = P.paces.tempo, X = P.paces.test, I = P.paces.intervals || T - 20, C = P.ceiling, [r1, r2, r3] = P.race?.paces || [P.paces.race + 5, P.paces.race, P.paces.race - 5], N = P.race?.km || 10, a = Math.max(1, Math.round(N * .24)), b = Math.max(a + 1, Math.round(N * .71));
   const walk = n => [n, "walk", "", "5.5"], jog = (n, s = E) => [n, "jog", ...two(s)], around = G ? "slow enough to talk" : `${pace(E - 15)} to ${pace(E + 15)} per km`, heart = C ? `<br>Heart rate up to ${C}.` : "", alarm = C ? `Set a heart rate alert at ${C}. ` : "";
   const some = l => l.filter(([a]) => a.m !== 0 && a.s !== 0).map(([a, ...rest]) => [typeof a === "string" ? a : say(a), ...rest]), slowly = a => a.pace && !G ? `Jog slowly, ${pace(a.pace)} per km` : "";
-  const blocksOf = p => p.each ? Plan.row(p.each) : p.on, again = p => p.each ? "Do this after every block." : `Do these two ${p.n} times.`;
+  const blocksOf = p => p.each ? Plan.rounds(p) : p.on, again = p => p.each ? "Do this after every block." : `Do these two ${p.n} times.`;
   // A run in rounds, in steps: run is what you do in each, how how hard it is, and rest what the breaks are for
   const rounds = (p, run, how, rest) => { const jog = a => [a, slowly(a) || `Jog slowly, ${around}`, "3 out of 10."]; return some([p.warm.walk ? WALK(p.warm) : jog(p.warm), [blocksOf(p), run, how], ...(p.n > 1 ? [[p.off, p.off.walk ? "Walk" : slowly(p.off) || "Jog very slowly, or walk", `${rest} ${again(p)}`]] : []), p.cool.walk ? COOL(p.cool) : jog(p.cool)]); };
   const WALK = a => [a, "Walk briskly", "Start your watch when you begin to jog."], COOL = a => [a, "Walk", "Let your breathing settle."], talk = `Say a full sentence. Can't? Walk.${heart}`;
@@ -12,7 +12,7 @@ const Guide = P => {
   // What a run is made of, each part { s } by time or { m } by distance, with its own pace if you gave it one: warm, first (a slow start), on and off, n times or until the run is long enough, and cool.
   // on is null when nothing breaks up the run. A run with parts of its own brings them as x.parts. The pace of the on part is the run's own.
   // walk: true on warm, off or cool, when that part is walked in a run with n rounds.
-  // each: the hard blocks one by one, when they differ in length. There are n of them then too, and on is the first.
+  // each: the hard blocks one by one, when they differ in length. sets: how often that row comes, if more than once. n counts them all then, and on is the first.
   const partsOf = (id, x) => {
     if (x?.parts) return x.parts;
     const [n, m] = x?.reps || (id === "tempo" ? [4, 3] : [5, 3]), ends = { warm: { s: 300 }, cool: { s: 180 } };
@@ -79,7 +79,7 @@ const Guide = P => {
     if (p.n) {
       const fast = id === "strides";
       if (fast) out.push(at("the end of an easy run", 5, E, .5, EASY, { far: 300 / E })); else put("warm", p.warm.walk ? "walk" : "jog", p.warm);
-      for (let i = 0; i < p.n; i++) { put("on", fast ? "fast" : { easy: "run", tempo: "hard" }[id] || "very hard", p.each?.[i] || p.on); if (fast || p.n > 1) put("off", fast || p.off.walk ? "walk" : "easy jog", p.off); }
+      for (let i = 0; i < p.n; i++) { put("on", fast ? "fast" : { easy: "run", tempo: "hard" }[id] || "very hard", p.each?.[i % p.each.length] || p.on); if (fast || p.n > 1) put("off", fast || p.off.walk ? "walk" : "easy jog", p.off); }
       if (!fast) put("cool", p.cool.walk ? "walk" : "jog", p.cool);
       return out;
     }

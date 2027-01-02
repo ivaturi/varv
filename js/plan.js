@@ -11,6 +11,8 @@ const Plan = (() => {
   const size = a => a.m >= 0 ? a.m < 1000 ? [a.m, "m"] : [+(a.m / 1000).toFixed(2), "km"] : a.s && (a.s < 60 || a.s < 120 && a.s % 60) ? [a.s, "sec"] : [a.s % 60 ? pace(a.s) : a.s / 60, "min"], amount = a => size(a).join(" ");
   // Several parts in words: "1, 2, 3, 2 and 1 min". Each has its own unit when they differ. say: how one of them is written.
   const row = (l, say = (t => t)) => { const mins = l.every(a => a.s >= 60), of = a => mins ? [a.s % 60 ? pace(a.s) : a.s / 60, "min"] : size(a), one = new Set(l.map(a => of(a)[1])).size === 1, w = l.map((a, i) => say(one && i < l.length - 1 ? String(of(a)[0]) : of(a).join(" "), i)); return w.length > 1 ? `${w.slice(0, -1).join(", ")} and ${w.at(-1)}` : w.join(""); };
+  // The blocks of a run that differ in length, in words, and how often the whole row comes
+  const rounds = p => `${p.sets > 1 ? `${p.sets} times ` : ""}${row(p.each)}`;
   const blockKm = ([n, m]) => Math.round((20 / 8.25 + n * m / 7 + (n - 1) * 1.5 / 10) * 10) / 10;
 
   // Every planned run, given what's done so far: { day: { km } }, km only when it was measured.
@@ -161,6 +163,6 @@ const Plan = (() => {
   const zoneOfPace = (sec, ends) => ends.filter(e => sec < e).length, zoneOfHeart = (beat, tops) => tops.filter(t => beat > t).length;
   // Each weight with the average of the four weeks up to it
   const steady = list => list.map((w, i) => { const l = list.slice(0, i + 1).filter(x => x.day > plus(w.day, -28)); return { ...w, mean: l.reduce((a, x) => a + x.kg, 0) / l.length }; });
-  return { size, amount, row, at, iso, plus, steady, since, pieces, duration, target, tune, runOf, kindOf, adjust, shoeOf, shoeKm, remarks, PACES, paceZones, zoneOfPace, zoneOfHeart, week, pace, kph, days, match, read };
+  return { size, amount, row, rounds, at, iso, plus, steady, since, pieces, duration, target, tune, runOf, kindOf, adjust, shoeOf, shoeKm, remarks, PACES, paceZones, zoneOfPace, zoneOfHeart, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.45.0 · Pyramid after pyramid (2027-01-02)
+
+What we're testing: whether the sentence now holds any run you want to repeat.
+
+**What's new for you**
+- A run with different lengths can repeat: "then 3 times: run at medium effort for 1, 2, 3, 2 and 1 min." Tap "once" and turn it up.
+
+Known gaps: there is no longer break between two pyramids, only the same one as after every block.
+
 ## 0.44.0 · One sentence (2027-01-02)
 
 What we're testing: whether one sentence is all it takes to make a run of your own.
