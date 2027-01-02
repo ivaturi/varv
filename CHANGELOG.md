@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.38.0 · Home again (2027-01-02)
+
+What we're testing: whether home makes you glad that you ran, and curious about the next one.
+
+**What's new for you**
+- When your run is done, home says something about that run: that you went further than planned, that you're back after a break, that the week is done.
+- Most days show the run as a sun, with longer rays where your heart worked harder. A race, a comeback or your longest run in weeks fills the whole screen. The last run of a week shows the road to your race, with a dot for every run.
+- Tap the run to open it. Tap the road to open the plan.
+- After you've said how hard it felt, a line from a story stands at the foot.
+
+Known gaps: pace and kph are no longer on home after a run, only on the run's page. On the smallest phones you may have to scroll to the line at the foot.
+
 ## 0.37.1 · A quieter home (2027-01-02)
 
 What we're testing: whether home feels calmer after a treadmill run.

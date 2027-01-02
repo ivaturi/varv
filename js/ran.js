@@ -49,6 +49,27 @@ const Ran = (() => {
     if (even && !min && out.length) out.at(-1).to = Math.min(km, size);
     return out;
   }
+  // The run as a sun: once around the circle from the top, with longer rays where the heart worked harder. Without a heart rate the rays are all alike.
+  function sun(run) {
+    const N = 72, l = fine(run, 2, bars(run), "heart").map(p => p[1]), lo = Math.min(...l), hi = Math.max(...l), few = Math.max(12, hi - lo);
+    const rays = Array.from({ length: N }, (_, i) => {
+      const at = i / (N - 1) * (l.length - 1), k = Math.floor(at), v = l.length > 2 ? (l[k] + ((l[k + 1] ?? l[k]) - l[k]) * (at - k) - lo) / few : .5, a = i / N * 2 * Math.PI - Math.PI / 2, q = r => `${r1(160 + Math.cos(a) * r)} ${r1(160 + Math.sin(a) * r)}`;
+      return `<path d="M${q(106)}L${q(115 + v * 36)}" style="opacity:${(.45 + .55 * v).toFixed(2)}"/>`;
+    });
+    return `<svg viewBox="0 0 320 320" aria-hidden="true">${rays.join("")}</svg>`;
+  }
+  // The plan as a road that winds to its last run, far away: a dot for each run in the color of its kind, as far apart as they are large. list: { c, done } for each, i: today's. end and far: what stands at the end of it, next: the words beside the next one. high: the room there is for it.
+  function road(list, i, { end, far, next, high = 230 }) {
+    const W = 342, H = Math.round(Math.max(118, Math.min(230, high))), n = list.length, E = 400, C = u => { const z = (1 - u) ** 2.2; return { x: W / 2 + Math.sin(u * 8.2 + 2.2) * (14 + 132 * (1 - u) ** 1.15), y: 44 + (H - 66) * z, r: 1.6 + 5.4 * z }; }, way = Array.from({ length: E * 5 + 1 }, (_, j) => C(j / E / 5));
+    // Only the last three runs behind you are on it, so that today is always near
+    const from = Math.max(0, i - 3), l = list.slice(from), me = i - from, N = l.length;
+    const put = gap => { const out = [way[0]]; let went = 0; for (let j = 1; j < way.length && out.length < N; j++) { went += Math.hypot(way[j].x - way[j - 1].x, way[j].y - way[j - 1].y); const k = out.length - 1; if (went >= way[j].r * gap + (k === me || k === me - 1 ? 17 : 0)) { out.push(way[j]); went = 0; } } return out; };
+    let lo = .2, hi = 60; for (let j = 0; j < 24; j++) { const mid = (lo + hi) / 2; put(mid).length < N ? hi = mid : lo = mid; }
+    const at = put(lo), t = at[me], e = at[N - 1], up = at[me + 1];
+    const dots = l.map((x, k) => k === me || k === N - 1 ? "" : `<circle cx="${r1(at[k].x)}" cy="${r1(at[k].y)}" r="${r1(at[k].r)}" style="fill:${k < me ? x.c : `color-mix(in srgb, ${x.c} ${k === me + 1 ? 75 : 42}%, var(--paper))`}"/>`).join("");
+    const left = up.x > 190, mid = Math.max(90, Math.min(W - 90, e.x));
+    return `<svg class="road" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(next)}. ${esc(end)}, ${esc(far)}">${dots}<circle cx="${r1(e.x)}" cy="${r1(e.y)}" r="5.5" style="fill:${l[N - 1].c}"/>${word(mid, e.y - 28, esc(end), { to: "middle", color: INK, bold: true })}${word(mid, e.y - 13, esc(far), { to: "middle" })}<circle cx="${r1(t.x)}" cy="${r1(t.y)}" r="16" style="fill:${l[me].c}"/><path class="ok" d="M${r1(t.x - 6)} ${r1(t.y + .5)}l4.300 4.300l8 -9"/>${word(left ? up.x - 4 : up.x + 18, up.y + (left ? 26 : 4), esc(next), { to: left ? "end" : "start" })}</svg>`;
+  }
   const bar = (x0, x1, top, low, style) => { const a = x0 + Math.min(1, (x1 - x0) * .15), b = x1 - Math.min(1, (x1 - x0) * .15), r = Math.max(0, Math.min(3, (b - a) / 2, low - top)); return `<path d="M${r1(a)} ${r1(low)}V${r1(top + r)}Q${r1(a)} ${r1(top)} ${r1(a + r)} ${r1(top)}H${r1(b - r)}Q${r1(b)} ${r1(top)} ${r1(b)} ${r1(top + r)}V${r1(low)}Z" style="${style}"/>`; };
   // The line goes on, level, from its first and last point to the edges
   const line = (l, X, Y, x0, x1, color) => l.length < 2 ? "" : `<path class="line" d="${Chart.curve([[x0, Y(l[0][1])], ...l.map(([k, v]) => [X(k), Y(v)]), [x1, Y(l.at(-1)[1])]])}" style="stroke:${color}"/>`;
@@ -228,5 +249,5 @@ const Ran = (() => {
   addEventListener("pointerdown", read); addEventListener("pointermove", read);
   document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && kept[box.dataset.ran]?.bars && !box.contains(e.relatedTarget)) beside(kept[box.dataset.ran]).forEach(rest); });
   addEventListener("resize", () => document.querySelectorAll("[data-ran]").forEach(rest));
-  return { graph, moved, moves, zones, detailed, trends, planned, against, hasPlan };
+  return { sun, road, graph, moved, moves, zones, detailed, trends, planned, against, hasPlan };
 })();
