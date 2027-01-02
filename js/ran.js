@@ -28,7 +28,7 @@ const Ran = (() => {
   }
   // A scale with round numbers on it. few: the smallest range shown, so that a small wobble doesn't look like a cliff.
   function scale(values, y, h, { down, few, steps, most = 3 }) {
-    let lo = Math.min(...values), hi = Math.max(...values); const more = Math.max(0, few - (hi - lo)) / 2; lo -= more; hi += more;
+    let lo = Math.min(...values), hi = Math.max(...values); const more = Math.max(0, few - (hi - lo)); if (down) hi += more; else lo -= more;
     const pad = (hi - lo) * .07, a = lo - pad, b = hi + pad, step = steps.find(s => Math.floor(b / s + 1e-9) - Math.ceil(a / s - 1e-9) < most) || steps.at(-1), marks = [];
     for (let n = Math.ceil(a / step - 1e-9); n * step <= b + 1e-9; n++) marks.push(n * step);
     return { marks, Y: v => { const f = Math.max(0, Math.min(1, (v - a) / (b - a))); return y + (down ? f : 1 - f) * h; } };
