@@ -57,6 +57,10 @@ for (const p of [first5, make({ goal: { ...race, day: "2030-05-12" } }).plan]) {
   assert.deepEqual([{ s: 20 }, { s: 90 }, { s: 150 }, { s: 600 }, { m: 900 }, { m: 1200 }, { s: 0 }].map(Plan.amount), ["20 sec", "90 sec", "2:30 min", "10 min", "900 m", "1.2 km", "0 min"]);
   assert.deepEqual(Store.merge({ kinds: { easy: { pace: 500, at: "1" } } }, { kinds: { easy: { none: true, at: "2" }, tempo: { parts: sets, at: "1" } } }).kinds, { easy: { none: true, at: "2" }, tempo: { parts: sets, at: "1" } }); }
 
+// A kind of your own: the day keeps which one it is, and two devices agree on the kind and on what you said a run was
+{ const x = Plan.days(plan, {}, "2030-01-01", { runs: { "2030-01-08": { kind: "easy", km: 5, as: "o1", parts: { warm: { s: 0 }, on: null, cool: { s: 0 } } } } }).find(y => y.day === "2030-01-08"); assert.deepEqual([x.as, x.kind, x.km], ["o1", "easy", 5]);
+  const m = Store.merge({ kinds: { o1: { name: "a", base: "easy", at: "1" } }, done: { r: { kind: "o1", at: "2" } } }, { kinds: { o1: { name: "a", base: "easy", gone: true, at: "3" } }, done: { r: { feel: 3, at: "1" } } }); assert.equal(m.kinds.o1.gone, true); assert.equal(m.done.r.kind, "o1"); }
+
 const days = Plan.days(plan, {}, "2030-01-01"), run = (id, day, km = 3) => ({ id, day, km });
 assert.equal(Plan.match(days, [run("a", "2030-01-08")]).by["2030-01-07"].id, "a", "a day late still counts");
 assert.deepEqual([...Plan.match(days, [run("a", "2029-12-01")]).used], []);

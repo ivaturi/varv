@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.40.0 · Your own kinds (2027-01-02)
+
+What we're testing: whether you'll plan more of the runs you like when they have a name of your own.
+
+**What's new for you**
+- The plus beside runs makes a new kind of run. Name it, pick a shape (one pace, with walks or hard blocks), and change its sentence. Its color follows the shape.
+- Varv's kinds are yours to manage too. The pencil on a kind's page renames or deletes it, and what you deleted stands under the list, ready to bring back.
+- Your own kinds are in the plan, as one more picture under the day.
+- Any finished run can be set to one of the kinds: tap the pencil on its page, or the kind in its title. Your coach reads the run that way too.
+- Runs keep the name and the sentence of a kind that you delete.
+
+Known gaps: a plan that Varv makes goes on using easy, long and tempo runs, also if you deleted those, since it's built from them. Strides and the 10 km test can be set on a finished run but not picked for a day. A race is still an event, and it and the test can't be renamed.
+
 ## 0.39.0 · Your own intervals (2027-01-02)
 
 What we're testing: whether a run that you can read as a sentence is one that you'll also shape yourself.

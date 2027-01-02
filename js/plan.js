@@ -14,13 +14,13 @@ const Plan = (() => {
   // Every planned run, given what's done so far: { day: { km } }, km only when it was measured.
   // The plan moves on only when the week's long run is done, at three quarters of its distance or more. Otherwise the same week comes back.
   // After two empty weeks it goes back one more. The last two weeks, taper and race, never move.
-  // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, min, pace, parts } or { rest } }, a single day. parts: its own intervals, as Guide reads them. min: a run by time, where km is only what its pace would make of it.
+  // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, min, pace, parts, as } or { rest } }, a single day. as: the id of your own kind of run, when kind is only what it works like. parts: its own intervals, as Guide reads them. min: a run by time, where km is only what its pace would make of it.
   function days(plan, done, now, own) {
     const { more, weeks: chosen = {}, runs: set = {} } = own && typeof own === "object" ? own : { more: !!own };
     const weeks = more ? plan.more : plan.normal, last = weeks.length - 2, out = [...(plan.past || []).map(x => ({ ...x, week: 0 })), ...plan.warmup.map(([day, km]) => ({ day, kind: "easy", km, week: 0, ...(plan.walk?.[0] && { walk: plan.walk[0] }) }))];
     const change = (list, from, to, week) => {
       const kept = list.filter(x => !(set[x.day] && !set[x.day].none) || x.kind === "race");
-      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.parts && { parts: r.parts }), ...(r.parts?.n && { reps: [r.parts.n, size(r.parts.on)[0]], unit: size(r.parts.on)[1] }), ...(r.min && { min: r.min }), ...(r.pace && { pace: r.pace }), week, own: true });
+      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.parts && { parts: r.parts }), ...(r.parts?.n && { reps: [r.parts.n, size(r.parts.on)[0]], unit: size(r.parts.on)[1] }), ...(r.min && { min: r.min }), ...(r.pace && { pace: r.pace }), ...(r.as && { as: r.as }), week, own: true });
       return kept.sort((a, b) => a.day < b.day ? -1 : 1);
     };
     const before = change(out.splice(0), "0000", plus(plan.start, -1), 0); out.push(...before);
