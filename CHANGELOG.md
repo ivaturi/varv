@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.33.1 · More distances (2027-01-02)
+
+What we're testing: whether the short distances get used, for strides or on a treadmill.
+
+**What's new for you**
+- The pace page also says how long 100 m, 500 m, 1 km and 15 km take, next to 5 km, 10 km, a half and a whole marathon.
+- Hours are written as 2h 54, so they can't be mistaken for minutes and seconds.
+
+Known gaps: 100 m is rounded to half a second.
+
 ## 0.33.0 · A run against its plan (2027-01-02)
 
 What we're testing: whether seeing the plan over a run tells you more than the run alone.

@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.33.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.33.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -641,8 +641,9 @@
     own.forEach(([n, q, c], i) => { const lean = near(i) ? "end" : near(i - 1) ? "start" : "middle"; s += `<text class="own" x="${(X(q) + { end: 6, start: -6, middle: 0 }[lean]).toFixed(1)}" y="${y - 19}" text-anchor="${lean}" style="fill:color-mix(in srgb, var(--${c}) 65%, var(--ink))">${n}</text><path d="M${X(q).toFixed(1)} ${y - 13}v6" style="stroke:var(--${c});opacity:.6"/>`; });
     box.innerHTML = `<div class="both-ways"><p><b>${pace(secs)}</b><span>per km</span></p><p><b>${kph(secs)}</b><span>kph on a treadmill</span></p></div><svg width="${W}" height="${y + 44 - 84}" viewBox="0 84 ${W} ${y + 44 - 84}" aria-hidden="true">${s}<rect x="0" y="${y}" width="${W}" height="6" rx="3" fill="url(#effort)" opacity=".5"/><circle cx="${X(secs).toFixed(1)}" cy="${y + 3}" r="11"/></svg>`;
     box.setAttribute("aria-valuenow", Math.round(X(secs) / W * 100)); box.setAttribute("aria-valuetext", `${pace(secs)} per km, ${kph(secs)} kph`);
-    const long = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
-    $(".takes").innerHTML = [["5 km", 5], ["10 km", 10], ["half marathon", 21.0975], ["marathon", 42.195]].map(([t, k]) => `<p><span>${t}</span><b>${long(secs * k)}</b></p>`).join("");
+    // Up to a km every second counts, and over 100 m half of one. Two columns, read downwards: the short ones, then the long ones.
+    const brief = k => secs * k < 60 ? `${Math.round(secs * k * 2) / 2} sec` : pace(secs * k);
+    $(".takes").innerHTML = [["100 m", .1], ["500 m", .5], ["1 km", 1], ["5 km", 5], ["10 km", 10], ["15 km", 15], ["half<i> marathon</i>", 21.0975], ["marathon", 42.195]].map(([t, k]) => `<p><span>${t}</span><b>${k > 1 ? hours(secs * k) : brief(k)}</b></p>`).join("");
   }
   const toPace = s => { s = Math.round(s / 5) * 5; if (s !== secs) { secs = s; drawPace(); } };
   app.addEventListener("pointerdown", e => { const box = e.target.closest(".pace-line"); if (!box || !e.target.closest("svg, .pace-line")) return; const pick = e => toPace(paceOf(e.clientX - box.getBoundingClientRect().left)), stop = () => { box.onpointermove = null; }; pick(e); box.setPointerCapture?.(e.pointerId); box.onpointermove = pick; box.onpointerup = box.onpointercancel = stop; });
