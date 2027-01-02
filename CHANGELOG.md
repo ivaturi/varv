@@ -5,7 +5,7 @@
 What we're testing: whether the week reads as what's left to run.
 
 **What's new for you**
-- In the plan's week, only the runs to come are in a bubble. A run you've done is small and gray with a tick.
+- In the plan's week, your next run is in full color and the later ones are pale, each in the color of its kind. A run you've done has no bubble, only a tick in its color.
 
 Known gaps: none that we know of.
 

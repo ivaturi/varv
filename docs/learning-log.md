@@ -1,6 +1,6 @@
 # Learning log
 
-- **2027-01-02, done runs in the plan.** Tried: full color for a run you've done. Learned: a plan is about what's ahead, so what's done has to step back there. Next: see if the week is understood at a glance.
+- **2027-01-02, done runs in the plan.** Tried: full color for a run you've done. Learned: a plan is about what's ahead, so what's done has to step back there. The color says what kind of run it is, so the next run keeps it in full. Next: see if the week is understood at a glance.
 - **2027-01-02, the plan on the timeline.** Tried: every planned run, two weeks and then a row a week, and only small marks. Learned: all three were too much. The next run and a way to the plan is enough. Next: see if the plan is opened from there.
 - **2027-01-02, the month.** Tried: fewer numbers and one graph, then all of today's content in a calmer look. Learned: the content was right and only the look was busy, so ask what may go before taking it out. A total that adds up reads better in steps than as a smooth line. Next: see if the line under the graphs is used to open runs.
 - **2027-01-01, a run in the plan.** Tried: a sheet from the bottom, wheels, a line, and pictures. Learned: a sheet hides the week that you're planning, and the room under the week was free all along. Pictures won once only the picked one had color. Next: see if the minus and plus are quick enough for a long run.
