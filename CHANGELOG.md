@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.45.1 · The next run's week (2027-01-02)
+
+What we're testing: whether the plan opens where you need it.
+
+**What's new for you**
+- The plan opens on the week of your next run, wherever you come from. When this week's runs are done, that's the next week with a run.
+- The timeline opens again right after you tap done, before the run has come in from the watch.
+
+Known gaps: none known.
+
 ## 0.45.0 · Pyramid after pyramid (2027-01-02)
 
 What we're testing: whether the sentence now holds any run you want to repeat.

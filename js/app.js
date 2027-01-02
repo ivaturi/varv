@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.45.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.45.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -65,14 +65,17 @@
       text: had ? +had.km.toFixed(1) : x ? x.reps ? x.reps.join("×") : x.min || x.km : ev ? ev.km : "", unit: !had && x?.reps ? x.unit || "min" : !had && x?.min ? "min" : "km", what: x ? nameOf(x, plan) : extra ? "a run" : ev ? ev.name : "", km: had ? had.km : x && (ran || day >= now) ? x.km : 0, miss: old && x && !ran ? x.km : 0, part: !x || x.kind === "easy" ? "easy" : x.kind === "long" ? "long" : "hard" };
   };
   const weekRow = (m, info, evs) => { const l = Array.from({ length: 7 }, (_, i) => info(plus(m, i))), sum = k => l.reduce((a, c) => a + (c.part === k ? c.km : 0), 0), all_ = l.reduce((a, c) => a + c.km, 0); return { m, l, parts: ["easy", "hard", "long"].map(k => [k, sum(k)]).filter(q => q[1]), sum: all_, tall: all_ + l.reduce((a, c) => a + c.miss, 0), evs: evs.filter(e => e.day >= m && e.day <= plus(m, 6)) }; };
+  // The next run or event that isn't done yet
+  const nextIn = (list, now) => list.flatMap(x => x.l).find(c => c.day >= now && !c.ran && c.text !== "")?.day;
   function planScreen() {
     const d = all();
     if (!d) return start();
-    const { now, days } = d, w = shape(d), { this_ } = w, runs = Store.runs(), evs = Store.events(), info = dayOf(d, Object.fromEntries(days.map(x => [x.day, x])), runs, evs);
+    const { now, days, done } = d, w = shape(d), { this_ } = w, runs = Store.runs(), evs = Store.events(), info = dayOf(d, Object.fromEntries(days.map(x => [x.day, x])), runs, evs);
     // From the plan's first week to your last event, and always some empty weeks after the plan. Of a long plan behind you the last eight weeks stay.
     const first = [[mondayOf(days[0]?.day || now), this_].sort()[0], plus(this_, -56)].sort()[1], end = [[w.stop && plus(mondayOf(w.stop), 56), plus(this_, 84), mondayOf(evs.at(-1)?.day || now), mondayOf(days.at(-1)?.day || now)].sort().at(-1), plus(first, 7 * 77)].sort()[0], list = [];
     for (let m = first; m <= end; m = plus(m, 7)) list.push(weekRow(m, info, evs));
-    if (!list.some(x => x.m === openWeek)) openWeek = this_;
+    // It opens on the week of the next run. With only an event ahead it opens on this week, where there's something to plan.
+    if (!list.some(x => x.m === openWeek)) openWeek = days.some(x => x.day >= now && !done[x.day]) ? mondayOf(nextIn(list, now) || now) : this_;
     weeks_ = { d, w, list, i: list.findIndex(x => x.m === openWeek) };
     app.innerHTML = `<header class="top"><a href="#${planFrom}">‹ ${planFrom}</a></header><div class="plan-head"><h1 class="heading">plan</h1><a href="#plans">my plans</a></div>${forWhat(d)}
       <div class="plan-graph" role="slider" tabindex="0" aria-label="week" aria-valuemin="0" aria-valuemax="${list.length - 1}"></div><div class="plan-week"></div>${foot("plan")}`;
@@ -101,7 +104,7 @@
     if (on.sum) s += inked(mid(i), ySum, on.sum < 10 ? +on.sum.toFixed(1) : Math.round(on.sum), { a: "middle", c: "on sum" });
     box.innerHTML = `<svg width="${W}" height="${base + 42}" aria-hidden="true">${s}</svg>`;
     box.setAttribute("aria-valuenow", i); box.setAttribute("aria-valuetext", `week ${Plan.week(on.m)}, from ${dm(on.m)}, ${on.sum ? +on.sum.toFixed(1) + " km" : old ? "nothing run" : "nothing planned"}${on.tall > on.sum ? `, ${+(on.tall - on.sum).toFixed(1)} km missed` : ""}`);
-    const next_ = list.flatMap(x => x.l).find(c => c.day >= now && !c.ran && c.text !== "")?.day;
+    const next_ = nextIn(list, now);
     const pill = c => {
       const day = `<span>${say(c.day, { weekday: "short" })}</span><em>${at(c.day).getDate()}</em>`, cls = `${c.cls}${c.text === "" ? "" : " run"}${c.day === now ? " today" : ""}${c.day === next_ ? " next" : ""}${editing === c.day ? " sel" : ""}`, inside = c.text === "" ? day : `${day}<b${String(c.text).length > 4 ? ` class="wide widest${String(c.text).length > 5 ? " most" : ""}"` : String(c.text).length > 3 ? ' class="wide"' : ""}>${c.text}</b>${c.ran ? drawn("tick") : `<span>${c.unit}</span>`}`, said = `${wd(c.day)} ${dm(c.day)}`;
       return c.fixed && !c.href && !c.miss && !(old && c.ran) ? `<div class="${cls}">${inside}</div>` : `<button class="${cls}" data-edit="${c.day}" aria-expanded="${editing === c.day}" aria-label="${esc(`${said}, ${c.what || "nothing planned"}${c.ran ? ", done" : c.miss ? ", not run" : ""}`)}">${inside}</button>`;
@@ -591,7 +594,7 @@
   const kindOf = (run, d, x) => run.name ? "race" : x?.kind || saidToBe(d.ticks[d.key(run)]?.kind)?.kind || (WORKOUT.test(d.ticks[d.key(run)]?.note ?? run.words ?? "") ? "tempo" : "easy");
   // A run that was done: its name, one line about it, its graph, one sentence, your notes, the shoes, the sleep and the weight. Changing those, the other graphs and Garmin are a tap away, in the row at the foot.
   // What kind of run it was: the plan's word or yours, or else what you wrote about it
-  const kindSaid = (run, d, x) => { const t = d.ticks[d.key(run)]; return x ? label(x) : theKinds()[t?.kind] ? label({ kind: t.kind }) : Plan.kindOf(t?.note ?? run.words); };
+  const kindSaid = (run, d, x) => { if (x) return label(x); const t = d.ticks[d.key(run)]; return theKinds()[t?.kind] ? label({ kind: t.kind }) : Plan.kindOf(t?.note ?? run.words); };
   const planned = (d, key) => d.days.find(y => y.day === key);
   const titled = (run, d, x) => { const name = run.name || (x && ["race", "test"].includes(x.kind) ? nameOf(x, d.plan) : ""), far = `${+run.km.toFixed(1)} km`, kind = name ? "" : kindSaid(run, d, x); return { name, far, kind, all: name || far + (kind ? " " + kind : "") }; };
   const dated = run => `${dm(run.day)} ${run.day.slice(0, 4)}`;
@@ -952,6 +955,7 @@
     if (keep !== true) { part = ""; if (location.hash !== "#kind-new") draft = null; trouble = ""; revising = false; panel = null; editing = weighing = null; sure = ""; }
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs|yours|coach|why|how|plan|look)-(.+)$/) || [], y = scrollY;
     if (hash === "plan" && from === "plan" && /^run-/.test(last) && last.slice(4) >= today() && keep !== true) opening = last.slice(4);   // back from a run of the week, with its day still open
+    const cameFrom = from;
     if (hash === "home" || hash === "plan" || hash === "timeline" || hash === "stats" || kind === "month" || kind === "look") from = hash;
     if (kind === "look" && !/^(run|log|graphs|yours|coach|why)-/.test(last) && keep !== true) { seenWeek = ""; delete spots[hash]; }
     // A run opens at its top, but coming back from a page of its own you are where you left
@@ -959,8 +963,8 @@
     // The timeline opens at today, but coming back from a run or an event you are where you left
     if (hash === "timeline" && !/^(run|log|event)-/.test(last) && keep !== true) delete spots[hash];
     if (keep !== true) yearOn.key = "";   // a year always opens on its totals
-    // The plan too, with the week that you had open
-    if (hash === "plan" && !/^(run|log|event|plan)-|^plans$/.test(last) && keep !== true) { delete spots[hash]; openWeek = ""; planFrom = "home"; }
+    // The plan opens at the next run from anywhere, but coming back from a page that you opened there it has the week you had open. cameFrom: the main page before this one.
+    if (hash === "plan" && !/^plan-/.test(last) && !(cameFrom === "plan" && /^(run|log|event)-|^plans$/.test(last)) && keep !== true) { delete spots[hash]; openWeek = ""; planFrom = "home"; }
     if (hash === "plan" && opening) { editing = opening; opening = null; sizing = 0; delete spots[hash]; }
     if (hash === "guide" && !last.startsWith("kind-") && keep !== true) kinds_ = "runs";
     last = hash;
