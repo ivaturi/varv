@@ -275,14 +275,16 @@
       const { day, x, run, e } = y, up = rows[n - 1], next = rows[n + 1], first = !up || months(up) !== months(y), same = up?.day === day, [date, mon] = dm(day).split(" ");
       // A month without a run or an event is only a longer stretch of line
       const gap = next ? Math.min(3, Math.max(0, months(y) - months(next) - 1)) * (day > now ? 0 : 2.1) + (day <= now && !y.today && months(next) !== months(y) ? 1.25 : 0) : 0;
-      const when = `<span class="date"><b>${first ? mon : ""}</b><em>${same ? "" : date}</em></span>`, li = (is, inside) => `${up && up.day !== now && up.day.slice(0, 4) !== day.slice(0, 4) ? `<li class="year">${day.slice(0, 4)}</li>` : ""}<li class="${is}${day === now ? " now" : ""}" data-year="${day.slice(0, 4)}" style="--gap:${gap}rem${is === "ran" ? `;--w:${Math.min(20, kmOf(y) * .6).toFixed(1)}px` : ""}">${inside}</li>`;
+      const when = `<span class="date"><em>${same ? "" : date}</em></span>`, newYear = up && up.day !== now && up.day.slice(0, 4) !== day.slice(0, 4) ? `<ol><li class="year">${day.slice(0, 4)}</li></ol>` : "";
+      // Each month is a part of its own, so that its name can stay at the top until the last run of it has gone
+      const li = (is, inside) => `${first ? `${up ? "</ol></section>" : ""}${newYear}<section><h2>${mon}</h2><ol>` : ""}<li class="${is}${day === now ? " now" : ""}" data-year="${day.slice(0, 4)}" style="--gap:${gap}rem${is === "ran" ? `;--w:${Math.min(20, kmOf(y) * .6).toFixed(1)}px` : ""}">${inside}</li>`;
       if (y.soon) return li("soon", `<div>${when}<i></i><a href="#plan-run-${day}"><strong>${y.soon.min ? y.soon.min + " min" : +(+y.soon.km).toFixed(1) + " km"} <span>${y.soon.kind}</span></strong><small>${until(day)}</small></a><a class="all" href="#plan">plan <span>›</span></a></div>`);
       if (y.today) return li("here", `<div>${when}<i></i><strong>today</strong></div>`);
       if (e) return li(e.status === "in" ? "in" : "maybe", `<a href="#event-${esc(e.id)}">${when}<i></i><strong class="name">${drawn("medal")}${esc(e.name)}</strong><small>${e.day < now ? "connect your run" : until(e.day)}</small></a>`);
       const name = run?.name || (x && ["race", "test"].includes(x.kind) ? nameOf(x, plan) : ""), far = `${+kmOf(y).toFixed(1)} km`, kind = name ? "" : x ? x.kind : Plan.kindOf(d.ticks[d.key(run)]?.note ?? run.words);
       return li("ran", `<a href="#${x ? "run-" + day : "log-" + esc(run.id)}">${when}<svg viewBox="-1 -40 2 80" preserveAspectRatio="none" aria-hidden="true"><path d="${SWELL}"/></svg>${name ? `<strong class="name">${run?.name || x?.kind === "race" ? drawn("medal") : ""}${esc(name)}</strong>` : `<strong>${far}${kind ? ` <span>${kind}</span>` : ""}</strong>`}<small>${[name && far, ...(run ? [clock(run.s), pace(run.s / run.km) + " /km"] : ["done"])].filter(Boolean).join(", ")}</small></a>`);
     };
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a><span class="in-year" aria-hidden="true"></span></header><div class="named-event"><h1 class="heading">timeline</h1><a class="pencil" href="#event-new" aria-label="add an event">${drawn("plus")}</a></div><ol class="log">${rows.map(row).join("")}</ol>${done.length ? "" : `<p class="sub">Your runs gather here, one by one.</p>`}${foot("timeline")}`;
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a><span class="in-year" aria-hidden="true"></span></header><div class="named-event"><h1 class="heading">timeline</h1><a class="pencil" href="#event-new" aria-label="add an event">${drawn("plus")}</a></div><div class="log">${rows.map(row).join("")}</ol></section></div>${done.length ? "" : `<p class="sub">Your runs gather here, one by one.</p>`}${foot("timeline")}`;
   }
   // The year of the rows you're looking at, in the top line once the title has scrolled away
   const sayYear = () => { const say = $(".in-year"); if (!say) return; const edge = say.parentNode.getBoundingClientRect().bottom, rows = [...app.querySelectorAll(".log [data-year]")], row = rows.find(r => r.getBoundingClientRect().bottom > edge + 16) || rows.at(-1); say.classList.toggle("on", $(".heading").getBoundingClientRect().bottom < edge); if (say.textContent !== row.dataset.year) say.textContent = row.dataset.year; };
@@ -539,18 +541,18 @@
   const AGAINST = "varv.against"; let against = localStorage.getItem(AGAINST) === "on";
   const plannedAs = (x, d) => { const plan = Plan.tune(Store.plan(), Store.runs().filter(r => r.day < x.day), r => (d.ticks[r.id] || d.ticks[r.day])?.feel || 0); return { x, blocks: guideFor(x, plan).blocks(x.kind, x) }; };
   // Your notes, whole, the shoes and the sleep the night before: a tap opens the page where you change them. A night that looks too short, and that you haven't confirmed, is the watch's word.
-  // The weight is that day's own, and a tap logs it right here.
+  // The weight is that day's own, and a tap logs it right here. Without one, only the last few days ask for it.
   function told(run, d, got) {
     const note = (got.note ?? run.words ?? "").trim(), shoe = d.shoes[Plan.shoeOf(run, got, d.shoes)]?.name, night = d.sleep[run.day], kg = Store.weights().find(w => w.day === run.day)?.kg, row = (k, v, none = "") => v || none ? `<span>${k}</span><span${v ? "" : ' class="none"'}>${esc(v || none)}</span>` : "";
-    const rows = row("notes", note) + row("shoes", shoe) + row("sleep", night?.min && slept(night.min) + (night.min < 300 && !night.at ? ", says Garmin" : ""));
-    return `<div class="yours">${rows ? `<a href="#yours-${esc(run.id)}">${rows}</a>` : ""}<button data-weigh="${run.day}">${row("weight", kg && kg.toFixed(1) + " kg", "log it")}</button></div>`;
+    const scale = row("weight", kg && kg.toFixed(1) + " kg", lately(run.day) && "log it"), rows = row("notes", note) + row("shoes", shoe) + row("sleep", night?.min && slept(night.min) + (night.min < 300 && !night.at ? ", says Garmin" : ""));
+    return rows || scale ? `<div class="yours">${rows ? `<a href="#yours-${esc(run.id)}">${rows}</a>` : ""}${scale ? `<button data-weigh="${run.day}">${scale}</button>` : ""}</div>` : "";
   }
   function ranScreen(d, run, x) {
     const t = titled(run, d, x), key = d.key(run), got = d.ticks[key] || {}, graph = Ran.graph(run, { say: pace, paces: Plan.paceZones(d.plan), plan: x && plannedAs(x, d), against }), out = garminOf(run) || stravaOf(run), icon = (k, href, label, more = "") => `<a href="${esc(href)}" aria-label="${label}" title="${label}"${more}>${drawn(k)}</a>`;
     // It asks one thing at a time, and only about the last few days: which run it was, then how hard it felt
     const ask = x && !got.run && couldBe(d, x.day).length > 1 ? which(d, x.day) : lately(run.day) && !got.feel ? `<h3>how hard did it feel?</h3>${feels(key, got)}` : "";
     app.innerHTML = `${back()}<h1 class="heading">${esc(t.name || t.far)}${t.kind ? ` <span>${t.kind}</span>` : ""}</h1><p class="sub">${[dated(run), t.name && t.far, clock(run.s), !graph && pace(run.s / run.km) + " /km", !graph && run.hr && "heart " + run.hr].filter(Boolean).join(", ")}</p>${graph && Ran.hasPlan() ? `<button class="against" data-against aria-pressed="${against}"><i></i>plan</button>` : ""}
-      ${graph}${Ran.detailed(run, Plan.paceZones(d.plan)) ? `<a class="more-graphs" href="#graphs-${esc(run.id)}">all graphs <i>›</i></a>` : ""}${sentence(run, d, x)}${told(run, d, got)}${ask ? `<div class="${x ? tone(x) : "k-easy"}">${ask}</div>` : ""}
+      ${graph}${Ran.detailed(run, Plan.paceZones(d.plan)) ? `<a class="more-graphs" href="#graphs-${esc(run.id)}">all graphs <i>›</i></a>` : ""}${sentence(run, d, x)}${ask ? `<div class="${x ? tone(x) : "k-easy"}">${ask}</div>` : ""}${told(run, d, got)}
       <nav class="foot few" aria-label="this run"><div>${icon("pencil", "#yours-" + run.id, "your notes")}${out ? icon("page", out, garminOf(run) ? "open on garmin" : "open on strava", ' target="_blank" rel="noopener"') : ""}</div></nav>${weighing ? weighSheet() : ""}`;
   }
   // A page that belongs to a run, with the way back to it

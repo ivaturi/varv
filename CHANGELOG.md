@@ -8,7 +8,16 @@ What we're testing: whether a run says more with your own words under its graph.
 - A run's page shows your notes and your shoes again, under the graph, and how long you slept the night before. Tap them to change something.
 - Your weight that day is there too. Tap it to log or change it, for the day of that run.
 
-Known gaps: a long note makes the page scroll. Older nights without a sleep record show nothing.
+Known gaps: a long note makes the page scroll. A run from before the last few days shows a weight only if that day has one. An older weight goes in on the trends page.
+
+## 0.34.2 · The month stays (2027-01-02)
+
+What we're testing: whether you always know which month you're looking at.
+
+**What's new for you**
+- On the timeline, the name of the month stays at the top while you scroll through its runs, in both directions, until the next month pushes it away. The year is above it, as before.
+
+Known gaps: none that we know of.
 
 ## 0.34.1 · From the timeline to the week (2027-01-02)
 
