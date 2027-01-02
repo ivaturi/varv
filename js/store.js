@@ -133,6 +133,11 @@ const Store = (() => {
     dropPlan: id => change((p, at) => { p.plans[id] = { gone: true, at }; }),
     // The plans you put away, the latest first. The repository's own comes last, whenever another one is in use.
     away: () => { const first = made() && get(SAVED).plan, l = Object.entries(load().plans).filter(([id, x]) => x.plan && !x.gone && id !== planId()).sort(([, a], [, b]) => a.at < b.at ? 1 : -1).map(([id, x]) => ({ id, plan: x.plan, runs: x.runs || {} })); return first ? [...l, { id: "first", plan: Plan.target(first, load().events.plan?.pace), runs: {} }] : l; },
+    // One of them as it was the day you put it away: { plan, own, until }. Nothing when it's gone.
+    before: id => {
+      const p = load(), x = p.plans[id], first = id === "first", plan = first ? made() && get(SAVED).plan : x && !x.gone && x.plan; if (!plan) return null;
+      const on = x && !x.gone ? x : {}; return { plan: Plan.target(plan, p.events[raceId(plan)]?.pace), own: { more: !!p.more?.on, weeks: on.weeks || {}, runs: on.runs || {} }, until: on.at ? Plan.iso(new Date(on.at)) : made()?.made || "" };
+    },
     logged: (id, run) => change((p, at) => { p.log[id] = { ...run, at }; }),
     // Asks the repository's job to look for the run now. A token without the right to start it still works: the job runs by itself a few times a day.
     fetchRun: () => gh(`/actions/workflows/${JOB}/dispatches`, { method: "POST", body: { ref: "main" } }).then(() => true, () => false),
