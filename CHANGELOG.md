@@ -5,9 +5,20 @@
 What we're testing: whether a run says more with your own words under its graph.
 
 **What's new for you**
-- A run's page shows your notes and your shoes again, under the graph. Tap them to change either one.
+- A run's page shows your notes and your shoes again, under the graph, and how long you slept the night before. Tap them to change something.
+- Your weight that day is there too. Tap it to log or change it, for the day of that run.
 
-Known gaps: a long note makes the page scroll. A run without notes shows only the shoes.
+Known gaps: a long note makes the page scroll. Older nights without a sleep record show nothing.
+
+## 0.34.1 · From the timeline to the week (2027-01-02)
+
+What we're testing: whether seeing the next run in its week beats seeing it alone.
+
+**What's new for you**
+- Tap the next planned run in the timeline, and the plan opens on its week with that run showing. The way back goes to the timeline.
+- In stats, a week across two months reads "29 nov to 5 dec", so it fits on the narrowest phones.
+
+Known gaps: the run's own page is one tap further, on its name under the week.
 
 ## 0.34.0 · Zones (2027-01-02)
 

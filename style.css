@@ -203,7 +203,7 @@ html { --m-steps: #566f93; --m-stride: #8c6685; --m-bounce: #4c7f83; --m-ground:
 .ran-graph .beats { stroke-width: 3; } .ran-graph .past { stroke: none; } .ran-graph.still { touch-action: auto; cursor: auto; } .ran-graph + .ran-graph { margin-top: 1.9rem; }
 .more-graphs { display: flex; align-items: center; justify-content: flex-end; gap: .35rem; align-self: flex-end; min-height: 44px; margin: .5rem 0 -.8rem; font-size: .9375rem; color: var(--soft); } .more-graphs i { font-style: normal; }
 .word { display: block; margin-top: 1.5rem; font-size: .9375rem; line-height: 1.5; } a.word { min-height: 44px; } .word i { font-style: normal; color: var(--soft); }
-.yours { display: grid; grid-template-columns: max-content 1fr; gap: .7rem 1.1rem; align-items: baseline; margin-top: 1.5rem; padding-bottom: .8rem; font-size: .9375rem; line-height: 1.5; } .yours span:nth-child(odd) { font-size: .8125rem; color: var(--soft); } .yours span:nth-child(even) { white-space: pre-line; overflow-wrap: anywhere; }
+.yours { margin-top: 1.3rem; font-size: .9375rem; line-height: 1.5; } .yours > * { display: grid; grid-template-columns: 3.4rem 1fr; gap: .35rem .9rem; align-items: baseline; width: 100%; text-align: left; } .yours button { align-content: center; min-height: 44px; margin: -.3rem 0 -.7rem; } .yours span:nth-child(odd) { font-size: .8125rem; color: var(--soft); } .yours span:nth-child(even) { white-space: pre-line; overflow-wrap: anywhere; } .yours .none { color: var(--soft); }
 .foot.few div { justify-content: flex-start; gap: 1.1rem; }
 .coached { margin-top: 1.2rem; font-size: .9375rem; line-height: 1.55; } .coached > p:first-child { margin-bottom: .5rem; } .coached summary { min-height: 44px; font-size: 1rem; } .coached details p { margin-bottom: .7rem; }
 
