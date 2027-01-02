@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.40.1 · A medal you have earned (2027-01-02)
+
+What we're testing: whether you see at a glance which events are behind you.
+
+**What's new for you**
+- On the timeline, an event you've run has a filled gold medal. One that's still to come has a gray outline, and turns gold once you've run it.
+
+Known gaps: none that we know of.
+
 ## 0.40.0 · Your own kinds (2027-01-02)
 
 What we're testing: whether you'll plan more of the runs you like when they have a name of your own.

@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-02, medals.** Tried: the same red medal at every event. Learned: a medal means something only if you've earned it, so it's an outline before the event and gold after. Next: see whether the gold is easy to spot among many runs.
 - **2027-01-02, notes on a run.** Tried: notes and shoes behind the pencil only, since 0.24.0. Learned: they were missed, and an icon doesn't say that something is written there. What you wrote yourself belongs on the page, and only changing it is a tap away. Next: see if the notes get longer or shorter.
 - **2027-01-02, looking back on a plan.** Tried: the plan page for a finished plan too. Learned: it only reached eight weeks back, and a plan that was put away could only be brought back. Looking back needs a page of its own, with all weeks and nothing to change. Next: see if it gets opened after a race.
 - **2027-01-02, the month on the timeline.** Tried: the month's name only beside its latest run. Learned: a month with many runs fills the screen and its name is gone, so it now stays at the top. Next: see whether the year above it is still needed.
