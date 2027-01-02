@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.32.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.32.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -87,7 +87,7 @@
     box.innerHTML = `<svg width="${W}" height="${base + 42}" aria-hidden="true">${s}</svg>`;
     box.setAttribute("aria-valuenow", i); box.setAttribute("aria-valuetext", `week ${Plan.week(on.m)}, from ${dm(on.m)}, ${on.sum ? +on.sum.toFixed(1) + " km" : "nothing planned"}`);
     const pill = c => {
-      const day = `<span>${say(c.day, { weekday: "short" })}</span><em>${at(c.day).getDate()}</em>`, cls = `${c.cls}${c.text === "" ? "" : " run"}${c.day === now ? " today" : ""}${editing === c.day ? " sel" : ""}`, inside = c.text === "" ? day : `${day}<b${String(c.text).length > 3 ? ' class="wide"' : ""}>${c.text}</b><span>${c.unit}</span>`, said = `${wd(c.day)} ${dm(c.day)}`;
+      const day = `<span>${say(c.day, { weekday: "short" })}</span><em>${at(c.day).getDate()}</em>`, cls = `${c.cls}${c.text === "" ? "" : " run"}${c.day === now ? " today" : ""}${editing === c.day ? " sel" : ""}`, inside = c.text === "" ? day : `${day}<b${String(c.text).length > 3 ? ' class="wide"' : ""}>${c.text}</b>${c.ran ? drawn("tick") : `<span>${c.unit}</span>`}`, said = `${wd(c.day)} ${dm(c.day)}`;
       return c.fixed && !c.href ? `<div class="${cls}">${inside}</div>` : `<button class="${cls}" data-edit="${c.day}" aria-expanded="${editing === c.day}" aria-label="${esc(`${said}, ${c.what || "nothing planned"}${c.ran ? ", done" : ""}`)}">${inside}</button>`;
     };
     const days = w.on(on.m), shaped = w.shaped(on.m) && days.length, later = shaped && list.some(x => x.m > on.m && w.shaped(x.m) && w.picked(x.m).join() !== days.join()), open = on.l.some(c => !c.fixed), here = on.evs.filter(e => !(e.status === "in" && plan.race?.day === e.day));

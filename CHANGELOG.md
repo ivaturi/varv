@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.32.1 · The plan looks ahead (2027-01-02)
+
+What we're testing: whether the week reads as what's left to run.
+
+**What's new for you**
+- In the plan's week, only the runs to come are in a bubble. A run you've done is small and gray with a tick.
+
+Known gaps: none that we know of.
+
 ## 0.32.0 · What's next, on the timeline (2027-01-02)
 
 What we're testing: whether the next run is enough of the plan on the timeline.
