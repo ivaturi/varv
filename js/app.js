@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.38.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.39.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -30,8 +30,9 @@
   const hard = k => ["tempo", "intervals", "test", "race"].includes(k), tone = x => "k-" + (hard(x.kind) ? "hard" : x.kind === "long" ? "long" : "easy"), aim = (x, plan) => x.pace || plan.paces[x.kind] || (x.kind === "intervals" ? plan.paces.tempo - 20 : plan.paces.easy), at2 = s => `${pace(s)} pace, ${kph(s)} kph`, nums = (...l) => `<p class="nums">${l.map(([v, t]) => `<span><b>${v}</b> ${t}</span>`).join(" ")}</p>`, fast = s => [[pace(s), "pace"], [kph(s), "kph"]];
   // Until there are a few runs to go by, a pace would only be a guess, so it says how it should feel
   const how = (x, plan) => plan.guess && !x.pace ? hard(x.kind) ? x.kind === "race" ? "your own pace" : "hard, but steady" : "slow enough to talk" : at2(aim(x, plan));
-  const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${x.reps[0]} × ${x.reps[1]} min ${x.kind}` : `${x.kind} ${x.min ? x.min + " min" : x.km + " km"}`;
-  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.min && !(x.walk || x.week <= plan.walkWeeks && x.kind === "easy") ? "However far you get is fine." : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
+  const sets = x => `${x.reps[0]} × ${x.reps[1]} ${x.unit || "min"}`; // the blocks of a run: 4 × 3 min, or 5 × 800 m
+  const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${sets(x)} ${x.kind}` : `${x.kind} ${x.min ? x.min + " min" : x.km + " km"}`;
+  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? x.parts ? `${x.reps[0]} times ${x.reps[1]} ${x.unit} hard.` : `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.parts?.on ? `Jog ${Plan.amount(x.parts.on)}, walk ${Plan.amount(x.parts.off)}, and repeat.` : x.min && !(x.walk || x.week <= plan.walkWeeks && x.kind === "easy") ? "However far you get is fine." : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
   // What the coach said to do on this run, after the one before
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
 
@@ -51,7 +52,7 @@
   const dayOf = ({ plan, now, done }, at_, runs, evs, old) => day => {
     const x = at_[day], run = done[day]?.run, extra = !x && runs.filter(r => r.day === day).sort((a, b) => b.km - a.km)[0], ev = !x && !extra && day >= now && evs.find(e => e.day === day && e.status === "in"), ran = !!(done[day] || extra), had = run || extra;
     return { day, x, ran, fixed: old || ran || !!ev || day < now || x?.kind === "race", cls: (ev ? "k-hard" : x || extra ? tone(x || {}) : "") + (ran ? " got" : x && day < now ? " gone" : ""), run: had, href: old ? had ? "#log-" + had.id : "" : x ? "#run-" + day : extra ? "#log-" + extra.id : ev ? "#event-" + ev.id : "",
-      text: had ? +had.km.toFixed(1) : x ? x.reps ? x.reps.join("×") : x.min || x.km : ev ? ev.km : "", unit: !had && (x?.reps || x?.min) ? "min" : "km", what: x ? nameOf(x, plan) : extra ? "a run" : ev ? ev.name : "", km: had ? had.km : x && (ran || day >= now) ? x.km : 0, miss: old && x && !ran ? x.km : 0, part: !x || x.kind === "easy" ? "easy" : x.kind === "long" ? "long" : "hard" };
+      text: had ? +had.km.toFixed(1) : x ? x.reps ? x.reps.join("×") : x.min || x.km : ev ? ev.km : "", unit: !had && x?.reps ? x.unit || "min" : !had && x?.min ? "min" : "km", what: x ? nameOf(x, plan) : extra ? "a run" : ev ? ev.name : "", km: had ? had.km : x && (ran || day >= now) ? x.km : 0, miss: old && x && !ran ? x.km : 0, part: !x || x.kind === "easy" ? "easy" : x.kind === "long" ? "long" : "hard" };
   };
   const weekRow = (m, info, evs) => { const l = Array.from({ length: 7 }, (_, i) => info(plus(m, i))), sum = k => l.reduce((a, c) => a + (c.part === k ? c.km : 0), 0), all_ = l.reduce((a, c) => a + c.km, 0); return { m, l, parts: ["easy", "hard", "long"].map(k => [k, sum(k)]).filter(q => q[1]), sum: all_, tall: all_ + l.reduce((a, c) => a + c.miss, 0), evs: evs.filter(e => e.day >= m && e.day <= plus(m, 6)) }; };
   function planScreen() {
@@ -92,7 +93,7 @@
     box.setAttribute("aria-valuenow", i); box.setAttribute("aria-valuetext", `week ${Plan.week(on.m)}, from ${dm(on.m)}, ${on.sum ? +on.sum.toFixed(1) + " km" : old ? "nothing run" : "nothing planned"}${on.tall > on.sum ? `, ${+(on.tall - on.sum).toFixed(1)} km missed` : ""}`);
     const next_ = list.flatMap(x => x.l).find(c => c.day >= now && !c.ran && c.text !== "")?.day;
     const pill = c => {
-      const day = `<span>${say(c.day, { weekday: "short" })}</span><em>${at(c.day).getDate()}</em>`, cls = `${c.cls}${c.text === "" ? "" : " run"}${c.day === now ? " today" : ""}${c.day === next_ ? " next" : ""}${editing === c.day ? " sel" : ""}`, inside = c.text === "" ? day : `${day}<b${String(c.text).length > 3 ? ' class="wide"' : ""}>${c.text}</b>${c.ran ? drawn("tick") : `<span>${c.unit}</span>`}`, said = `${wd(c.day)} ${dm(c.day)}`;
+      const day = `<span>${say(c.day, { weekday: "short" })}</span><em>${at(c.day).getDate()}</em>`, cls = `${c.cls}${c.text === "" ? "" : " run"}${c.day === now ? " today" : ""}${c.day === next_ ? " next" : ""}${editing === c.day ? " sel" : ""}`, inside = c.text === "" ? day : `${day}<b${String(c.text).length > 4 ? ` class="wide widest${String(c.text).length > 5 ? " most" : ""}"` : String(c.text).length > 3 ? ' class="wide"' : ""}>${c.text}</b>${c.ran ? drawn("tick") : `<span>${c.unit}</span>`}`, said = `${wd(c.day)} ${dm(c.day)}`;
       return c.fixed && !c.href && !c.miss && !(old && c.ran) ? `<div class="${cls}">${inside}</div>` : `<button class="${cls}" data-edit="${c.day}" aria-expanded="${editing === c.day}" aria-label="${esc(`${said}, ${c.what || "nothing planned"}${c.ran ? ", done" : c.miss ? ", not run" : ""}`)}">${inside}</button>`;
     };
     const days = w.on(on.m), shaped = w.shaped(on.m) && days.length, later = shaped && list.some(x => x.m > on.m && w.shaped(x.m) && w.picked(x.m).join() !== days.join()), open = on.l.some(c => !c.fixed), here = on.evs.filter(e => !(e.status === "in" && plan.race?.day === e.day));
@@ -132,7 +133,7 @@
   let sure = "";
   // What a plan that takes over has to know about the runs so far
   const kept = d => d ? { runs: [...Object.entries(d.done).filter(([, g]) => g.run).map(([day, g]) => [g.run.id, g.run.day, day]), ...d.extra.map(r => [r.id, r.day, ""])], days: d.days.filter(x => d.done[x.day] && !d.done[x.day].run).map(({ day, kind, km }) => ({ day, kind: kind === "race" ? "long" : kind, km })) } : {};
-  const ranUnder = d => d ? d.days.filter(x => d.done[x.day] && x.day <= d.now).map(({ day, kind, km, reps }) => ({ day, kind: kind === "race" ? "long" : kind, km, ...(reps && { reps }) })) : [];
+  const ranUnder = d => d ? d.days.filter(x => d.done[x.day] && x.day <= d.now).map(({ day, kind, km, reps, unit, parts }) => ({ day, kind: kind === "race" ? "long" : kind, km, ...(reps && { reps }), ...(unit && { unit }), ...(parts && { parts }) })) : [];
   const emptyPlan = () => { const d = all(), far = kmLately(today()).far; return Store.setPlan(Make.empty({ now: today(), old: d?.plan, past: ranUnder(d), sec: far && far.s / far.km }), kept(d)); };
   function plansScreen() {
     const d = all();
@@ -152,22 +153,29 @@
     const { x, day } = c, open = t => c.href ? `<a href="${esc(c.href)}"><b>${esc(t)}</b> <span>›</span></a>` : `<b>${esc(t)}</b>`;
     if (c.fixed) { const got = c.run, r = x?.kind === "race" && d.plan.race; return `<div class="in-day"><div class="this">${open(r ? r.name : x ? x.kind : c.what)}<span>${got ? `${+got.km.toFixed(1)} km in ${clock(got.s)}` : c.ran ? "done" : r ? `${r.km} km${r.goal ? " in " + r.goal : ""}` : `${c.text} ${c.unit}${day < d.now ? ", not run" : ""}`}</span></div></div>`; }
     const kind = x?.kind || "rest", guide = x ? guideFor(x, d.plan) : Guide(d.plan), set = d.own.runs[day], mine = set && !set.none && w.under.some(u => u.day === day), says = x?.own ? warn({ ...x, day }, d) : "";
-    const pick = k => `<button data-kind="${k}" aria-label="${k}" aria-pressed="${k === kind}">${picture(k === "rest" ? [{ min: 1, lift: .06 }] : guide.blocks(k, k === kind ? x : SAMPLE[k]))}</button>`;
-    const n = (i, t) => `<span${sizing === i ? "" : ' class="off"'}>${t}</span>`, other = x && (x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes. Change the ${sizing ? "times" : "minutes"} instead` : x.min ? `${x.min} minutes. Go by km instead` : `${x.km} km. Go by minutes instead`);
-    const size = !x ? "" : x.kind === "test" ? "<span>10 km</span>" : amount(day, `<button data-size="${day}" aria-label="${other}">${x.reps ? `${n(0, x.reps[0])} × ${n(1, x.reps[1])} min` : x.min ? x.min + " min" : x.km + " km"}</button>`);
-    return `<div class="in-day"><div class="picks">${(kind === "test" ? ["test", ...KINDS] : KINDS).map(pick).join("")}</div><div class="this">${x ? open(kind) : "<b>rest</b>"}${size}</div>${says || mine || onward_ ? `<div class="below">${says ? `<p class="warn">${says}</p>` : onward_}${mine ? `<button class="quiet" data-back-to="${day}">undo my change</button>` : ""}</div>` : ""}</div>`;
+    const pick = k => `<button data-kind="${k}" aria-label="${k}" aria-pressed="${k === kind}">${picture(k === "rest" ? [{ min: 1, lift: .06 }] : k === kind ? guide.blocks(k, x) : pictured(k, d.plan))}</button>`;
+    const n = (i, t) => `<span${sizing === i ? "" : ' class="off"'}>${t}</span>`, other = x && (x.reps ? `${x.reps[0]} times ${x.reps[1]} ${x.unit || "minutes"}. Change the ${sizing ? "times" : "length"} instead` : x.min ? `${x.min} minutes. Go by km instead` : `${x.km} km. Go by minutes instead`);
+    const size = !x ? "" : x.kind === "test" ? "<span>10 km</span>" : amount(day, `<button data-size="${day}" aria-label="${other}">${x.reps ? `${n(0, x.reps[0])} × ${n(1, x.reps[1])} ${x.unit || "min"}` : x.min ? x.min + " min" : x.km + " km"}</button>`);
+    return `<div class="in-day"><div class="picks">${(kind === "test" ? ["test", ...KINDS] : KINDS).map(pick).join("")}</div><div class="this">${x ? open(kind) : "<b>rest</b>"}${size}</div>${x && guide.partsOf(kind, x) ? `<a class="made-of" href="${esc(c.href)}"><span>${madeOf(x, guide)}</span><span>${d.plan.guess && !x.pace ? "" : `at ${pace(aim(x, d.plan))} `}›</span></a>` : ""}${says || mine || onward_ ? `<div class="below">${says ? `<p class="warn">${says}</p>` : onward_}${mine ? `<button class="quiet" data-back-to="${day}">undo my change</button>` : ""}</div>` : ""}</div>`;
   }
   // What a day gets when you pick a kind: what the plan had there if it's the same kind, or else as much as the last one like it
   function setKind(day, kind) {
     const d = all(), under = shape(d).under.find(u => u.day === day), last = k => d.days.filter(x => x.kind === k && !x.min && x.day < day).at(-1)?.km, easy = last("easy") || 4;
-    const run = kind === "rest" ? under ? { rest: true } : null : under?.kind === kind ? null : inBlocks(kind) ? { kind, reps: kind === "tempo" ? [4, 3] : [5, 3] } : { kind, km: kind === "long" ? last("long") || Math.ceil(easy * 1.5) : easy };
+    const own = Store.kinds()[kind], usual = { ...(inBlocks(kind) ? { kind, ...SAMPLE[kind] } : { kind, km: kind === "long" ? last("long") || Math.ceil(easy * 1.5) : easy }), ...own };
+    const run = kind === "rest" ? under ? { rest: true } : null : own ? sized(usual, d.plan) : under?.kind === kind ? null : usual;
     sizing = 0;
     return Store.setRun(day, run, true);
   }
   // Saved as you tap. km go by halves up to ten, and minutes by fives.
-  const alter = (x, d, more) => { const { kind, km, min, reps, pace } = { ...x, ...more }, sec = pace || aim({ kind }, d.plan); return Store.setRun(x.day, { kind, ...(reps ? { reps } : min ? { min, km: Math.round(min * 60 / sec * 10) / 10 } : { km }), ...(pace && { pace }) }, true); };
+  // A run as it is kept. What its km are follows from its minutes, or from its parts when it has a number of blocks.
+  function sized(x, plan) {
+    const { kind, km, min, reps, pace, walk } = x, parts = x.parts || (walk ? Guide(plan).partsOf(kind, x) : null), more = { ...(parts && { parts }), ...(pace && { pace }) };
+    if (parts?.n) return { kind, km: Math.round(guideFor(x, plan).blocks(kind, x).reduce((a, b) => a + b.far, 0) * 10) / 10, ...more };
+    return { kind, ...(reps ? { reps } : min ? { min, km: Math.round(min * 60 / (pace || aim({ kind }, plan)) * 10) / 10 } : { km }), ...more };
+  }
+  const alter = (x, d, more) => Store.setRun(x.day, sized({ ...x, ...more }, d.plan), true);
   const step = (v, by, size, lo, hi) => Math.max(lo, Math.min(hi, by > 0 ? (Math.floor(v / size + 1e-6) + 1) * size : (Math.ceil(v / size - 1e-6) - 1) * size));
-  const resize = (x, d, by) => alter(x, d, x.reps ? { reps: sizing ? [x.reps[0], step(x.reps[1], by, 1, 1, 30)] : [step(x.reps[0], by, 1, 1, 20), x.reps[1]] } : x.min ? { min: step(x.min, by, 5, 5, 600) } : { km: step(x.km, by, x.km > 10 || x.km === 10 && by > 0 ? 1 : .5, 1, 100) });
+  const resize = (x, d, by) => alter(x, d, x.parts?.n ? { parts: sizing ? { ...x.parts, on: nudge(x.parts.on, by, "on") } : { ...x.parts, n: step(x.parts.n, by, 1, 1, 30) } } : x.reps ? { reps: sizing ? [x.reps[0], step(x.reps[1], by, 1, 1, 30)] : [step(x.reps[0], by, 1, 1, 20), x.reps[1]] } : x.min ? { min: step(x.min, by, 5, 5, 600) } : { km: step(x.km, by, x.km > 10 || x.km === 10 && by > 0 ? 1 : .5, 1, 100) });
   const otherSize = (x, d) => x.reps ? sizing = 1 - sizing : alter(x, d, x.min ? { min: 0, km: Math.max(1, Math.round(x.km * 2) / 2) } : { min: Math.max(5, Math.round(x.km * aim(x, d.plan) / 300) * 5) });
 
   // ---- A plan and its event. Connected, the plan is for it. An event that only falls within the plan has its name there, and no more than that. ----
@@ -257,9 +265,9 @@
     if (!x && plan.empty) { app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}<section class="now-run"><p class="none-yet">no run planned</p><a class="sub twice" href="#plan">pick a day</a>${weighDay(d)}</section>${quote(Quotes.of(days.length + 1))}${weighing ? weighSheet() : foot()}`; return; }
     if (!x) { app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}<section class="now-run"><p class="tell">The plan is done.</p>${spanOf(d).mine.length ? `<a class="tell came-far" href="#look-now">Look how far you came <span>›</span></a>` : ""}<a class="do" href="#new"><span>what's next?</span></a></section>${foot()}`; return; }
     if (did && done[now].run) return cheered(d, did, next, goal);
-    const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, goalTime = x.kind === "race" && plan.race.goal, [big, unit, kind] = goalTime ? [goalTime, plan.race.name, ""] : x.kind === "race" ? [plan.race.km, "km", plan.race.name] : x.reps ? [x.reps.join("×"), "min", x.kind] : x.min ? [x.min, "min", x.kind] : [x.km, "km", x.kind];
+    const got = did && done[now], when = did ? "done today" : x.day === now ? "today" : x.day === plus(now, 1) ? "tomorrow" : `${wd(x.day)} ${dm(x.day)}`, goalTime = x.kind === "race" && plan.race.goal, [big, unit, kind] = goalTime ? [goalTime, plan.race.name, ""] : x.kind === "race" ? [plan.race.km, "km", plan.race.name] : x.reps ? [x.reps.join("×"), x.unit || "min", x.kind] : x.min ? [x.min, "min", x.kind] : [x.km, "km", x.kind];
     app.innerHTML = `<header class="top"><h1 class="brand">varv</h1></header><div class="home" hidden></div>${goal}
-      <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${esc(unit)} <em>${esc(kind)}</em></span></a>
+      <section class="now-run ${tone(x)}"><small>${when}</small><a class="huge${String(big).length > 5 && x.parts ? " wide widest" : String(big).length > 3 ? " wide" : ""}" href="#run-${x.day}">${big}<span>${esc(unit)} <em>${esc(kind)}</em></span></a>
       ${did ? `<p class="nums">done</p>${!got.feel ? `<div class="after"><p>how hard did it feel?</p>${feels(x.day, got)}</div>` : ""}<p class="sub">${looking || (watch ? "your run shows here once garmin has it" : "")}</p><a class="sub twice" href="#add-${x.day}">type in km and time</a>${next ? `<p class="sub">next: ${nameOf(next, plan)}, ${short(next.day)}</p>` : ""}<div class="lasts">${weighDay(d)}<button class="quiet" data-undo="${x.day}">undo</button></div>`
         : `${plan.guess && !x.pace ? `<p class="nums">${how(x, plan)}</p>` : nums(...(goalTime ? [[plan.race.km, "km"]] : []), ...fast(aim(x, plan)).slice(0, x.kind === "race" ? 1 : 2))}${weighDay(d) || `<p class="sub">${tip(d, x) || line(x, plan)}</p>`}${x.day === now ? doneFor(x.day, "done", true) : ""}`}</section>${!did ? quote(Quotes.of(plan.empty ? days.length : i)) : ""}${weighing ? weighSheet() : foot()}`;
   }
@@ -641,17 +649,68 @@
     if (got?.run) return ranScreen(d, got.run, x);
     const guide = guideFor(x, d.plan), past = day < d.now, more = (t, c) => `<a class="${c}" href="#why-${day}">${t} <span>›</span></a>`;
     app.innerHTML = `${back()}<h1 class="heading">${titleOf(x, d.plan)}</h1><p class="sub">${day === d.now ? "today" : day === plus(d.now, 1) ? "tomorrow" : `${wd(day)} ${dm(day)}`}${got ? ", done" : ""}</p>
-      ${got ? "" : ahead(x, d.plan, guide, day <= d.now) + more(guide.kinds[x.kind].quick(x).cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " "), "cue") + (day >= d.now && !["race", "test"].includes(x.kind) && !d.plan.guess ? `<div class="this another"><span>another pace</span>${amount(day, `<b>${pace(aim(x, d.plan))}</b>`, "slower", "faster")}</div>` : "")}
+      ${got ? "" : ahead(x, d.plan, guide, day <= d.now, day >= d.now && { day, back: x.own && (x.parts || x.pace) ? "undo my change" : "" }) + more(guide.kinds[x.kind].quick(x).cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " "), "cue")}
       <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got ? yours(d, day, null, tone(x)) : ""}
       <div class="${tone(x)}">${!got && day <= d.now ? doneFor(day, past ? "i did run it" : "done") + (Store.watch() ? `<a class="sub twice" href="#add-${day}">or type in km and time</a>` : "") : ""}${got ? `<button class="quiet" data-undo="${day}">undo</button>${more("how to run it", "cue")}` : ""}</div>`;
   }
-  const titleOf = (x, plan) => x.kind === "race" ? `${esc(plan.race.name)}<span> ${plan.race.km} km</span>` : x.kind === "test" ? "10 km<span> test</span>" : `${x.reps ? `${x.reps[0]} × ${x.reps[1]} min` : x.min ? x.min + " min" : x.km + " km"}<span> ${x.kind}</span>`;
+  const titleOf = (x, plan) => x.kind === "race" ? `${esc(plan.race.name)}<span> ${plan.race.km} km</span>` : x.kind === "test" ? "10 km<span> test</span>" : `${x.reps ? sets(x) : x.min ? x.min + " min" : x.km + " km"}<span> ${x.kind}</span>`;
   // The run as a picture, and its steps in three or four lines. What repeats stands out.
-  function ahead(x, plan, guide, due, as = x) {
-    const q = guide.kinds[x.kind].quick(as), loops = q.rows.some(r => r.rows), l = guide.blocks(x.kind, x), usual = l.find(b => b.main)?.pace, calm = !hard(x.kind) && x.kind !== "strides";
-    const rows = q.rows.map(r => r.rows ? [r.rows.map(s => `${s[1]} ${s[0]}`).join(", "), r.times, 1] : [q.out && /^km/.test(r[0]) ? `${r[0]}: ${r[1]}` : `${r[1]} ${r[0]}`, r[2] && !guide.guess && (q.out || calm && r[2] !== usual) ? `at ${r[2]}` : "", q.out ? r[4] : !loops && r[1] === "jog"]);
-    return Ran.planned(l, { up: calm && guide.ceiling, guess: guide.guess, how: how(x, plan), rows: rows.length + (due ? 4 : 0) }) + `<div class="ahead">${rows.map(([a, b, on]) => `<p${on ? ' class="on"' : ""}><span>${a}</span><span>${b}</span></p>`).join("")}</div>`;
+  // own: whose intervals a tap changes, { day } for one run or { kind } in the guide, and what the way back is called, if there is one.
+  function ahead(x, plan, guide, due, own) {
+    const q = guide.kinds[x.kind].quick(x), calm = !hard(x.kind) && x.kind !== "strides", graph = rows => Ran.planned(guide.blocks(x.kind, x), { up: calm && guide.ceiling, guess: guide.guess, how: how(x, plan), rows: rows + (due ? 4 : 0) });
+    if (!q.rows) return graph(own ? 6 : 4) + said(x, guide, own);
+    const rows = q.rows.map(r => [q.out && /^km/.test(r[0]) ? `${r[0]}: ${r[1]}` : `${r[1]} ${r[0]}`, r[2] && !guide.guess ? `at ${r[2]}` : "", r[4]]);
+    return graph(rows.length) + `<div class="ahead">${rows.map(([a, b, on]) => `<p${on ? ' class="on"' : ""}><span>${a}</span><span>${b}</span></p>`).join("")}</div>`;
+  }
+
+  // ---- A run as a sentence. Every number in it can be tapped, and then changed under it. ----
+  let part = ""; // the one you tapped: a part of the run, "n", "pace" or "size"
+  const PACED = { warm: 1, off: 1, cool: 1 };
+  function said(x, guide, own) {
+    const p = guide.partsOf(x.kind, x), fast = x.kind === "strides", G = guide.guess && !x.pace, sz = x.min ? x.min + " min" : x.km + " km", whole = own?.kind; // the guide doesn't say how long a run is
+    const w = (k, t) => own ? `<button data-part="${k}" aria-pressed="${part === k}">${t}</button>` : `<b>${t}</b>`, len = k => w(k, Plan.amount(p[k])), at_ = G ? "" : ` at ${w("pace", pace(guide.paceOf(x.kind, "on", p)))}`;
+    const text = fast ? `Run easy first. Then ${w("n", p.n)} times ${len("on")} fast, with ${len("off")} of walking between.`
+      : p.n ? `Jog ${len("warm")}. Then ${w("n", p.n)} times ${len("on")}${G ? " hard" : at_}, with ${len("off")} easy between. Jog ${len("cool")} home.`
+      : `Walk ${len("warm")}. ${p.on && p.first ? `Jog the first ${len("first")} slowly. ` : ""}Then jog ${p.on ? `${len("on")}${at_} and walk ${len("off")}, ${whole ? "again and again" : `until ${w("size", sz)}`}` : `${whole ? "" : w("size", sz)}${at_}, ${w("on", "without walks")}`}. Walk ${len("cool")} home.`;
+    const to = own ? own.day ? ` data-of="${own.day}"` : ` data-of="${own.kind}"` : "", chosen = own && (part === "size" ? !whole : part === "pace" ? !G : part === "n" ? p.n : part === "on" || p[part]);
+    return `<div class="in-words ${tone(x)}"${to}><p>${text}</p>${chosen ? turning(x, guide, p) : ""}${own?.back ? `<button class="quiet" data-own-back>${own.back}</button>` : ""}</div>`;
+  }
+  const byTime = (on, none) => `<span class="by-what">${[...(none ? [["none", "no walks"]] : []), ["s", "time"], ["m", "distance"]].map(([k, t]) => `<button data-unit="${k}" aria-pressed="${k === on}">${t}</button>`).join("")}</span>`;
+  const turner = (label, v, more) => `<div class="this turn">${label}${v ? `<span class="amount"><button data-nudge="-1"${more} aria-label="less">−</button><b>${v}</b><button data-nudge="1"${more} aria-label="more">+</button></span>` : ""}</div>`;
+  function turning(x, guide, p) {
+    const paceRow = s => turner("<span>pace</span>", pace(s), ` data-pace="1"`);
+    if (part === "n") return turner("<span>times</span>", p.n, "");
+    if (part === "pace") return paceRow(guide.paceOf(x.kind, "on", p));
+    if (part === "size") return turner(byTime(x.min ? "s" : "m"), x.min ? x.min + " min" : x.km + " km", "");
+    const a = p[part], s = a && (PACED[part] && p.n || part === "first") && !guide.guess ? guide.paceOf(x.kind, part, p) : 0;
+    return turner(byTime(!a ? "none" : a.m >= 0 ? "m" : "s", part === "on" && !p.n), a && Plan.amount(a), "") + (s ? paceRow(s) : "");
+  }
+  // Small steps for short parts and larger ones for long ones. The part you run can't be nothing, the others can.
+  function nudge(a, by, k) {
+    const up = by > 0, { s, m } = a, size = m >= 0 ? [[200, 10], [1000, 50], [5000, 100], [Infinity, 500]] : [[60, 5], [180, 15], [600, 30], [Infinity, 60]], v = m >= 0 ? m : s, by_ = size.find(([top]) => up ? v < top : v <= top)[1], lo = k === "on" ? m >= 0 ? 50 : 10 : 0;
+    return { ...a, [m >= 0 ? "m" : "s"]: step(v, by, by_, lo, m >= 0 ? 42000 : 14400) };
+  }
+  // The same part by time or by distance, as near as it comes in round numbers
+  function other(a, unit, sec) {
+    const { s, m, ...rest } = a; if ((m >= 0) === (unit === "m")) return a;
+    if (unit === "m") { const v = s / sec * 1000, r = v < 300 ? 50 : 100; return { m: s ? Math.max(r, Math.round(v / r) * r) : 0, ...rest }; }
+    const v = m * sec / 1000, r = v < 120 ? 15 : v < 600 ? 30 : 60; return { s: m ? Math.max(r, Math.round(v / r) * r) : 0, ...rest };
+  }
+  // One tap under the sentence, as what changes in the run
+  function retell(x, guide, { by, unit, paced }) {
+    const p = guide.partsOf(x.kind, x), put = a => ({ parts: { ...p, [part]: a } }), sec = k => guide.paceOf(x.kind, k, p), slower = s => step(s, -by, 5, 180, 900);
+    if (part === "pace") return { pace: slower(sec("on")) };
+    if (paced) return put({ ...p[part], pace: slower(sec(part)) });
+    if (part === "n") return { parts: { ...p, n: step(p.n, by, 1, 1, 30) } };
+    if (unit === "none") return { parts: { warm: p.warm, on: null, cool: p.cool } };
+    if (part === "on" && !p.on) return { parts: { ...p, on: unit === "m" ? { m: 1000 } : { s: 300 }, off: unit === "m" ? { m: 100 } : { s: 60 } } };
+    return put(unit ? other(p[part], unit, sec(part) || (x.kind === "strides" && part === "on" ? sec("on") || 340 : 655)) : nudge(p[part], by, part));
+  }
+  // In a few words, for under the week
+  function madeOf(x, guide) {
+    const p = guide.partsOf(x.kind, x), a = Plan.amount;
+    return p.n ? `${a(p.on)} hard, ${a(p.off)} easy` : p.on ? `jog ${a(p.on)}, walk ${a(p.off)}` : "without walks";
   }
   // The long version: why, each step in full, and what to look out for
   function whyScreen(day) {
@@ -669,11 +728,13 @@
 
   // ---- Runs and pace: what each kind of run looks like, and a pace to slide. The address is still #guide. ----
   const SAMPLE = { easy: { km: 5, week: 99 }, long: { km: 10, week: 99 }, tempo: { reps: [4, 3] }, intervals: { reps: [5, 3] }, strides: {}, test: {}, race: {} };
+  // A kind of run as the guide shows it: your own intervals when you gave it some, or else Varv's
+  const sample = id => ({ ...SAMPLE[id], ...Store.kinds()[id], kind: id }), pictured = (id, plan) => guideFor(sample(id), plan).blocks(id, sample(id));
   function guidePage() {
     const plan = thePlan();
     if (!plan) return start();
     const guide = Guide(plan), view = k => `<button data-view="${k}" aria-pressed="${k === kinds_}">${k}</button>`;
-    const row = id => { const l = guide.blocks(id, SAMPLE[id]), main = l.find(b => b.main), much = main?.pace || (id === "strides" ? "20 sec" : ""); return `<a href="#kind-${id}"><span><b>${id}</b>${much ? `<small>${much}</small>` : ""}</span>${picture(l)}</a>`; };
+    const row = id => { const l = pictured(id, plan), main = l.find(b => b.main), much = main?.pace || (id === "strides" ? Plan.amount(guide.partsOf(id, sample(id)).on) : ""); return `<a href="#kind-${id}"><span><b>${id}</b>${much ? `<small>${much}</small>` : ""}</span>${picture(l)}</a>`; };
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><h1 class="heading views">${view("runs")}${view("pace")}</h1>${kinds_ === "runs" ? `<div class="kinds-of">${Object.keys(guide.kinds).map(row).join("")}</div>`
       : `<div class="pace-line" role="slider" tabindex="0" aria-label="pace" aria-valuemin="0" aria-valuemax="100"></div><div class="takes"></div><div class="miles"><label><input id="km" inputmode="decimal" autocomplete="off" value="${km}">km</label><span>=</span><label><input id="mi" inputmode="decimal" autocomplete="off" value="${+(km / 1.609344).toFixed(2)}">miles</label></div>`}${foot("guide")}`;
     if (kinds_ === "pace") { secs ||= plan.paces.easy; drawPace(); }
@@ -698,10 +759,10 @@
   app.addEventListener("pointerdown", e => { const box = e.target.closest(".pace-line"); if (!box || !e.target.closest("svg, .pace-line")) return; const pick = e => toPace(paceOf(e.clientX - box.getBoundingClientRect().left)), stop = () => { box.onpointermove = null; }; pick(e); box.setPointerCapture?.(e.pointerId); box.onpointermove = pick; box.onpointerup = box.onpointercancel = stop; });
   app.addEventListener("keydown", e => { const by = { ArrowRight: -5, ArrowUp: -5, ArrowLeft: 5, ArrowDown: 5 }[e.key]; if (by && e.target.matches(".pace-line")) { e.preventDefault(); toPace(secs + by); } });
   function kindScreen(id, whole) {
-    const plan = thePlan(), guide = plan && Guide(plan), k = guide?.kinds[id];
+    const plan = thePlan(), x = sample(id), guide = plan && guideFor(x, plan), k = guide?.kinds[id];
     if (!k) return location.replace("#guide");
-    const q = k.quick(null), top = (to, t) => `<header class="top"><a href="#${to}">‹ ${t}</a></header><h1 class="heading">${id}</h1><p class="sub">${k.line}${k.not ? ", not in the plan" : ""}</p>`;
-    app.innerHTML = whole === true ? top("kind-" + id, id) + deep(id, null, guide) : `${top("guide", "runs")}${ahead({ ...SAMPLE[id], kind: id }, plan, guide, false, null)}<a class="cue" href="#how-${id}">${q.cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " ")} <span>›</span></a>`;
+    const q = k.quick(), top = (to, t) => `<header class="top"><a href="#${to}">‹ ${t}</a></header><h1 class="heading">${id}</h1><p class="sub">${k.line}${k.not ? ", not in the plan" : ""}</p>`;
+    app.innerHTML = whole === true ? top("kind-" + id, id) + deep(id, x.parts ? { parts: x.parts } : null, guide) : `${top("guide", "runs")}${ahead(x, plan, guide, false, { kind: id, back: Store.kinds()[id] ? "back to varv's own" : "" })}<a class="cue" href="#how-${id}">${q.cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " ")} <span>›</span></a>`;
   }
 
   // ---- A run typed in: km and time, for a day, or for one typed in before ----
@@ -821,9 +882,10 @@
   function route(keep) {
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
-    if (keep !== true) { trouble = ""; revising = false; panel = null; editing = weighing = null; sure = ""; }
+    if (keep !== true) { part = ""; trouble = ""; revising = false; panel = null; editing = weighing = null; sure = ""; }
     const hash = decodeURIComponent(location.hash.slice(1)) || "home", [, kind, id] = hash.match(/^(run|log|kind|week|month|year|wrapped|event|new|add|graphs|yours|coach|why|how|plan|look)-(.+)$/) || [], y = scrollY;
-    if (hash === "home" || hash === "timeline" || hash === "stats" || kind === "month" || kind === "look") from = hash;
+    if (hash === "plan" && from === "plan" && /^run-/.test(last) && last.slice(4) >= today() && keep !== true) opening = last.slice(4);   // back from a run of the week, with its day still open
+    if (hash === "home" || hash === "plan" || hash === "timeline" || hash === "stats" || kind === "month" || kind === "look") from = hash;
     if (kind === "look" && !/^(run|log|graphs|yours|coach|why)-/.test(last) && keep !== true) { seenWeek = ""; delete spots[hash]; }
     // A run opens at its top, but coming back from a page of its own you are where you left
     if (/^(run|log)$/.test(kind) && !/^(graphs|yours|coach|why)-/.test(last) && keep !== true) delete spots[hash];
@@ -874,9 +936,17 @@
     else if (s.edit) { editing = editing === s.edit ? null : s.edit; sizing = 0; drawWeek(); refocus(`[data-edit="${s.edit}"]`); reach(true); }
     else if (s.turn) { toWeek(weeks_.i + Number(s.turn)); refocus(`[data-turn="${s.turn}"]`); }
     else if (s.kind) { setKind(editing, s.kind); route(true); refocus(`[data-kind=${s.kind}]`); }
-    else if (s.less || s.more || s.size || s.slower || s.faster) {
-      const key = ["less", "more", "size", "slower", "faster"].find(k => s[k]), d = all(), x = d.days.find(x => x.day === s[key]);
-      if (x) ({ less: () => resize(x, d, -1), more: () => resize(x, d, 1), size: () => otherSize(x, d), slower: () => alter(x, d, { pace: step(aim(x, d.plan), 1, 5, 180, 900) }), faster: () => alter(x, d, { pace: step(aim(x, d.plan), -1, 5, 180, 900) }) })[key]();
+    else if (s.part) { part = part === s.part ? "" : s.part; route(true); refocus(`[data-part=${s.part}]`); }
+    else if (s.nudge || s.unit || "ownBack" in s) {
+      const of = b.closest("[data-of]").dataset.of, d = all(), day = d?.days.find(x => x.day === of), x = day || sample(of), plan = d?.plan || thePlan(), by = Number(s.nudge), guide = guideFor(x, plan);
+      if ("ownBack" in s) { part = ""; if (!day) Store.setKind(of, null); else { const was = shape(d).under.find(u => u.day === of), { parts, pace, reps, ...rest } = x; Store.setRun(of, was?.kind === x.kind ? null : sized({ ...rest, ...(inBlocks(x.kind) && { reps: SAMPLE[x.kind].reps }) }, plan), true); } route(true); return; }
+      if (day && part === "size") { if (by) resize(x, d, by); else if ((s.unit === "s") !== !!x.min) otherSize(x, d); }
+      else { const more = retell(x, guide, { by, unit: s.unit, paced: s.pace }); if (day) alter(x, d, more); else { const { parts, pace } = { ...x, ...more }; Store.setKind(of, { ...(parts && { parts }), ...(pace && { pace }) }); } }
+      route(true); refocus(s.nudge ? `[data-nudge="${s.nudge}"]${s.pace ? "[data-pace]" : ":not([data-pace])"}` : `[data-unit=${s.unit}]`);
+    }
+    else if (s.less || s.more || s.size) {
+      const key = ["less", "more", "size"].find(k => s[k]), d = all(), x = d.days.find(x => x.day === s[key]);
+      if (x) ({ less: () => resize(x, d, -1), more: () => resize(x, d, 1), size: () => otherSize(x, d) })[key]();
       route(true); refocus(`[data-${key}]`);
     }
     else if (s.backTo) { Store.setRun(s.backTo, null); route(true); }

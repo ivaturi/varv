@@ -7,18 +7,20 @@ const Plan = (() => {
   const week = day => { const d = at(day), thu = at(plus(day, 3 - (d.getDay() + 6) % 7)); return 1 + Math.floor(Math.round((thu - at(thu.getFullYear() + "-01-01")) / 864e5) / 7); };
   const pace = s => { s = Math.round(s); return Math.floor(s / 60) + ":" + pad(s % 60); };
   const kph = s => (3600 / s).toFixed(1);
+  // A part of a run, { s } by time or { m } by distance, as a number and its unit
+  const size = a => a.m >= 0 ? a.m < 1000 ? [a.m, "m"] : [+(a.m / 1000).toFixed(2), "km"] : a.s && (a.s < 60 || a.s < 120 && a.s % 60) ? [a.s, "sec"] : [a.s % 60 ? pace(a.s) : a.s / 60, "min"], amount = a => size(a).join(" ");
   const blockKm = ([n, m]) => Math.round((20 / 8.25 + n * m / 7 + (n - 1) * 1.5 / 10) * 10) / 10;
 
   // Every planned run, given what's done so far: { day: { km } }, km only when it was measured.
   // The plan moves on only when the week's long run is done, at three quarters of its distance or more. Otherwise the same week comes back.
   // After two empty weeks it goes back one more. The last two weeks, taper and race, never move.
-  // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, min, pace } or { rest } }, a single day. min: a run by time, where km is only what its pace would make of it.
+  // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, min, pace, parts } or { rest } }, a single day. parts: its own intervals, as Guide reads them. min: a run by time, where km is only what its pace would make of it.
   function days(plan, done, now, own) {
     const { more, weeks: chosen = {}, runs: set = {} } = own && typeof own === "object" ? own : { more: !!own };
     const weeks = more ? plan.more : plan.normal, last = weeks.length - 2, out = [...(plan.past || []).map(x => ({ ...x, week: 0 })), ...plan.warmup.map(([day, km]) => ({ day, kind: "easy", km, week: 0, ...(plan.walk?.[0] && { walk: plan.walk[0] }) }))];
     const change = (list, from, to, week) => {
       const kept = list.filter(x => !(set[x.day] && !set[x.day].none) || x.kind === "race");
-      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.min && { min: r.min }), ...(r.pace && { pace: r.pace }), week, own: true });
+      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.parts && { parts: r.parts }), ...(r.parts?.n && { reps: [r.parts.n, size(r.parts.on)[0]], unit: size(r.parts.on)[1] }), ...(r.min && { min: r.min }), ...(r.pace && { pace: r.pace }), week, own: true });
       return kept.sort((a, b) => a.day < b.day ? -1 : 1);
     };
     const before = change(out.splice(0), "0000", plus(plan.start, -1), 0); out.push(...before);
@@ -157,6 +159,6 @@ const Plan = (() => {
   const zoneOfPace = (sec, ends) => ends.filter(e => sec < e).length, zoneOfHeart = (beat, tops) => tops.filter(t => beat > t).length;
   // Each weight with the average of the four weeks up to it
   const steady = list => list.map((w, i) => { const l = list.slice(0, i + 1).filter(x => x.day > plus(w.day, -28)); return { ...w, mean: l.reduce((a, x) => a + x.kg, 0) / l.length }; });
-  return { at, iso, plus, steady, since, pieces, duration, target, tune, runOf, kindOf, adjust, shoeOf, shoeKm, remarks, PACES, paceZones, zoneOfPace, zoneOfHeart, week, pace, kph, days, match, read };
+  return { size, amount, at, iso, plus, steady, since, pieces, duration, target, tune, runOf, kindOf, adjust, shoeOf, shoeKm, remarks, PACES, paceZones, zoneOfPace, zoneOfHeart, week, pace, kph, days, match, read };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

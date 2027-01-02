@@ -40,7 +40,7 @@ const Ran = (() => {
     const time = k => l.reduce((a, b) => a + Math.max(0, Math.min(b.to, k) - b.from) * b.pace, 0), far = t => { for (const b of l) { const s = (b.to - b.from) * b.pace; if (t <= s) return b.from + t / b.pace; t -= s; } return km; };
     let k = 0;
     for (const b of list) {
-      const from = k; k = min || reps || kind === "test" && !/^km /.test(b.name) ? Math.min(km, far(Math.min(end, time(k) + b.min * 60))) : Math.min(km, k + (b.walk ? b.min / 60 * b.kph : b.min * 60 / b.sec));
+      const from = k; k = b.m ? Math.min(km, k + b.m / 1000) : min || reps || kind === "test" && !/^km /.test(b.name) ? Math.min(km, far(Math.min(end, time(k) + b.min * 60))) : Math.min(km, k + (b.walk ? b.min / 60 * b.kph : b.min * 60 / b.sec));
       if (!(k > from)) break;
       if (b.walk && even && out.length) out.at(-1).to = k;
       else if (b.sec && b.pace) { const was = out.at(-1); if (was && was.sec === b.sec && Math.abs(was.to - from) < .001) was.to = k; else out.push({ from, to: k, sec: b.sec, main: !!b.main }); }

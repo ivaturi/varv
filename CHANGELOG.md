@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.39.0 · Your own intervals (2027-01-02)
+
+What we're testing: whether a run that you can read as a sentence is one that you'll also shape yourself.
+
+**What's new for you**
+- Every kind of run is now a sentence under its picture: "Jog 10 min. Then 5 times 800 m at 6:50, with 400 m easy between." Tap a number to change it. Each part goes by time or by distance, and the picture follows.
+- An easy or a long run can have walks in it, or go without: tap "without walks".
+- What you change under runs is what you get the next time you pick that kind in the plan. Runs already in your plan stay as they are.
+- To change one run only, tap it in the plan. The new line under it, such as "jog 900 m, walk 100 m", opens its sentence. Its pace is in there too, in place of "another pace".
+- From a run that you opened in the plan, the way back now leads to the plan, with the day still open.
+
+Known gaps: the race and the 10 km test can't be changed this way, and walks have no pace of their own. A plan that Varv makes for you still starts with its own intervals.
+
 ## 0.38.0 · Home again (2027-01-02)
 
 What we're testing: whether home makes you glad that you ran, and curious about the next one.

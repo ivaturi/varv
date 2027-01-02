@@ -1,6 +1,6 @@
 // What you ticked, on this device always and in a private GitHub repository when a token is set. The plan, the runs and the sleep only come from there.
 //
-// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, runs, the runs you set yourself, by day, weight, weigh-ins by day, each { kg, at }, log, runs you typed in, by id, plan, one made in the app, which goes before plan.json, and plans, those you put away, by id, each { plan, weeks, runs, at } or { gone, at }, where "first" is what you changed in plan.json's. The newest `at` wins, so two devices add up.
+// "varv.progress.v1" is { done, more, sleep, changedAt }: done by day, or by run id for a run that isn't in the plan, each { on, at, feel, note, shoe, run }, where run is the one you picked for that day. Under a run's id, km is the real distance of a treadmill run, more: { on, at }, the extra weekday, and sleep: nights put right by hand, each { min, at }, shoes and events, by id, weeks, the days you picked for a week, by its monday, runs, the runs you set yourself, by day, weight, weigh-ins by day, each { kg, at }, log, runs you typed in, by id, kinds, your own intervals for a kind of run, each { parts, pace, at } or { none, at }, plan, one made in the app, which goes before plan.json, and plans, those you put away, by id, each { plan, weeks, runs, at } or { gone, at }, where "first" is what you changed in plan.json's. The newest `at` wins, so two devices add up.
 // "varv.saved.v1" is the last copy of the repository's files, so that the app opens without a network. runs.json, sleep.json, weight.json and coach.json are written by the repository's own job.
 // "varv.aside.<repo>" is what was here from another repository. Disconnecting clears all of it, and only the look ("varv.look.v1") stays.
 const Store = (() => {
@@ -9,10 +9,10 @@ const Store = (() => {
   const NS = "varv.", KEY = NS + "progress.v1", SAVED = NS + "saved.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced";
   const FILES = { "plan.json": "plan", "runs.json": "runs", "sleep.json": "sleep", "coach.json": "coach", "shoes.json": "shoes", "events.json": "events", "weight.json": "weight", "progress.json": "progress" };
   const get = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }, set = (key, v) => localStorage.setItem(key, JSON.stringify(v));
-  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, weeks: { ...p?.weeks }, runs: { ...p?.runs }, log: { ...p?.log }, weight: { ...p?.weight }, plans: { ...p?.plans }, plan: p?.plan || null, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
+  const normal = p => ({ done: { ...p?.done }, more: p?.more || null, sleep: { ...p?.sleep }, shoes: { ...p?.shoes }, events: { ...p?.events }, weeks: { ...p?.weeks }, runs: { ...p?.runs }, log: { ...p?.log }, weight: { ...p?.weight }, plans: { ...p?.plans }, kinds: { ...p?.kinds }, plan: p?.plan || null, changedAt: p?.changedAt || "" }), load = () => normal(get(KEY));
   const newest = (a, b) => !a ? b : !b ? a : b.at > a.at ? b : a;
   function merge(a, b) {
-    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events }, weeks = { ...x.weeks }, runs = { ...x.runs }, log = { ...x.log }, weight = { ...x.weight }, plans = { ...x.plans };
+    const x = normal(a), y = normal(b), done = { ...x.done }, sleep = { ...x.sleep }, shoes = { ...x.shoes }, events = { ...x.events }, weeks = { ...x.weeks }, runs = { ...x.runs }, log = { ...x.log }, weight = { ...x.weight }, plans = { ...x.plans }, kinds = { ...x.kinds };
     for (const [day, d] of Object.entries(y.done)) done[day] = newest(done[day], d);
     for (const [day, d] of Object.entries(y.sleep)) sleep[day] = newest(sleep[day], d);
     for (const [id, s] of Object.entries(y.shoes)) shoes[id] = newest(shoes[id], s);
@@ -22,9 +22,10 @@ const Store = (() => {
     for (const [id, s] of Object.entries(y.log)) log[id] = newest(log[id], s);
     for (const [day, w] of Object.entries(y.weight)) weight[day] = newest(weight[day], w);
     for (const [id, s] of Object.entries(y.plans)) plans[id] = newest(plans[id], s);
-    return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, log, weight, plans, plan: newest(x.plan, y.plan), changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
+    for (const [id, s] of Object.entries(y.kinds)) kinds[id] = newest(kinds[id], s);
+    return { done, more: newest(x.more, y.more), sleep, shoes, events, weeks, runs, log, weight, plans, kinds, plan: newest(x.plan, y.plan), changedAt: x.changedAt > y.changedAt ? x.changedAt : y.changedAt };
   }
-  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs, p.log, p.weight, p.plans].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)), p.plan?.at]);
+  const text = p => JSON.stringify([Object.entries(p.done).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.on, x.at, x.feel, x.note, x.shoe, x.run, x.km]), p.more?.on, p.more?.at, Object.entries(p.sleep).sort(([a], [b]) => a < b ? -1 : 1).map(([d, x]) => [d, x.min, x.at]), ...[p.shoes, p.events, p.weeks, p.runs, p.log, p.weight, p.plans, p.kinds].map(o => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)), p.plan?.at]);
   // soon: for taps that come one after another. Each is kept here at once, and they go to GitHub together when you stop or leave.
   let waiting = 0;
   const send = () => { clearTimeout(waiting); waiting = 0; return sync().catch(() => {}); };
@@ -125,6 +126,9 @@ const Store = (() => {
     // What you changed in the plan. A day that is taken back is kept as { none }, so that two devices agree on it.
     own: () => { const p = load(); return { more: !!p.more?.on, weeks: mineNow(p.weeks), runs: mineNow(p.runs) }; },
     setRun: (day, run, soon) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), ...(planId() && { plan: planId() }), at }; }, soon),
+    // Your own intervals for a kind of run, { parts, pace }, used in the guide and the next time you plan that kind. null goes back to Varv's.
+    kinds: () => Object.fromEntries(Object.entries(load().kinds).filter(([, k]) => !k.none).map(([id, { at, ...k }]) => [id, k])),
+    setKind: (id, k) => change((p, at) => { p.kinds[id] = { ...(k || { none: true }), at }; }, true),
     setWeeks: (weeks, free) => change((p, at) => { for (const [m, days] of Object.entries(weeks)) p.weeks[m] = { days, ...(planId() && { plan: planId() }), at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, ...(planId() && { plan: planId() }), at }; }),
     // Another plan takes over, and the one before is put away with what you changed in it. null goes back to the plan in the repository.
     // kept: what the screens know about the runs so far, { runs: [[id, its day, the plan's day or ""]], days: done without a measured run, [{ day, kind, km }] }, so that no note and no day is lost on the way.

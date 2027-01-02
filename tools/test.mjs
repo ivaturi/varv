@@ -48,6 +48,15 @@ for (const p of [first5, make({ goal: { ...race, day: "2030-05-12" } }).plan, ma
 // A planned run in blocks: the km add up, nothing ends on a walk but the last, and one block is the main one
 for (const p of [first5, make({ goal: { ...race, day: "2030-05-12" } }).plan]) { const g = Guide(p); for (const kind of ["easy", "long", "tempo", "intervals", "test", "race"]) for (const x of [{ km: 4, week: 1 }, { km: 4, week: 1, walk: [1, 2] }, { km: 6, week: 9 }, { km: 18, week: 30 }]) { const l = g.blocks(kind, x); assert(l.every(b => b.min > 0 && b.min < 400 && b.lift > 0 && b.lift <= 1 && !/undefined|NaN/.test(JSON.stringify(b))), kind); assert(l.some(b => b.main), kind); assert(!l.some((b, i) => i && b.walk && l[i - 1].walk), kind + " two walks"); } }
 
+// Your own intervals: the blocks follow the parts, by time or distance, and a run without parts of its own stays what it was
+{ const g = Guide(plan), parts = { warm: { s: 300 }, on: { m: 900 }, off: { m: 100 }, cool: { s: 180 } }, far = l => l.reduce((a, b) => a + (b.main || b.m && !b.walk ? b.far : 0), 0), easy = g.blocks("easy", { km: 6, parts });
+  assert.equal(easy.filter(b => b.main).length, 6); assert(Math.abs(easy.slice(1, -1).reduce((a, b) => a + b.far, 0) - 5.9) < .01, "until 6 km, without the last walk"); assert.equal(easy[1].name, "jog 900 m"); assert(Math.abs(far(easy) - 5.4) < .01);
+  const sets = { warm: { m: 1000 }, n: 5, on: { m: 800 }, off: { m: 400, pace: 540 }, cool: { s: 0 } }, l = g.blocks("tempo", { parts: sets }); assert.equal(l.length, 11, "nothing for a part of 0"); assert(Math.abs(l.reduce((a, b) => a + b.far, 0) - 7) < .01); assert.equal(l[2].pace, "9:00"); assert.equal(l[1].m, 800);
+  for (const id of ["easy", "long", "tempo", "intervals", "strides"]) for (const x of [{ km: 5, week: 99 }, { km: 12, week: 99 }]) { const p = g.partsOf(id, x), shown = l => l.map(({ m, far, ...b }) => b); assert.deepEqual(shown(g.blocks(id, { ...x, parts: p })), shown(g.blocks(id, x)), id + ", the same once it's yours"); assert.doesNotMatch(JSON.stringify(g.kinds[id].steps({ parts: p })), /undefined|NaN|null/); }
+  const x = Plan.days(plan, {}, "2030-01-01", { runs: { "2030-01-08": { kind: "tempo", km: 7, parts: sets, pace: 410 } } }).find(y => y.day === "2030-01-08"); assert.deepEqual([x.reps, x.unit, x.km, x.pace], [[5, 800], "m", 7, 410]);
+  assert.deepEqual([{ s: 20 }, { s: 90 }, { s: 150 }, { s: 600 }, { m: 900 }, { m: 1200 }, { s: 0 }].map(Plan.amount), ["20 sec", "90 sec", "2:30 min", "10 min", "900 m", "1.2 km", "0 min"]);
+  assert.deepEqual(Store.merge({ kinds: { easy: { pace: 500, at: "1" } } }, { kinds: { easy: { none: true, at: "2" }, tempo: { parts: sets, at: "1" } } }).kinds, { easy: { none: true, at: "2" }, tempo: { parts: sets, at: "1" } }); }
+
 const days = Plan.days(plan, {}, "2030-01-01"), run = (id, day, km = 3) => ({ id, day, km });
 assert.equal(Plan.match(days, [run("a", "2030-01-08")]).by["2030-01-07"].id, "a", "a day late still counts");
 assert.deepEqual([...Plan.match(days, [run("a", "2029-12-01")]).used], []);
@@ -95,7 +104,7 @@ for (let y = 2025; y < 2060; y++) for (const key of [String(y), y + "-01", y + "
 { const same = Array.from({ length: 12 }, (_, i) => `2029-${String(i + 1).padStart(2, "0")}`), runs = ran(...same.map(k => [k + "-05", 90, 37800])); for (let i = 1; i < 12; i++) { const a = Wrapped.like(same[i - 1], runs).map(c => c.top + c.big); assert.ok(Wrapped.like(same[i], runs).every(c => !a.includes(c.top + c.big)), same[i] + " repeats the month before"); } }
 
 const guide = Guide(plan);
-for (const [id, g] of Object.entries(guide.kinds)) for (const x of [null, days.find(d => d.kind === id)]) { assert.ok(g.quick(x || null).rows.length && g.steps(x || null).every(s => s.length === 3), id); assert.doesNotMatch(JSON.stringify([g.quick(x || null), g.steps(x || null), g.trap, g.watch]), /undefined|NaN/, id); }
+for (const [id, g] of Object.entries(guide.kinds)) for (const x of [null, days.find(d => d.kind === id)]) { assert.ok(g.quick(x || null).cue && g.steps(x || null).every(s => s.length === 3), id); assert.doesNotMatch(JSON.stringify([g.quick(x || null), g.steps(x || null), g.trap, g.watch]), /undefined|NaN/, id); }
 const one = { done: { a: { on: true, at: "2" }, b: { on: true, at: "1" } }, changedAt: "2" }, two = { done: { a: { on: false, at: "3" } }, more: { on: true, at: "1" }, changedAt: "3" };
 assert.deepEqual(Store.merge(one, two), Store.merge(two, one)); assert.equal(Store.merge(one, two).done.a.on, false);
 assert.deepEqual(Store.merge({ sleep: { a: { min: 1, at: "1" } } }, { sleep: { a: { min: 2, at: "2" } } }).sleep.a.min, 2);

@@ -25,7 +25,7 @@ const Cheer = (() => {
     if (x?.km && !x.min && !x.reps && kind !== "race" && run.km >= x.km * 1.15 && run.km - x.km >= .5) add("more", `${one(x.km)} km was the plan. You ran ${one(run.km)}.`, true);
     if (since >= 42) add("longest", `${km}, your longest since ${longer.name || (since > 330 ? month(longer.day) + " " + longer.day.slice(0, 4) : month(longer.day))}.`, true);
     if (week && week.of > 1 && !week.left) add("week", `${week.of} runs planned, ${week.of} done.`, true);
-    if (["tempo", "intervals", "test"].includes(kind)) add("hard", x?.reps ? `${x.reps[0]} × ${x.reps[1]} minutes, all behind you.` : `${km} in ${time(run.s)}.`, true);
+    if (["tempo", "intervals", "test"].includes(kind)) add("hard", x?.reps ? `${x.reps[0]} × ${x.reps[1]} ${{ m: "metres", km: "km", sec: "seconds" }[x.unit] || "minutes"}, all behind you.` : `${km} in ${time(run.s)}.`, true);
     const [h, m] = (run.at || "").split(":").map(Number), end = h * 60 + m + run.s / 60;
     if (end < 540) add("early", `${km}, and it wasn’t even ${end < 420 ? "seven" : end < 480 ? "eight" : "nine"}.`);
     add("run", `${km} in ${time(run.s)}.`);
