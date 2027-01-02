@@ -41,6 +41,7 @@
   const sets = x => `${x.reps[0]} × ${x.reps[1]} ${x.unit || "min"}`; // the blocks of a run: 4 × 3 min, or 5 × 800 m
   const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${sets(x)} ${label(x)}` : `${label(x)} ${x.min ? x.min + " min" : x.km + " km"}`;
   const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.reps ? x.parts ? `${x.reps[0]} times ${x.reps[1]} ${x.unit} hard.` : `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.parts?.on ? `Jog ${Plan.amount(x.parts.on)}, walk ${Plan.amount(x.parts.off)}, and repeat.` : x.min && !(x.walk || x.week <= plan.walkWeeks && x.kind === "easy") ? "However far you get is fine." : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
+  const noteOn = x => esc(theKinds()[x.as || x.kind]?.note || "").replace(/\n/g, "<br>"), grow = f => { f.style.height = "auto"; f.style.height = f.scrollHeight + 1 + "px"; };
   // What the coach said to do on this run, after the one before
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
 
@@ -165,7 +166,7 @@
     const pick = k => `<button data-kind="${k}" aria-label="${k === "rest" ? k : label({ kind: k })}" aria-pressed="${k === kind}">${picture(k === "rest" ? [{ min: 1, lift: .06 }] : k === kind ? guide.blocks(x.kind, x) : pictured(k, d.plan))}</button>`;
     const n = (i, t) => `<span${sizing === i ? "" : ' class="off"'}>${t}</span>`, other = x && (x.reps ? `${x.reps[0]} times ${x.reps[1]} ${x.unit || "minutes"}. Change the ${sizing ? "times" : "length"} instead` : x.min ? `${x.min} minutes. Go by km instead` : `${x.km} km. Go by minutes instead`);
     const size = !x ? "" : x.kind === "test" ? "<span>10 km</span>" : amount(day, `<button data-size="${day}" aria-label="${other}">${x.reps ? `${n(0, x.reps[0])} × ${n(1, x.reps[1])} ${x.unit || "min"}` : x.min ? x.min + " min" : x.km + " km"}</button>`);
-    return `<div class="in-day"><div class="picks${picks.length > 7 ? " many" : ""}">${(picks.includes(kind) ? picks : [kind, ...picks]).map(pick).join("")}</div><div class="this">${x ? open(label(x)) : "<b>rest</b>"}${size}</div>${x && guide.partsOf(x.kind, x) ? `<a class="made-of" href="${esc(c.href)}"><span>${madeOf(x, guide)}</span><span>${d.plan.guess && !x.pace ? "" : `at ${pace(aim(x, d.plan))} `}›</span></a>` : ""}${says || mine || onward_ ? `<div class="below">${says ? `<p class="warn">${says}</p>` : onward_}${mine ? `<button class="quiet" data-back-to="${day}">undo my change</button>` : ""}</div>` : ""}</div>`;
+    return `<div class="in-day"><div class="picks${picks.length > 7 ? " many" : ""}">${(picks.includes(kind) ? picks : [kind, ...picks]).map(pick).join("")}</div><div class="this">${x ? open(label(x)) : "<b>rest</b>"}${size}</div>${x && guide.partsOf(x.kind, x) ? `<a class="made-of" href="${esc(c.href)}"><span>${madeOf(x, guide)}</span><span>${d.plan.guess && !x.pace ? "" : `at ${pace(aim(x, d.plan))} `}›</span></a>` : ""}${x && noteOn(x) ? `<p class="noted short">${noteOn(x)}</p>` : ""}${says || mine || onward_ ? `<div class="below">${says ? `<p class="warn">${says}</p>` : onward_}${mine ? `<button class="quiet" data-back-to="${day}">undo my change</button>` : ""}</div>` : ""}</div>`;
   }
   // What a day gets when you pick a kind: what the plan had there if it's the same kind, or else as much as the last one like it
   function setKind(day, kind) {
@@ -549,7 +550,7 @@
       return { from: i, to: i + 1, name: named(w), day: at_, pace: r.length ? r.reduce((a, x) => a + x.s, 0) / r.reduce((a, x) => a + x.km, 0) : 0, heart: mean(r.filter(x => x.hr).map(x => x.hr)), steps: mean(r.filter(x => x.spm).map(x => x.spm)), sleep: s.length > (unit === "day" ? 0 : 2) ? mean(s.map(x => x.v)) : 0, weight: inside(w, scales).at(-1)?.mean || 0 };
     });
     const mine = runs.filter(r => r.day >= from), slept_ = nights.filter(x => x.day >= from), last = scales.at(-1), rest = bars.filter(b => b.sleep).slice(-4);
-    const label = b => unit === "day" || unit === "week" ? dm(b.day) : unit === "month" ? bars.length < 13 ? say(b.day, { month: "narrow" }) : say(b.day, { month: "short" }) : b.day.slice(0, 4);
+  const label = b => unit === "day" || unit === "week" ? dm(b.day) : unit === "month" ? bars.length < 13 ? say(b.day, { month: "narrow" }) : say(b.day, { month: "short" }) : b.day.slice(0, 4);
     const graph = Ran.trends({ bars, label, every: unit === "month" && bars.length < 13, years: unit === "quarter", pace: mine.length && mine.reduce((a, r) => a + r.s, 0) / mine.reduce((a, r) => a + r.km, 0), beat: mean(mine.filter(r => r.hr).map(r => r.hr)), steps: mean(mine.filter(r => r.spm).map(r => r.spm)), sleep: mean(slept_.map(x => x.v)), weight: last?.mean }, { say: pace, slept: v => slept(Math.round(v)), grade: gradePace(d.plan) });
     const weight = `<button class="log-weight" data-weigh aria-label="log weight" title="log weight">${drawn("plus")}</button>`;
     $("#trends").innerHTML = `${graph.main}${mine.length ? "" : `<p class="word">${runs.length ? "No runs in this time." : "No runs yet."}</p>`}<div class="weighed">${graph.weight || `<p><span>weight</span>${last ? `<span><b>${last.mean.toFixed(1)}</b> kg</span>` : ""}</p>`}${weight}</div>${mine.length ? `<p class="word">${meaning(d, mine, rest.map(b => b.sleep), d.plan)}</p>` : ""}`;
@@ -666,7 +667,7 @@
     if (got?.run) return ranScreen(d, got.run, x);
     const guide = guideFor(x, d.plan), past = day < d.now, more = (t, c) => `<a class="${c}" href="#why-${day}">${t} <span>›</span></a>`;
     app.innerHTML = `${back()}<h1 class="heading">${titleOf(x, d.plan)}</h1><p class="sub">${day === d.now ? "today" : day === plus(d.now, 1) ? "tomorrow" : `${wd(day)} ${dm(day)}`}${got ? ", done" : ""}</p>
-      ${got ? "" : ahead(x, d.plan, guide, day <= d.now, day >= d.now && { day, back: x.own && mended(x) ? "undo my change" : "" }) + more(guide.kinds[x.kind].quick(x).cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " "), "cue")}
+      ${got ? "" : ahead(x, d.plan, guide, day <= d.now, day >= d.now && { day, back: x.own && mended(x) ? "undo my change" : "" }) + (noteOn(x) ? `<h3 class="note-on">your note</h3><p class="noted">${noteOn(x)}</p>` : "") + more(guide.kinds[x.kind].quick(x).cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " "), "cue")}
       <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got ? yours(d, day, null, tone(x)) : ""}
       <div class="${tone(x)}">${!got && day <= d.now ? doneFor(day, past ? "i did run it" : "done") + (Store.watch() ? `<a class="sub twice" href="#add-${day}">or type in km and time</a>` : "") : ""}${got ? `<button class="quiet" data-undo="${day}">undo</button>${more("how to run it", "cue")}` : ""}</div>`;
@@ -782,6 +783,9 @@
   const SHAPES = { "one pace": ["easy", { warm: { s: 300 }, on: null, cool: { s: 180 } }], "with walks": ["easy", { warm: { s: 300 }, on: { s: 300 }, off: { s: 60 }, cool: { s: 180 } }], "hard blocks": ["tempo", { warm: { s: 600 }, n: 4, on: { s: 180 }, off: { s: 90 }, cool: { s: 600 } }] };
   const shaped_ = t => ({ base: SHAPES[t][0], parts: SHAPES[t][1] }), shapeOf = k => k.base === "tempo" ? "hard blocks" : k.parts.on ? "with walks" : "one pace";
   const nameField = v => `<input id="kind-name" class="heading" value="${esc(v)}" placeholder="name it" maxlength="20" autocomplete="off" autocapitalize="none" enterkeyhint="done" aria-label="its name">`;
+  // Your note on a kind: what it's for, or how to run it. It also stands on a planned run of that kind.
+  const noteField = (id, v) => `<h3 class="note-on"><label for="kind-note">your note</label></h3><textarea id="kind-note" data-on="${id}" rows="1" maxlength="500" placeholder="what it's for, or how to run it">${esc(v || "")}</textarea>`;
+  const jot = f => { const id = f.dataset.on, note = f.value.trim() || undefined; if (id === "new") { if (draft) draft.note = note; } else if (note !== Store.kinds()[id]?.note) { Store.setKind(id, { note }); known = null; } };
   const taken = (name, id) => Object.values(theKinds()).some(k => k.id !== id && k.name.toLowerCase() === name.toLowerCase());
   function kindScreen(id, whole) {
     const plan = thePlan(), fresh_ = id === "new", K = fresh_ ? draft ||= { name: "", ...shaped_("one pace") } : theKinds()[id];
@@ -791,7 +795,7 @@
     const shape = name => { const [base, parts] = SHAPES[name], y = { ...SAMPLE[base], kind: base, parts }; return `<button data-shape="${name}" aria-pressed="${name === shapeOf(K)}">${picture(Guide(plan).blocks(base, name === shapeOf(K) ? x : y))}<span>${name}</span></button>`; };
     const head = fresh_ ? `${nameField(K.name)}<div class="picks shapes">${Object.keys(SHAPES).map(shape).join("")}</div>`
       : `<div class="named-event">${revising && !fixed ? nameField(K.name) : `<h1 class="heading">${K.name}</h1>`}<button class="pencil" data-revise aria-label="${fixed ? "delete" : "rename or delete"}" aria-pressed="${revising}">${drawn("pencil")}</button></div>${revising ? `<p class="manage"><button data-delete-kind="${id}">${K.gone ? "" : "delete"}</button></p>` : `<p class="sub">${K.mine ? `yours, ${shapeOf({ ...K, parts: K.parts || {} })}` : `${k.line}${k.not ? ", not in the plan" : ""}`}</p>`}`;
-    app.innerHTML = `<header class="top"><a href="#guide">‹ runs</a></header>${head}<p class="warn" role="status"></p>${ahead(x, plan, guide, false, { kind: id, back: !K.mine && !fresh_ && (K.parts || K.pace) ? "back to varv's own" : "" })}${fresh_ ? `<div class="${tone(x)}"><button class="do" data-keep-kind><span>keep it</span></button></div>` : `<a class="cue" href="#how-${id}">${q.cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " ")} <span>›</span></a>`}`;
+    app.innerHTML = `<header class="top"><a href="#guide">‹ runs</a></header>${head}<p class="warn" role="status"></p>${ahead(x, plan, guide, false, { kind: id, back: !K.mine && !fresh_ && (K.parts || K.pace) ? "back to varv's own" : "" })}${noteField(id, K.note)}${fresh_ ? `<div class="${tone(x)}"><button class="do" data-keep-kind><span>keep it</span></button></div>` : `<a class="cue" href="#how-${id}">${q.cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " ")} <span>›</span></a>`}`;
   }
   // Saves a name as soon as you leave its field. An empty one, or one that another kind has, changes nothing.
   function rename(f) {
@@ -916,6 +920,7 @@
   }
 
   function route(keep) {
+    const jotting = $("#kind-note"); if (jotting) jot(jotting); // also when you swipe back in the middle of a note
     known = null;
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
@@ -936,7 +941,7 @@
     last = hash;
     app.className = "";
     if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen, why: whyScreen, how: id => kindScreen(id, true), look: lookScreen, plan: id => { const day = id.replace("run-", ""), one = day !== id; [opening, planFrom] = one ? [day, "timeline"] : [null, "home"]; openWeek = /^\d{4}-\d\d-\d\d$/.test(day) ? mondayOf(day) : ""; location.replace("#plan"); } })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, plans: plansScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
-    const tell = $("#tell"); if (tell) tell.style.height = tell.scrollHeight + 1 + "px";
+    for (const f of [$("#tell"), $("#kind-note")]) if (f) grow(f);
     if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (hash === "timeline" ? todayAt() : 0));
     if (hash === "plan" && editing && keep !== true) reach();
     sayYear();
@@ -974,7 +979,7 @@
     else if (s.turn) { toWeek(weeks_.i + Number(s.turn)); refocus(`[data-turn="${s.turn}"]`); }
     else if (s.kind) { setKind(editing, s.kind); route(true); refocus(`[data-kind=${s.kind}]`); reach(true); }
     else if (s.shape) { const f = $("#kind-name"); draft = { ...draft, name: clean(f.value), pace: undefined, ...shaped_(s.shape) }; part = ""; route(true); refocus(`[data-shape="${s.shape}"]`); }
-    else if ("keepKind" in s) { const f = $("#kind-name"); if (!rename(f)) return f.focus(); const { name, base, parts, pace } = draft; Store.setKind("o" + Date.now().toString(36), { name, base, parts, ...(pace && { pace }) }); draft = null; location.hash = "#guide"; }
+    else if ("keepKind" in s) { const f = $("#kind-name"); if (!rename(f)) return f.focus(); const { name, base, parts, pace } = draft, note = $("#kind-note").value.trim(); Store.setKind("o" + Date.now().toString(36), { name, base, parts, ...(pace && { pace }), ...(note && { note }) }); draft = null; location.hash = "#guide"; }
     else if (s.deleteKind) { Store.setKind(s.deleteKind, { gone: true }); location.hash = "#guide"; }
     else if (s.revive) { Store.setKind(s.revive, { gone: undefined }); route(true); }
     else if (s.as) { const t = Store.done()[s.day]?.kind, x = planned(all(), s.day), had = x?.was || x; Store.as(s.day, s.as === t || s.as === (had?.as || had?.kind) ? undefined : s.as); route(true); refocus(`[data-as="${s.as}"]`); }
@@ -1047,8 +1052,10 @@
     if (location.hash === here) route(true);
   });
   addEventListener("keydown", e => { if (e.key === "Escape" && (editing || weighing)) { editing = weighing = null; route(true); } });
-  addEventListener("input", e => { if (e.target.id === "kind-name" && draft) draft.name = e.target.value; });
-  addEventListener("change", e => { if (e.target.id === "kind-name") rename(e.target); });
+  addEventListener("input", e => { if (e.target.id === "kind-name" && draft) draft.name = e.target.value; if (e.target.id === "kind-note") { if (draft) draft.note = e.target.value; grow(e.target); } });
+  addEventListener("change", e => { if (e.target.id === "kind-name") rename(e.target); if (e.target.id === "kind-note") jot(e.target); });
+  // Leaving the app in the middle of a note keeps it
+  document.addEventListener("visibilitychange", () => { const f = $("#kind-note"); if (document.hidden && f) jot(f); });
   addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "kind-name") { const f = e.target; e.preventDefault(); if (rename(f)) { f.blur(); if (revising) { revising = false; route(true); } } } });
   addEventListener("input", e => { if (e.target.id === "kg-now" && weighing) { weighing.kg = e.target.value; $(".warn").textContent = ""; } });
   addEventListener("change", e => { if (e.target.id === "kg-day" && weighing) { const day = e.target.value; if (day && day <= today()) weighing = weighAt(day); e.target.blur(); route(true); } });

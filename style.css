@@ -121,7 +121,7 @@ h3 { margin: 1.5rem 0 .2rem; font: 600 1.0625rem/1.4 var(--title); } .more { mar
 .coach { font: 500 1.25rem/1.35 var(--title); } .mark.coach { display: block; font: 500 1.0625rem/1.4 var(--title); color: var(--ink); }
 .essay { margin-top: 1.2rem; } .essay h3 { margin-top: 1.7rem; font-size: 1.1875rem; } .essay p:not(.src) { font-size: 1.0625rem; line-height: 1.65; }
 .ask { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.3rem; } .ask p { width: 100%; } .ask button { min-width: 44px; min-height: 44px; padding: 0 .8rem; border-radius: 10px; text-align: center; background: color-mix(in srgb, var(--ink) 9%, var(--paper)); }
-#tell { display: block; width: 100%; resize: none; padding: .4rem 0; line-height: 1.55; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: var(--ink); font: inherit; } #tell-form button { min-height: 44px; font-weight: 600; }
+#tell, #kind-note { display: block; width: 100%; resize: none; padding: .4rem 0; line-height: 1.55; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: var(--ink); font: inherit; } #tell-form button { min-height: 44px; font-weight: 600; }
 .twice { display: block; min-height: 44px; line-height: 44px; text-decoration: underline 1px; text-underline-offset: .3em; }
 #tread { display: flex; align-items: baseline; gap: .9rem; margin-top: .5rem; color: var(--soft); } #tread input { width: 4.2rem; min-height: 44px; margin-right: .4rem; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: var(--ink); font: 600 1.375rem var(--title); } #tread button { min-height: 44px; margin-left: auto; font-weight: 600; color: var(--ink); }
 .map summary { justify-content: flex-start; gap: .5rem; min-height: 44px; font: 400 .9375rem "Inter", sans-serif; color: var(--soft); } .map .chips { margin: 0 0 .6rem; }
@@ -251,3 +251,5 @@ input.heading { display: block; width: 100%; min-width: 0; padding: 0; border: 0
 :is(.huge, .goal b, .span .read b, .stats b, .conv b, .big .num) { font-family: var(--digits); } .huge span { font-family: var(--title); }
 /* Its flat 4 reads as cut off when the strokes are thick, so the run's number and Wrapped's are set thinner. */
 [data-font=space] :is(.huge, .wrap-big.num) { font-weight: 400; } [data-font=space] .huge span { font-weight: 600; } .huge em { font-weight: 400; }
+/* Your note on a kind of run: on its page, on a run of that kind and, in two lines, under its day in the plan */
+.note-on { margin-top: 1.5rem; } #kind-note { overflow: hidden; } #kind-note::placeholder { color: var(--soft); } .noted { margin-top: .3rem; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; } .noted.short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: .4rem 0 .5rem; font-size: .875rem; }

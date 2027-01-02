@@ -9,6 +9,7 @@ What we're testing: whether you'll plan more of the runs you like when they have
 - Varv's kinds are yours to manage too. The pencil on a kind's page renames or deletes it, and what you deleted stands under the list, ready to bring back.
 - Your own kinds are in the plan, as one more picture under the day.
 - Any finished run can be set to one of the kinds: tap the pencil on its page, or the kind in its title. Your coach reads the run that way too.
+- Each kind has room for a note of your own, such as what it's for. You see it on every planned run of that kind, and your coach reads it too.
 - Runs keep the name and the sentence of a kind that you delete.
 
 Known gaps: a plan that Varv makes goes on using easy, long and tempo runs, also if you deleted those, since it's built from them. Strides and the 10 km test can be set on a finished run but not picked for a day. A race is still an event, and it and the test can't be renamed.
