@@ -124,11 +124,17 @@ const Store = (() => {
     goalId: () => { const p = plan(), id = p?.race ? raceId(p) : p?.event || ""; return id && events().some(e => e.id === id) ? id : ""; },
     aim: id => made() && !made().race ? change((p, at) => { const { event, ...rest } = p.plan.plan; p.plan = { plan: { ...rest, ...(id && { event: id }) }, at }; }) : Promise.resolve(),
     // What you changed in the plan. A day that is taken back is kept as { none }, so that two devices agree on it.
-    own: () => { const p = load(); return { more: !!p.more?.on, weeks: mineNow(p.weeks), runs: mineNow(p.runs) }; },
+    own: () => { const p = load(); return { more: !!p.more?.on, weeks: mineNow(p.weeks), runs: mineNow(p.runs), kinds: p.kinds }; },
     setRun: (day, run, soon) => change((p, at) => { p.runs[day] = { ...(run || { none: true }), ...(planId() && { plan: planId() }), at }; }, soon),
     // What you made of the kinds of runs, by id: see "kinds" at the top. setKind changes only what it's given, and undefined takes something back to Varv's.
-    kinds: () => Object.fromEntries(Object.entries(load().kinds).filter(([, k]) => !k.none).map(([id, { at, ...k }]) => [id, k])),
-    setKind: (id, k) => change((p, at) => { const { none, ...was } = p.kinds[id] || {}; p.kinds[id] = { ...was, ...k, at }; }, true),
+    kinds: () => Object.fromEntries(Object.entries(load().kinds).filter(([, k]) => !k.none).map(([id, { at, old, ...k }]) => [id, k])),
+    setKind: (id, k) => change((p, at) => { 
+      const { none, ...was } = p.kinds[id] || {}, { pace, parts, km, base } = was, now = { ...was, ...("parts" in k && { km: undefined }), ...k, at }, day = t => Plan.iso(new Date(t));
+      // What it was until now, for the runs from before: see wear in plan.js. Several changes on one day count as one.
+      let old = was.old || (!base && (pace || parts) ? [{ to: was.at }] : []);
+      if ((was.at || !now.base) && ["pace", "parts", "base"].some(q => q in k && JSON.stringify(k[q]) !== JSON.stringify(was[q])) && !(old.length && day(old.at(-1).to) === day(at))) old = [...old, { to: at, ...(pace && { pace }), ...(parts && { parts }), ...(km && { km }), ...(base && { base }) }].slice(-20);
+      p.kinds[id] = { ...now, ...(old.length && { old }) };
+    }, true),
     as: (key, kind) => change((p, at) => { p.done[key] = { ...p.done[key], kind, at }; }),
     setWeeks: (weeks, free) => change((p, at) => { for (const [m, days] of Object.entries(weeks)) p.weeks[m] = { days, ...(planId() && { plan: planId() }), at }; for (const day of free) if (p.runs[day] && !p.runs[day].none) p.runs[day] = { none: true, ...(planId() && { plan: planId() }), at }; }),
     // Another plan takes over, and the one before is put away with what you changed in it. null goes back to the plan in the repository.
@@ -141,7 +147,7 @@ const Store = (() => {
     // One of them as it was the day you put it away: { plan, own, until }. Nothing when it's gone.
     before: id => {
       const p = load(), x = p.plans[id], first = id === "first", plan = first ? made() && get(SAVED).plan : x && !x.gone && x.plan; if (!plan) return null;
-      const on = x && !x.gone ? x : {}; return { plan: Plan.target(plan, p.events[raceId(plan)]?.pace), own: { more: !!p.more?.on, weeks: on.weeks || {}, runs: on.runs || {} }, until: on.at ? Plan.iso(new Date(on.at)) : made()?.made || "" };
+      const on = x && !x.gone ? x : {}; return { plan: Plan.target(plan, p.events[raceId(plan)]?.pace), own: { more: !!p.more?.on, weeks: on.weeks || {}, runs: on.runs || {}, kinds: p.kinds }, until: on.at ? Plan.iso(new Date(on.at)) : made()?.made || "" };
     },
     logged: (id, run) => change((p, at) => { p.log[id] = { ...run, at }; }),
     // Asks the repository's job to look for the run now. A token without the right to start it still works: the job runs by itself a few times a day.

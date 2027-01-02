@@ -15,16 +15,30 @@ const Plan = (() => {
   const rounds = p => `${p.sets > 1 ? `${p.sets} times ` : ""}${row(p.each)}`;
   const blockKm = ([n, m]) => Math.round((20 / 8.25 + n * m / 7 + (n - 1) * 1.5 / 10) * 10) / 10;
 
+  // A planned run goes by what you made of its kind, unless you changed that one day yourself (told). kinds: your kinds of runs, as saved, where old has what a kind was before each change, { to, pace, parts, km, base }.
+  // A run from before a change keeps what it was then. On the day itself, the time it was run decides, or else it counts as from before.
+  function wear(x, kinds, done) {
+    const k = kinds?.[x.as || x.kind]; if (!k || x.told || x.kind === "race" || x.kind === "test") return x;
+    const old = k.old || (k.at && !k.base && (k.pace || k.parts) ? [{ to: k.at }] : []), ran = done[x.day];
+    const before = to => { const d = new Date(to), day = iso(d); return x.day < day || x.day === day && !!ran && !(ran.at > `${pad(d.getHours())}:${pad(d.getMinutes())}`); };
+    const then = old.find(o => before(o.to)), v = then || k;
+    if (!v.pace && !v.parts && (then || !k.old)) return x;
+    // Back to Varv's own: a run that was saved with the blocks you had gets Varv's first ones
+    const { pace, parts, reps, unit, ...rest } = x, kind = x.as && v.base || x.kind, own = parts ? { tempo: [4, 3], intervals: [5, 3] }[kind] : reps, p = v.parts;
+    const y = { ...rest, kind, ...(v.pace && { pace: v.pace }), ...(p ? { parts: p, ...(p.n && { ...(!p.each && { reps: [p.n, size(p.on)[0]], unit: size(p.on)[1] }), ...(v.km && { km: v.km }) }) } : own && { reps: own, ...(parts && { km: blockKm(own) }) }) };
+    return x.min && v.pace ? { ...y, km: Math.round(x.min * 600 / v.pace) / 10 } : y;
+  }
+
   // Every planned run, given what's done so far: { day: { km } }, km only when it was measured.
   // The plan moves on only when the week's long run is done, at three quarters of its distance or more. Otherwise the same week comes back.
   // After two empty weeks it goes back one more. The last two weeks, taper and race, never move.
   // own is what you chose yourself: weeks, { monday: { days: [0 to 6] } }, the days to run in that week, and runs, { day: { kind, km, reps, min, pace, parts, as } or { rest } }, a single day. as: the id of your own kind of run, when kind is only what it works like. parts: its own intervals, as Guide reads them. min: a run by time, where km is only what its pace would make of it.
   function days(plan, done, now, own) {
-    const { more, weeks: chosen = {}, runs: set = {} } = own && typeof own === "object" ? own : { more: !!own };
+    const { more, weeks: chosen = {}, runs: set = {}, kinds } = own && typeof own === "object" ? own : { more: !!own };
     const weeks = more ? plan.more : plan.normal, last = weeks.length - 2, out = [...(plan.past || []).map(x => ({ ...x, week: 0 })), ...plan.warmup.map(([day, km]) => ({ day, kind: "easy", km, week: 0, ...(plan.walk?.[0] && { walk: plan.walk[0] }) }))];
     const change = (list, from, to, week) => {
       const kept = list.filter(x => !(set[x.day] && !set[x.day].none) || x.kind === "race");
-      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.parts && { parts: r.parts }), ...(r.parts?.n && !r.parts.each && { reps: [r.parts.n, size(r.parts.on)[0]], unit: size(r.parts.on)[1] }), ...(r.min && { min: r.min }), ...(r.pace && { pace: r.pace }), ...(r.as && { as: r.as }), week, own: true });
+      for (const [day, r] of Object.entries(set)) if (!r.none && !r.rest && day >= from && day <= to && !kept.some(x => x.day === day)) kept.push({ day, kind: r.kind, km: r.reps ? blockKm(r.reps) : r.km, ...(r.reps && { reps: r.reps }), ...(r.parts && { parts: r.parts }), ...(r.parts?.n && !r.parts.each && { reps: [r.parts.n, size(r.parts.on)[0]], unit: size(r.parts.on)[1] }), ...(r.min && { min: r.min }), ...(r.pace && { pace: r.pace }), ...(r.as && { as: r.as }), ...(r.told && { told: true }), week, own: true });
       return kept.sort((a, b) => a.day < b.day ? -1 : 1);
     };
     const before = change(out.splice(0), "0000", plus(plan.start, -1), 0); out.push(...before);
@@ -46,7 +60,7 @@ const Plan = (() => {
     // What you put in by hand after the plan's last week. It belongs to no week of the plan, so it moves nothing.
     const after = plus(plan.start, i * 7);
     out.push(...change([], after, "9999", 999).map(x => ({ ...x, after: true })));
-    return out;
+    return kinds ? out.map(x => wear(x, kinds, done)) : out;
   }
   const days_ = (a, b) => Math.round((at(b) - at(a)) / 864e5);
   // One week of the plan on the days you picked, as [weekday, value, long?]. The long run goes on Saturday, or else Sunday, or else your last day.

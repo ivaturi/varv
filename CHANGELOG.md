@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.47.0 · The plan follows your runs (2027-01-02)
+
+What we're testing: whether a change to a kind of run reaches everywhere you expect it.
+
+**What's new for you**
+- When you change a kind of run, every coming run of that kind in your plan changes with it. Before, only the days you picked afterwards did.
+- A day whose sentence you changed yourself stays as you set it, and finished runs stay as they were.
+
+Known gaps: a tempo of your own goes before the plan's growing number of blocks.
+
 ## 0.46.0 · Numbers on a wheel (2027-01-02)
 
 What we're testing: whether a run is quicker to set up when its numbers turn.
