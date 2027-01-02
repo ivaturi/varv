@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.45.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.46.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -689,6 +689,7 @@
   // The run as a picture, and its steps in three or four lines. What repeats stands out.
   // own: whose intervals a tap changes, { day } for one run or { kind } in the guide, and what the way back is called, if there is one.
   function ahead(x, plan, guide, due, own) {
+    if (own) framed = { due, own };
     const q = guide.kinds[x.kind].quick(x), calm = !hard(x.kind) && x.kind !== "strides", graph = rows => Ran.planned(guide.blocks(x.kind, x), { up: calm && guide.ceiling, guess: guide.guess, how: how(x, plan), rows: rows + (due ? 4 : 0) });
     if (!q.rows) return graph(own ? 6 : 4) + said(x, guide, own);
     const rows = q.rows.map(r => [q.out && /^km/.test(r[0]) ? `${r[0]}: ${r[1]}` : `${r[1]} ${r[0]}`, r[2] && !guide.guess ? `at ${r[2]}` : "", r[4]]);
@@ -711,23 +712,33 @@
     return `<div class="in-words ${tone(x)}"${to}><p>${text.replace(/(<button[^>]*>[^<]*<\/button>)([,.])/g, '<span class="with-comma">$1$2</span>')}</p>${chosen ? turning(x, guide, p, set) : ""}${own?.back ? `<button class="quiet" data-own-back>${own.back}</button>` : ""}</div>`;
   }
   const byTime = (on, none) => `<span class="by-what">${[...(none ? [["none", "no walks"]] : []), ["s", "time"], ["m", "distance"]].map(([k, t]) => `<button data-unit="${k}" aria-pressed="${k === on}">${t}</button>`).join("")}</span>`;
-  const turner = (label, v, more) => `<div class="this turn">${label}${v ? `<span class="amount"><button data-nudge="-1"${more} aria-label="less">−</button><b>${v}</b><button data-nudge="1"${more} aria-label="more">+</button></span>` : ""}</div>`;
+  // A number to turn, beside what it counts in. Its rows come from rowsOf, once the page stands.
+  const wheel = (k, name) => `<div class="dial" data-dial="${k}" tabindex="0" role="spinbutton" aria-label="${name}"></div>`, turner = (label, k, name, paced) => `<div class="this turn">${label}<span class="dials">${k ? wheel(k, name) : ""}${paced ? wheel("pace", "pace") : ""}</span></div>`;
   function turning(x, guide, p, set) {
-    const paceRow = s => turner("<span>pace</span>", pace(s), ` data-pace="1"`);
     const i = nth(), piece = (k, t) => `<button data-piece="${k}">${t}</button>`, differ = p.n && x.kind !== "strides" ? `<div class="pieces">${piece("differ", "different lengths")}</div>` : "";
-    if (i >= 0) return turner(byTime(p.each[i].m >= 0 ? "m" : "s"), Plan.amount(p.each[i]), "") + `<div class="pieces">${p.each.length < 15 ? piece("add", "add one") : ""}${p.each.length > 2 ? piece("remove", "remove") : ""}${piece("same", "all the same")}</div>`;
-    if (part === "n") return turner("<span>times</span>", many(p), "") + (p.each ? "" : differ);
-    const among = (k, l, on) => `<div class="this turn"><span class="by-what">${l.map(([v, t]) => `<button data-${k}="${v}" aria-pressed="${v === on}">${t}</button>`).join("")}</span></div>`;
-    if (part === "pace") return (p.n && set ? among("effort", Object.entries(EFFORT), x.kind) : "") + (guide.guess ? "" : paceRow(guide.paceOf(x.kind, "on", p)));
+    if (i >= 0) return turner(byTime(p.each[i].m >= 0 ? "m" : "s"), "much", "how much") + `<div class="pieces">${p.each.length < 15 ? piece("add", "add one") : ""}${p.each.length > 2 ? piece("remove", "remove") : ""}${piece("same", "all the same")}</div>`;
+    if (part === "n") return turner("<span>times</span>", "much", "times") + (p.each ? "" : differ);
+    const choice = (k, l, on) => `<span class="by-what">${l.map(([v, t]) => `<button data-${k}="${v}" aria-pressed="${v === on}">${t}</button>`).join("")}</span>`, among = (...a) => `<div class="this turn">${choice(...a)}</div>`;
+    if (part === "pace") return turner(p.n && set ? choice("effort", Object.entries(EFFORT), x.kind) : "<span>pace</span>", "", "", !guide.guess);
     if (part.endsWith("-way")) return among("way", [["walk", "walk"], ["jog", "jog"]], p[part.slice(0, -4)].walk ? "walk" : "jog");
-    if (part === "size") return turner(byTime(x.min ? "s" : "m"), x.min ? x.min + " min" : x.km + " km", "");
+    if (part === "size") return turner(byTime(x.min ? "s" : "m"), "much", "how far");
     const a = p[part], s = a && (PACED[part] && p.n || part === "first") && !guide.guess ? guide.paceOf(x.kind, part, p) : 0;
-    return turner(byTime(!a ? "none" : a.m >= 0 ? "m" : "s", part === "on" && !p.n), a && Plan.amount(a), "") + (s ? paceRow(s) : "") + (part === "on" ? differ : "");
+    return turner(byTime(!a ? "none" : a.m >= 0 ? "m" : "s", part === "on" && !p.n), a && "much", "how much", s) + (part === "on" ? differ : "");
   }
   // Small steps for short parts and larger ones for long ones. The part you run can't be nothing, the others can.
   function nudge(a, by, k) {
     const up = by > 0, { s, m } = a, size = m >= 0 ? [[200, 10], [1000, 50], [5000, 100], [Infinity, 500]] : [[60, 5], [180, 15], [600, 30], [Infinity, 60]], v = m >= 0 ? m : s, by_ = size.find(([top]) => up ? v < top : v <= top)[1], lo = k === "on" ? m >= 0 ? 50 : 10 : 0;
     return { ...a, [m >= 0 ? "m" : "s"]: step(v, by, by_, lo, m >= 0 ? 42000 : 14400) };
+  }
+  // What a wheel can stand on, as [number, text], with the number it has now among them
+  function rowsOf(x, guide, k) {
+    const p = guide.partsOf(x.kind, x), list = (from, next) => { const l = [from]; for (let v; (v = next(l.at(-1))) > l.at(-1);) l.push(v); return l; }, even = (lo, hi, by) => list(lo, v => Math.min(hi, v + by));
+    const put = (l, now, say) => { if (!l.includes(now)) l = [...l, now].sort((a, b) => a - b); return { rows: l.map(v => [v, say(v)]), at: l.indexOf(now) }; };
+    if (k === "pace") return put(even(180, 900, 5), guide.paceOf(x.kind, part === "pace" ? "on" : part, p), v => part === "pace" ? pace(v) : `at ${pace(v)}`);
+    if (part === "n") return put(even(1, p.each ? 10 : 30, 1), many(p), String);
+    if (part === "size") return x.min ? put(even(5, 600, 5), x.min, v => v + " min") : put(list(1, v => Math.min(100, v + (v < 10 ? .5 : 1))), x.km, v => v + " km");
+    const i = nth(), a = i >= 0 ? p.each[i] : p[part], u = a.m >= 0 ? "m" : "s", on = i >= 0 ? "on" : part;
+    return put(list(nudge({ [u]: 0 }, -1, on)[u], v => nudge({ [u]: v }, 1, on)[u]), a[u], v => Plan.amount({ [u]: v }));
   }
   // The same part by time or by distance, as near as it comes in round numbers
   function other(a, unit, sec) {
@@ -736,26 +747,59 @@
     const v = m * sec / 1000, r = v < 120 ? 15 : v < 600 ? 30 : 60; return { s: m ? Math.max(r, Math.round(v / r) * r) : 0, ...rest };
   }
   // One tap under the sentence, as what changes in the run
-  function retell(x, guide, { by, unit, paced, piece, way, effort }) {
-    const p = guide.partsOf(x.kind, x), put = a => ({ parts: { ...p, [part]: a } }), sec = k => guide.paceOf(x.kind, k, p), slower = s => step(s, -by, 5, 180, 900);
+  function retell(x, guide, { to, unit, paced, piece, way, effort }) {
+    const p = guide.partsOf(x.kind, x), put = a => ({ parts: { ...p, [part]: a } }), sec = k => guide.paceOf(x.kind, k, p), same = a => ({ ...a, [a.m >= 0 ? "m" : "s"]: to });
     if (effort) return { kind: effort, pace: undefined, parts: p };
     // You cool down the way you warm up
     if (way) { const go = k => { const { walk, pace, ...a } = p[k]; return way === "walk" ? { ...a, walk: true } : a; }, k = part.slice(0, -4); return { parts: { ...p, [k]: go(k), ...(k === "warm" && { cool: go("cool") }) } }; }
-    if (part === "pace") return { pace: slower(sec("on")) };
+    if (part === "pace") return { pace: to };
     // Blocks that differ start as a pyramid. A new one is like the one you're on, and comes after it.
     const i = nth(), each = (l, sets = p.each && p.sets || 1) => { const { sets: _, ...q } = p; return { parts: { ...q, each: l, n: l.length * sets, on: l[0], ...(sets > 1 && { sets }) } }; };
     if (piece === "differ") { part = "each0"; return each(p.on.m >= 0 ? [200, 400, 600, 400, 200].map(m => ({ m })) : [60, 120, 180, 120, 60].map(s => ({ s }))); }
     if (piece === "same") { const { each: l, sets, ...rest } = p; part = "on"; return { parts: { ...rest, on: l[i] } }; }
     if (piece === "add") { part = "each" + (i + 1); return each([...p.each.slice(0, i + 1), ...p.each.slice(i)]); }
     if (piece === "remove") { part = "each" + Math.max(0, i - 1); return each(p.each.filter((_, k) => k !== i)); }
-    if (i >= 0) return each(unit ? p.each.map(a => other(a, unit, sec("on"))) : p.each.map((a, k) => k === i ? nudge(a, by, "on") : a));
-    if (paced) return put({ ...p[part], pace: slower(sec(part)) });
-    if (part === "n" && p.each) return each(p.each, step(p.sets || 1, by, 1, 1, 10));
-    if (part === "n") return { parts: { ...p, n: step(p.n, by, 1, 1, 30) } };
+    if (i >= 0) return each(unit ? p.each.map(a => other(a, unit, sec("on"))) : p.each.map((a, k) => k === i ? same(a) : a));
+    if (paced) return put({ ...p[part], pace: to });
+    if (part === "n" && p.each) return each(p.each, to);
+    if (part === "n") return { parts: { ...p, n: to } };
+    if (part === "size") return x.min ? { min: to } : { km: to };
     if (unit === "none") return { parts: { warm: p.warm, on: null, cool: p.cool } };
     if (part === "on" && !p.on) return { parts: { ...p, on: unit === "m" ? { m: 1000 } : { s: 300 }, off: unit === "m" ? { m: 100 } : { s: 60 } } };
-    return put(unit ? other(p[part], unit, sec(part) || (x.kind === "strides" && part === "on" ? sec("on") || 340 : 655)) : nudge(p[part], by, part));
+    return put(unit ? other(p[part], unit, sec(part) || (x.kind === "strides" && part === "on" ? sec("on") || 340 : 655)) : same(p[part]));
   }
+  // While a wheel turns, only the picture and the sentence follow, or the phone would lose the wheel that the finger is on. It's kept once the wheel stands still, or as soon as you touch something else.
+  let turned = null, framed = null, leaving = false; // the run as it is on the wheel, and how its picture was drawn
+  function runOf(of) { const d = all(), day = d?.days.find(x => x.day === of), x = day || sample(of), plan = d?.plan || thePlan(); return { of, d, day, x, plan, guide: guideFor(x, plan) }; }
+  function keepTold({ of, d, day, x }, more) {
+    if (day) return alter(x, d, more);
+    const { parts, pace } = { ...x, ...more }, now = { parts, pace, ...(more.kind && { base: more.kind }) }; if (of === "new") Object.assign(draft, now); else Store.setKind(of, now);
+  }
+  function keepTurned() { if (!turned) return; const { of, more } = turned; turned = null; if (of !== "new" || draft) { const t = runOf(of); if (t.x) keepTold(t, more); } }
+  function follow(el, x, plan) {
+    const words = el.closest(".in-words"), fresh = document.createElement("template"); fresh.innerHTML = ahead(x, plan, guideFor(x, plan), framed.due, framed.own);
+    const now = fresh.content.querySelector(".in-words"); words.previousElementSibling.replaceWith(now.previousElementSibling); words.querySelector("p").innerHTML = now.querySelector("p").innerHTML;
+  }
+  function spin() {
+    if (!part) return; // the page may still be the one before, on its way to another
+    for (const el of document.querySelectorAll(".in-words[data-of] .dial")) {
+      const of = el.closest("[data-of]").dataset.of, k = el.dataset.dial, t = runOf(of), { rows, at } = rowsOf(t.x, t.guide, k);
+      Wheels.dial(el, rows.map(r => r[1]), at, {
+        change(n) {
+          if (turned && turned.k !== k) keepTurned();
+          const t = runOf(of), more = retell(t.x, t.guide, { to: rows[n][0], paced: k === "pace" }), x = t.day ? { ...t.x, ...sized({ ...t.x, ...more }, t.plan) } : { ...t.x, ...more }; turned = { of, k, more };
+          if (!leaving) follow(el, x, t.plan);
+        },
+        rest() { if (!Wheels.busy()) { keepTurned(); const on = document.activeElement === el; route(true); if (on) refocus(`[data-dial=${k}]`); } },
+      });
+    }
+  }
+  // Something else touched while a wheel rolls: it stops where it was going. The sentence waits until the tap is over, or the word under the finger would be a new one and the tap lost.
+  addEventListener("pointerdown", e => {
+    const on = e.target.closest?.(".dial"); if (!turned || on?.dataset.dial === turned.k) return;
+    const was = $(`.in-words .dial[data-dial=${turned.k}]`), { of } = turned; leaving = true; Wheels.stop(on); leaving = false; keepTurned();
+    setTimeout(() => { if (!was?.isConnected || Wheels.busy() || turned) return; if (/^kind-/.test(document.activeElement?.id || "")) { const t = runOf(of); follow(was, t.x, t.plan); } else route(true); }, 450);
+  }, true);
   // In a few words, for under the week
   function madeOf(x, guide) {
     const p = guide.partsOf(x.kind, x), a = Plan.amount;
@@ -949,6 +993,7 @@
 
   function route(keep) {
     const jotting = $("#kind-note"); if (jotting) jot(jotting); // also when you swipe back in the middle of a note
+    keepTurned();
     known = null;
     if (keep !== true && !location.hash.startsWith("#wrapped-")) wrap.key = "";
     if (keep !== true && !/^#new/.test(location.hash)) q = null;
@@ -971,6 +1016,7 @@
     app.className = "";
     if (kind) ({ run: runScreen, log: logScreen, kind: kindScreen, week: weekScreen, month: monthScreen, year: yearScreen, wrapped, event: eventScreen, new: newPlan, add: addScreen, graphs: movedScreen, yours: yoursScreen, coach: coachScreen, why: whyScreen, how: id => kindScreen(id, true), look: lookScreen, plan: id => { const day = id.replace("run-", ""), one = day !== id; [opening, planFrom] = one ? [day, "timeline"] : [null, "home"]; openWeek = /^\d{4}-\d\d-\d\d$/.test(day) ? mondayOf(day) : ""; location.replace("#plan"); } })[kind](id); else ({ timeline, stats, guide: guidePage, lookup: guidePage, trends, shoes, events: () => location.replace("#timeline"), new: () => newPlan(), plan: planScreen, plans: plansScreen, settings, customize, sync: () => syncScreen(), versions, sources }[hash] || home)();
     for (const f of [$("#tell"), $("#kind-note")]) if (f) grow(f);
+    spin();
     if (keep === true) scrollTo(0, y); else scrollTo(0, spots[hash] ?? (hash === "timeline" ? todayAt() : 0));
     if (hash === "plan" && editing && keep !== true) reach();
     sayYear();
@@ -991,7 +1037,7 @@
   // After disconnecting: nothing of the last runs stays in the open page either
   const forget = () => { round++; looking = ""; from = "home"; spots = {}; range = rangeOf(); openWeek = seenWeek = ""; against = false; [yearBy, yearOf] = ["months", "distance"]; };
   // Redraws without a word, but not a screen you may be typing or reading in.
-  const quietly = () => { if (!$(".wheels.open") && !/^(tell|shoe-|tread-|ev-|kg-|kind-)/.test(document.activeElement?.id || "") && /^(home|plan|plans|timeline|stats|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
+  const quietly = () => { if (!$(".wheels.open") && !Wheels.busy() && !/^(tell|shoe-|tread-|ev-|kg-|kind-)/.test(document.activeElement?.id || "") && /^(home|plan|plans|timeline|stats|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
   addEventListener("scroll", () => { if (/^#(timeline|plan$|month-|run-|log-)/.test(location.hash)) spots[decodeURIComponent(location.hash.slice(1))] = scrollY; sayYear(); }, { passive: true });
   addEventListener("input", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (e.target.id === "km") { km = v || 0; $("#mi").value = v >= 0 ? +(v / 1.609344).toFixed(2) : ""; } if (e.target.id === "mi") { km = +((v || 0) * 1.609344).toFixed(2); $("#km").value = v >= 0 ? km : ""; } });
@@ -1012,12 +1058,12 @@
     else if (s.revive) { Store.setKind(s.revive, { gone: undefined }); route(true); }
     else if (s.as) { const t = Store.done()[s.day]?.kind, x = planned(all(), s.day), had = x?.was || x; Store.as(s.day, s.as === t || s.as === (had?.as || had?.kind) ? undefined : s.as); route(true); refocus(`[data-as="${s.as}"]`); }
     else if (s.part) { part = part === s.part ? "" : s.part; route(true); refocus(`[data-part=${s.part}]`); }
-    else if (s.nudge || s.unit || s.piece || s.way || s.effort || "ownBack" in s) {
-      const of = b.closest("[data-of]").dataset.of, d = all(), day = d?.days.find(x => x.day === of), x = day || sample(of), plan = d?.plan || thePlan(), by = Number(s.nudge), guide = guideFor(x, plan);
+    else if (s.unit || s.piece || s.way || s.effort || "ownBack" in s) {
+      const of = b.closest("[data-of]").dataset.of, t = runOf(of), { d, day, x, plan, guide } = t;
       if ("ownBack" in s) { part = ""; if (!day) Store.setKind(of, { parts: undefined, pace: undefined }); else { const was = shape(d).under.find(u => u.day === of), { parts, pace, reps, ...rest } = x, k = theKinds()[x.as || x.kind]; Store.setRun(of, !x.as && was?.kind === x.kind ? null : sized({ ...rest, ...(x.as && k && { kind: k.base }), ...(inBlocks(x.kind) && { reps: SAMPLE[x.kind].reps }), parts: k?.parts, pace: k?.pace }, plan), true); } route(true); return; }
-      if (day && part === "size") { if (by) resize(x, d, by); else if ((s.unit === "s") !== !!x.min) otherSize(x, d); }
-      else { const more = retell(x, guide, { by, unit: s.unit, paced: s.pace, piece: s.piece, way: s.way, effort: s.effort }); if (day) alter(x, d, more); else { const { parts, pace } = { ...x, ...more }, now = { parts, pace, ...(more.kind && { base: more.kind }) }; if (of === "new") Object.assign(draft, now); else Store.setKind(of, now); } }
-      route(true); refocus(s.way ? `[data-way=${s.way}]` : s.effort ? `[data-effort=${s.effort}]` : s.piece ? `[data-part=${part}]` : s.nudge ? `[data-nudge="${s.nudge}"]${s.pace ? "[data-pace]" : ":not([data-pace])"}` : `[data-unit=${s.unit}]`);
+      if (day && part === "size") { if ((s.unit === "s") !== !!x.min) otherSize(x, d); }
+      else keepTold(t, retell(x, guide, { unit: s.unit, piece: s.piece, way: s.way, effort: s.effort }));
+      route(true); refocus(s.way ? `[data-way=${s.way}]` : s.effort ? `[data-effort=${s.effort}]` : s.piece ? `[data-part=${part}]` : `[data-unit=${s.unit}]`);
     }
     else if (s.less || s.more || s.size) {
       const key = ["less", "more", "size"].find(k => s[k]), d = all(), x = d.days.find(x => x.day === s[key]);
@@ -1083,7 +1129,7 @@
   addEventListener("input", e => { if (e.target.id === "kind-name" && draft) draft.name = e.target.value; if (e.target.id === "kind-note") { if (draft) draft.note = e.target.value; grow(e.target); } });
   addEventListener("change", e => { if (e.target.id === "kind-name") { if (draft) draft.name = clean(e.target.value); else rename(e.target); } if (e.target.id === "kind-note") jot(e.target); });
   // Leaving the app in the middle of a note keeps it
-  document.addEventListener("visibilitychange", () => { const f = $("#kind-note"); if (document.hidden && f) jot(f); });
+  document.addEventListener("visibilitychange", () => { const f = $("#kind-note"); if (document.hidden && f) jot(f); if (document.hidden) keepTurned(); });
   addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "kind-name") { const f = e.target; e.preventDefault(); if (rename(f)) { f.blur(); if (revising) { revising = false; route(true); } } } });
   addEventListener("input", e => { if (e.target.id === "kg-now" && weighing) { weighing.kg = e.target.value; $(".warn").textContent = ""; } });
   addEventListener("change", e => { if (e.target.id === "kg-day" && weighing) { const day = e.target.value; if (day && day <= today()) weighing = weighAt(day); e.target.blur(); route(true); } });

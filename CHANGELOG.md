@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.46.0 · Numbers on a wheel (2027-01-02)
+
+What we're testing: whether a run is quicker to set up when its numbers turn.
+
+**What's new for you**
+- Every number in a run's sentence is now a wheel: how long, how far, how many times and the pace. Tap the number, then turn. The picture and the sentence follow while you do.
+
+Known gaps: none known.
+
 ## 0.45.1 · The next run's week (2027-01-02)
 
 What we're testing: whether the plan opens where you need it.
