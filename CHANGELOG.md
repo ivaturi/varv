@@ -5,7 +5,7 @@
 What we're testing: whether one list is quicker to read than two columns.
 
 **What's new for you**
-- The distances on the pace page run from top to bottom in one list, from 100 m to 42.2 km.
+- The distances on the pace page run from top to bottom in one list, from 100 m to 42.2 km, and meet their times in the middle.
 
 Known gaps: on small phones the list scrolls.
 
