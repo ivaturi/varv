@@ -26,12 +26,13 @@ const Ran = (() => {
     for (const x of t) { const a = at / sum * run.km; at += x[0]; const part = Math.min(b.to, at / sum * run.km) - Math.max(b.from, a); if (part > 0 && x[k] > 0) { v += x[k] * part; w += part; } }
     return w ? v / w : 0;
   }
-  // A scale with round numbers on it. few: the smallest range shown, so that a small wobble doesn't look like a cliff.
+  // A scale with round numbers on it. few: the smallest range shown, so that a small wobble doesn't look like a cliff. What it adds goes below, so that the highest bar and the highest point of a line beside it always stand equally high.
   function scale(values, y, h, { down, few, steps, most = 3 }) {
     let lo = Math.min(...values), hi = Math.max(...values); const more = Math.max(0, few - (hi - lo)); if (down) hi += more; else lo -= more;
-    const pad = (hi - lo) * .07, a = lo - pad, b = hi + pad, step = steps.find(s => Math.floor(b / s + 1e-9) - Math.ceil(a / s - 1e-9) < most) || steps.at(-1), marks = [];
-    for (let n = Math.ceil(a / step - 1e-9); n * step <= b + 1e-9; n++) marks.push(n * step);
-    return { marks, Y: v => { const f = Math.max(0, Math.min(1, (v - a) / (b - a))); return y + (down ? f : 1 - f) * h; } };
+    const pad = (hi - lo) * .07, a = lo - pad, b = hi + pad, step = steps.find(s => Math.floor(b / s + 1e-9) - Math.ceil(a / s - 1e-9) < most && s / (b - a) * h > 13) || steps.at(-1), marks = [];
+    // No number stands above the highest bar, where the words are
+    const A = down ? a + pad * .8 : a, B = down ? b : b - pad * .8; for (let n = Math.ceil(A / step - 1e-9); n * step <= B + 1e-9; n++) marks.push(n * step);
+    return { marks, peak: y + pad / (b - a) * h, Y: v => { const f = Math.max(0, Math.min(1, (v - a) / (b - a))); return y + (down ? f : 1 - f) * h; } };
   }
   // Where along the run each planned block falls, for the blocks that have a pace. A block counted in minutes takes its minutes, and one counted in km its km.
   // A walk before or after isn't on the watch, and in an easy or a long run the line goes on over the walks between, since the pace to hold stays the same.
@@ -108,23 +109,24 @@ const Ran = (() => {
     return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="${r1(H)}">${out}</linearGradient></defs>`;
   }
 
-  // The run page: pace in bars with its numbers on the left, heart rate as a line with its own on the right, and the hills under them. Both are colored by zone.
+  // The run page: pace in bars with its numbers on the left, heart rate as a line with its own on the right, and the hills under them. A last bit of a km is never higher than the fastest whole one. The bars are mirrored faintly below, and less where there are hills. Both are colored by zone.
   const paint = {
     run(c, W, i) {
-      const H = Math.max(120, Math.min(210, innerHeight - (c.hills ? 560 : 490))), on = c.bars[i], x0 = 38, x1 = W - (c.heart.length ? 40 : c.hills ? 44 : 0), X = k => x0 + k / c.km * (x1 - x0), top = 28, low = top + H + 8, whole = c.bars.filter(b => !b.bit);
-      const plan = c.against ? c.plan : [], P = scale([...whole.map(b => b.pace), ...plan.map(b => b.sec)], top, H, { down: true, few: 60, steps: [10, 15, 30, 60, 120, 240], most: 4 }), h = c.heart.length > 1 && scale(c.heart.map(p => p[1]), top, H, { few: 30, steps: [5, 10, 20, 50], most: 4 });
+      const more = c.hills ? 19 : 30, H = Math.max(120, Math.min(210, innerHeight - (c.hills ? 560 : 490))) - (innerHeight < 740 ? more : 0), on = c.bars[i], x0 = 38, x1 = W - (c.heart.length ? 40 : c.hills ? 44 : 0), X = k => x0 + k / c.km * (x1 - x0), top = 28, low = top + H + 8, hill = c.hills && c.hills.h, M = hill ? 28 : 34, whole = c.bars.filter(b => !b.bit);
+      const plan = c.against ? c.plan : [], P = scale([...whole.map(b => b.pace), ...plan.map(b => b.sec)], top, H, { down: true, few: 60, steps: [10, 15, 30, 60, 120, 240], most: 5 }), h = c.heart.length > 1 && scale(c.heart.map(p => p[1]), top, H, { few: 30, steps: [5, 10, 20, 50], most: 4 });
       // The numbers beside the heart rate are where its zones end, so that a color means something
       const ends = h && c.tops ? c.tops.filter(t => h.Y(t) > top + 1 && h.Y(t) < top + H - 1) : [], beats = h && (ends.length > 1 ? ends : h.marks);
-      const mid = on && X((on.from + on.to) / 2), beat = on && h && at(c.heart, (on.from + on.to) / 2)[1], hill = c.hills && c.hills.h, lo = hill && Math.min(...hill), hi = hill && Math.max(...hill), y2 = low + 58, Z = v => y2 - 4 - (v - lo) / Math.max(20, hi - lo) * 40, up = on && hill && hill[Math.round((on.from + on.to) / 2 / c.km * (hill.length - 1))], end = hill ? y2 : low;
+      const mid = on && X((on.from + on.to) / 2), beat = on && h && at(c.heart, (on.from + on.to) / 2)[1], lo = hill && Math.min(...hill), hi = hill && Math.max(...hill), y2 = low + (hill ? 77 : 58), Z = v => y2 - 4 - (v - lo) / Math.max(20, hi - lo) * 40, up = on && hill && hill[Math.round((on.from + on.to) / 2 / c.km * (hill.length - 1))], end = hill ? y2 : low + M - 4, tall = b => Math.max(P.peak, P.Y(b.pace)), hue = b => c.paces ? tint(Plan.zoneOfPace(b.pace, c.paces)) : SOFT, shown = (b, rest) => on ? b === on ? .8 : .18 : rest;
       // Beside your pace stands the planned one: for the km under your finger, for the hard part of a run in blocks, or for all of it
       const hard = plan.length && c.hard ? plan.filter(b => b.main) : [], over_ = hard.length ? hard : plan, sum = (l, f) => l.reduce((a, b) => a + f(b), 0), part = (b, q) => Math.max(0, Math.min(b.to, q.to) - Math.max(b.from, q.from));
       const own = on ? on.pace : hard.length ? sum(c.bars, b => sum(hard, q => part(b, q)) * b.pace) / sum(hard, q => q.to - q.from) : c.pace, aim = on ? plan.find(q => (on.from + on.to) / 2 >= q.from && (on.from + on.to) / 2 < q.to)?.sec : over_.length && sum(over_, q => (q.to - q.from) * q.sec) / sum(over_, q => q.to - q.from);
       return [end + 20, `<text x="0" y="12"><tspan class="strong">${c.say(own)}</tspan><tspan dx="5">${!on && hard.length ? "hard part" : "pace"}</tspan>${aim ? `<tspan dx="10" class="strong aim">${c.say(aim)}</tspan><tspan dx="5">planned</tspan>` : ""}</text>${h ? `<text x="${W}" y="12" text-anchor="end">heart<tspan dx="5" class="strong">${Math.round(on ? beat : c.beat)}</tspan></text>` : ""}
         ${P.marks.map(v => word(0, P.Y(v) + 4, c.say(v))).join("")}${h ? beats.map(v => word(W, h.Y(v) + 4, v, { to: "end" })).join("") : ""}
-        ${c.bars.map(b => bar(X(b.from), X(b.to), P.Y(b.pace), low, `fill:${c.paces ? tint(Plan.zoneOfPace(b.pace, c.paces)) : SOFT};opacity:${on ? b === on ? .8 : .18 : .36}`)).join("")}${plan.length ? `<path class="aimed" d="${plan.map(q => `M${r1(X(q.from) + 2)} ${r1(P.Y(q.sec))}H${r1(X(q.to) - 2)}`).join("")}"/>` : ""}
+        ${c.bars.map(b => bar(X(b.from), X(b.to), tall(b), low, `fill:${hue(b)};opacity:${shown(b, .36)}`)).join("")}${plan.length ? `<path class="aimed" d="${plan.map(q => `M${r1(X(q.from) + 2)} ${r1(P.Y(q.sec))}H${r1(X(q.to) - 2)}`).join("")}"/>` : ""}
+        <defs><linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="mirror" maskUnits="userSpaceOnUse" x="0" y="${low}" width="${W}" height="${M}"><rect x="0" y="${low}" width="${W}" height="${M}" fill="url(#fade)"/></mask></defs><g class="mirror" mask="url(#mirror)">${c.bars.map(b => { const w = X(b.to) - X(b.from), g = Math.min(1, w * .15); return `<rect x="${r1(X(b.from) + g)}" y="${r1(low + 3)}" width="${r1(w - 2 * g)}" height="${r1((low - tall(b)) * M / 160)}" style="fill:${hue(b)};opacity:${shown(b, .42)}"/>`; }).join("")}</g>
         ${hill ? `<path class="land" d="M${x0} ${y2}${hill.map((v, n) => `L${r1(X(n / (hill.length - 1) * c.km))} ${r1(Z(v))}`).join("")}L${r1(x1)} ${y2}Z"/>${word(W, y2 - 4, on ? `${Math.round(up)} m` : `↑ ${c.hills.up}`, { to: "end", ...(on && { color: INK, bold: true }) })}` : ""}
         ${h && c.tops ? zoned("beats", c.tops, h.Y, low) + line(c.heart, X, h.Y, x0, x1, "url(#beats)").replace('class="line"', 'class="line beats"') : h ? line(c.heart, X, h.Y, x0, x1, `color-mix(in srgb, ${INK} 72%, var(--paper))`) : ""}
-        ${on ? finger(mid, top - 6, end) + dot(mid, P.Y(on.pace)) + (h ? dot(mid, h.Y(beat)) : "") + (hill ? dot(mid, Z(up)) : "") : ""}${foot(c, X, end + 15, W, on && { ...on, name: [on.name, c.paces && Plan.PACES[Plan.zoneOfPace(on.pace, c.paces)], beat && c.tops && `zone ${Plan.zoneOfHeart(Math.round(beat), c.tops) + 1}`].filter(Boolean).join(", ") })}`];
+        ${on ? finger(mid, top - 6, end) + dot(mid, tall(on)) + (h ? dot(mid, h.Y(beat)) : "") + (hill ? dot(mid, Z(up)) : "") : ""}${foot(c, X, end + 15, W, on && { ...on, name: [on.name, c.paces && Plan.PACES[Plan.zoneOfPace(on.pace, c.paces)], beat && c.tops && `zone ${Plan.zoneOfHeart(Math.round(beat), c.tops) + 1}`].filter(Boolean).join(", ") })}`];
     },
     // Minutes in each of the five zones
     zones(c, W) {

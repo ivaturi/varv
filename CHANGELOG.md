@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.43.0 · The same height (2027-01-02)
+
+What we're testing: whether bars and a line are easier to compare when both use the whole height.
+
+**What's new for you**
+- Where a line lies over bars, its highest point now stands as high as the highest bar: in the year and the month in stats, in trends, and on a run.
+- In the year by month, a line above a bar means you ran slower that month than in your longest one.
+- A run's page has the faint reflection under its bars. Outdoors it's shorter, to leave room for the hills.
+
+Known gaps: none that we know of.
+
 ## 0.42.0 · A year like a run (2027-01-02)
 
 What we're testing: whether the year in stats reads as easily as a run does.
