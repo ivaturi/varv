@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.36.0 · Look back on a plan (2027-01-02)
+
+What we're testing: whether you open a plan again once it's done.
+
+**What's new for you**
+- When a plan is done, "look back" in my plans opens all of it: your race time next to your target, how many of its runs and km you ran, and every week with what you missed in gray.
+- It works for plans you put away too, without bringing them back. A plan that you put away halfway ends on that day.
+- On home, "Look how far you came" opens it.
+- My plans shows when a plan with a race starts, and not only when it ends.
+
+Known gaps: a week that came back because you missed its long run counts as the plan had it then, not as it was first written.
+
 ## 0.34.2 · The month stays (2027-01-02)
 
 What we're testing: whether you always know which month you're looking at.
