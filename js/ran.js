@@ -50,13 +50,29 @@ const Ran = (() => {
     return out;
   }
   // The run as a sun: once around the circle from the top, with longer rays where the heart worked harder. Without a heart rate the rays are all alike.
-  function sun(run) {
+  function sun(run, inside = "") {
     const N = 72, l = fine(run, 2, bars(run), "heart").map(p => p[1]), lo = Math.min(...l), hi = Math.max(...l), few = Math.max(12, hi - lo);
     const rays = Array.from({ length: N }, (_, i) => {
       const at = i / (N - 1) * (l.length - 1), k = Math.floor(at), v = l.length > 2 ? (l[k] + ((l[k + 1] ?? l[k]) - l[k]) * (at - k) - lo) / few : .5, a = i / N * 2 * Math.PI - Math.PI / 2, q = r => `${r1(160 + Math.cos(a) * r)} ${r1(160 + Math.sin(a) * r)}`;
       return `<path d="M${q(106)}L${q(115 + v * 36)}" style="opacity:${(.45 + .55 * v).toFixed(2)}"/>`;
     });
-    return `<svg viewBox="0 0 320 320" aria-hidden="true">${rays.join("")}</svg>`;
+    return `<svg viewBox="0 0 320 320" aria-hidden="true"><g>${rays.join("")}</g>${inside}</svg>`;
+  }
+  // How high the sun stood when a run ended, in degrees, by the date and the clock. The sky is that of 58 degrees north, and the clock is taken to follow the sun, an hour late in summer time. That's near enough for a drawing.
+  function height(run) {
+    if (!/^\d\d:\d\d/.test(run.at || "")) return null;
+    const rad = Math.PI / 180, d = Plan.at(run.day), y = d.getFullYear(), n = Math.round((d - new Date(y, 0, 1, 12)) / 864e5), late = (Math.max(new Date(y, 0, 1).getTimezoneOffset(), new Date(y, 6, 1).getTimezoneOffset()) - d.getTimezoneOffset()) / 60, [h, m] = run.at.split(":").map(Number);
+    const tilt = -23.44 * Math.cos((n + 10) / 365.25 * 2 * Math.PI) * rad, turn = (h + m / 60 + run.s / 3600 - 12 - late) * 15 * rad, north = 58 * rad;
+    return Math.asin(Math.sin(north) * Math.sin(tilt) + Math.cos(north) * Math.cos(tilt) * Math.cos(turn)) / rad;
+  }
+  // Behind a big moment: the run's rays, and in them the sky at the end of it. By day a full sun, near sunrise and sunset a sun that is only partly up, and at night a moon. A run without a time has the rays alone.
+  function sky(run) {
+    const up = height(run), R = 46, moon = `<path class="lit" d="M${160 + 14} ${160 - 44}A${R} ${R} 0 1 0 ${160 + 44} ${160 + 14}A36 36 0 0 1 ${160 + 14} ${160 - 44}Z"/>`;
+    if (up === null) return sun(run);
+    if (up < -3) return sun(run, moon);
+    // Part of a sun stands on a line, the horizon
+    const part = Math.min(1, Math.max(.25, (up + 3) / 9)), y = 184, mid = y + R - 2 * R * part, half = Math.sqrt(Math.max(0, R * R - (y - mid) ** 2));
+    return sun(run, part === 1 ? `<circle class="lit" cx="160" cy="160" r="${R}"/>` : `<path class="lit" d="M${r1(160 - half)} ${y}A${R} ${R} 0 ${part > .5 ? 1 : 0} 1 ${r1(160 + half)} ${y}Z"/><path class="rim" d="M107 ${y + 7}H213"/>`);
   }
   // The plan as a road that winds to its last run, far away: a dot for each run in the color of its kind, as far apart as they are large. list: { c, done } for each, i: today's. end and far: what stands at the end of it, next: the words beside the next one. high: the room there is for it.
   function road(list, i, { end, far, next, high = 230 }) {
@@ -249,5 +265,5 @@ const Ran = (() => {
   addEventListener("pointerdown", read); addEventListener("pointermove", read);
   document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && kept[box.dataset.ran]?.bars && !box.contains(e.relatedTarget)) beside(kept[box.dataset.ran]).forEach(rest); });
   addEventListener("resize", () => document.querySelectorAll("[data-ran]").forEach(rest));
-  return { sun, road, graph, moved, moves, zones, detailed, trends, planned, against, hasPlan };
+  return { sun, sky, height, road, graph, moved, moves, zones, detailed, trends, planned, against, hasPlan };
 })();
