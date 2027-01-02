@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.37.1 · A quieter home (2027-01-02)
+
+What we're testing: whether home feels calmer after a treadmill run.
+
+**What's new for you**
+- Home no longer asks about the treadmill. To put in the real distance, open the run and tap the pencil.
+
+Known gaps: none that we know of.
+
 ## 0.37.0 · Your notes on the run (2027-01-02)
 
 What we're testing: whether a run says more with your own words under its graph.
