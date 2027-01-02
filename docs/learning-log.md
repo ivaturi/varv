@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-02, a run against its plan.** Tried: a dotted line, a soft band, and bars that start at the plan. Learned: a thin dotted line is enough, and only when asked for, so the run stays the first thing you see. Next: see if it gets turned on, and left on.
 - **2027-01-02, done runs in the plan.** Tried: full color for a run you've done. Learned: a plan is about what's ahead, so what's done has to step back there. The color says what kind of run it is, so the next run keeps it in full. Next: see if the week is understood at a glance.
 - **2027-01-02, the plan on the timeline.** Tried: every planned run, two weeks and then a row a week, and only small marks. Learned: all three were too much. The next run and a way to the plan is enough. Next: see if the plan is opened from there.
 - **2027-01-02, the month.** Tried: fewer numbers and one graph, then all of today's content in a calmer look. Learned: the content was right and only the look was busy, so ask what may go before taking it out. A total that adds up reads better in steps than as a smooth line. Next: see if the line under the graphs is used to open runs.

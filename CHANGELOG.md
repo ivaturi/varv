@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.33.0 · A run against its plan (2027-01-02)
+
+What we're testing: whether seeing the plan over a run tells you more than the run alone.
+
+**What's new for you**
+- On a run that was in your plan, tap "plan" above the graph. The planned pace lies over your bars as a thin dotted line, and stands beside your own pace at the top.
+- A tempo run has a line for each block, and the top compares your hard part with the planned one.
+- It stays on or off for every run until you tap it again.
+
+Known gaps: a run that wasn't in the plan has nothing to compare with. A run that was cut short only shows the plan as far as you ran.
+
 ## 0.32.1 · The plan looks ahead (2027-01-02)
 
 What we're testing: whether the week reads as what's left to run.

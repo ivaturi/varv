@@ -44,7 +44,7 @@ const Guide = P => {
   // A planned run, block by block, for its picture: how long each takes at its pace, in minutes. lift is how high it stands: walking is low and hard is high.
   // The minutes are what the plan's paces add up to. A walk in the warm-up doesn't count towards the km, as on the watch.
   const blocks = (id, x) => {
-    const at = (name, min, sec, lift, color, more) => ({ name, min, lift, color, pace: G || !sec ? "" : pace(sec), kph: G || !sec ? "" : kph(sec), ...more }), EASY = "calm", MID = "long", HARD = "tough";
+    const at = (name, min, sec, lift, color, more) => ({ name, min, lift, color, sec: G ? 0 : sec, pace: G || !sec ? "" : pace(sec), kph: G || !sec ? "" : kph(sec), ...more }), EASY = "calm", MID = "long", HARD = "tough";
     const far = (from, to, sec, what, lift, color, more) => at(`km ${from + 1}${to > from + 1 ? " to " + (Number.isInteger(to) ? to : Math.ceil(to)) : ""}, ${what}`, (to - from) * sec / 60, sec, lift, color, { kph: "", ...more });
     if (id === "race") return [far(0, a, r1, "hold back", .55, EASY), far(a, b, r2, "settle", .75, MID, { main: 1 }), far(b, N, r3, "spend it", 1, HARD)];
     if (id === "test") return [at("jog 10 min", 10, E, .35, EASY), far(0, 2, X + 8, "hold back", .75, MID), far(2, 8, X, "hold it", .88, HARD, { main: 1 }), far(8, 10, X, "all in", 1, HARD, { pace: "" }), at("walk 5 min", 5, 0, .2, "", { walk: 1, kph: "5.5" })];

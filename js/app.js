@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.32.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.33.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -533,11 +533,14 @@
     return t ? `<p class="word">${t}</p>` : "";
   }
   const garminOf = run => /^garmin:\d+$/.test(run.garmin || run.id) ? "https://connect.garmin.com/modern/activity/" + (run.garmin || run.id).slice(7) : "", stravaOf = run => /^strava:\d+$/.test(run.id) ? "https://www.strava.com/activities/" + run.id.slice(7) : "";
+  // What a run was planned as. A plan that learns your paces had only the runs before it to go by, so it's asked as it was that day.
+  const AGAINST = "varv.against"; let against = localStorage.getItem(AGAINST) === "on";
+  const plannedAs = (x, d) => { const plan = Plan.tune(Store.plan(), Store.runs().filter(r => r.day < x.day), r => (d.ticks[r.id] || d.ticks[r.day])?.feel || 0); return { x, blocks: guideFor(x, plan).blocks(x.kind, x) }; };
   function ranScreen(d, run, x) {
-    const t = titled(run, d, x), key = d.key(run), got = d.ticks[key] || {}, graph = Ran.graph(run, { say: pace, grade: gradePace(d.plan) }), out = garminOf(run) || stravaOf(run), icon = (k, href, label, more = "") => `<a href="${esc(href)}" aria-label="${label}" title="${label}"${more}>${drawn(k)}</a>`;
+    const t = titled(run, d, x), key = d.key(run), got = d.ticks[key] || {}, graph = Ran.graph(run, { say: pace, grade: gradePace(d.plan), plan: x && plannedAs(x, d), against }), out = garminOf(run) || stravaOf(run), icon = (k, href, label, more = "") => `<a href="${esc(href)}" aria-label="${label}" title="${label}"${more}>${drawn(k)}</a>`;
     // It asks one thing at a time, and only about the last few days: which run it was, then how hard it felt
     const ask = x && !got.run && couldBe(d, x.day).length > 1 ? which(d, x.day) : lately(run.day) && !got.feel ? `<h3>how hard did it feel?</h3>${feels(key, got)}` : "";
-    app.innerHTML = `${back()}<h1 class="heading">${esc(t.name || t.far)}${t.kind ? ` <span>${t.kind}</span>` : ""}</h1><p class="sub">${[dated(run), t.name && t.far, clock(run.s), !graph && pace(run.s / run.km) + " /km", !graph && run.hr && "heart " + run.hr].filter(Boolean).join(", ")}</p>
+    app.innerHTML = `${back()}<h1 class="heading">${esc(t.name || t.far)}${t.kind ? ` <span>${t.kind}</span>` : ""}</h1><p class="sub">${[dated(run), t.name && t.far, clock(run.s), !graph && pace(run.s / run.km) + " /km", !graph && run.hr && "heart " + run.hr].filter(Boolean).join(", ")}</p>${graph && Ran.hasPlan() ? `<button class="against" data-against aria-pressed="${against}"><i></i>plan</button>` : ""}
       ${graph}${sentence(run, d, x)}${ask ? `<div class="${x ? tone(x) : "k-easy"}">${ask}</div>` : ""}
       <nav class="foot few" aria-label="this run"><div>${icon("pencil", "#yours-" + run.id, "your notes")}${Ran.moves(run).length ? icon("trends", "#graphs-" + run.id, "how you moved") : ""}${out ? icon("page", out, garminOf(run) ? "open on garmin" : "open on strava", ' target="_blank" rel="noopener"') : ""}</div></nav>`;
   }
@@ -798,7 +801,7 @@
     looking = ""; quietly();
   }
   // After disconnecting: nothing of the last runs stays in the open page either
-  const forget = () => { round++; looking = ""; from = "home"; spots = {}; range = rangeOf(); openWeek = ""; [yearBy, yearOf] = ["months", "distance"]; };
+  const forget = () => { round++; looking = ""; from = "home"; spots = {}; range = rangeOf(); openWeek = ""; against = false; [yearBy, yearOf] = ["months", "distance"]; };
   // Redraws without a word, but not a screen you may be typing or reading in.
   const quietly = () => { if (!$(".wheels.open") && !/^(tell|shoe-|tread-|ev-|kg-)/.test(document.activeElement?.id || "") && /^(home|plan|plans|timeline|stats|trends|shoes|(run|month|year)-.+)?$/.test(location.hash.slice(1))) route(true); };
 
@@ -849,6 +852,7 @@
     else if ("weigh" in s) { weighing = weighAt(today()); route(true); if (!weighing.kg) $("#kg-now").focus({ preventScroll: true }); }
     else if (s.kg) { const v = num($("#kg-now").value); if (!(v > 0)) return $("#kg-now").focus(); $("#kg-now").value = weighing.kg = (Math.round(v * 10 + Number(s.kg) * 10) / 10).toFixed(1); $(".warn").textContent = ""; }
     else if (s.unweigh) { Store.weigh(s.unweigh, null); weighing = null; route(true); }
+    else if ("against" in s) { against = !against; try { localStorage.setItem(AGAINST, against ? "on" : "off"); } catch (e) {} $("[data-against]").setAttribute("aria-pressed", against); Ran.against(against); }
     else if (s.by) { if (/distance|time/.test(s.by)) yearOf = s.by; else yearBy = s.by; try { localStorage.setItem(YEAR, `${yearBy} ${yearOf}`); } catch (e) {} route(true); $(`[data-by=${s.by}]`).focus({ preventScroll: true }); }
     else if (s.step) { wrap.i += Number(s.step); wrapped(wrap.key); app.querySelector(`[data-step="${s.step}"]:not(:disabled), .wrap-nav a`)?.focus({ preventScroll: true }); }
     else if (s.view) { kinds_ = s.view; guidePage(); $(`[data-view=${kinds_}]`).focus({ preventScroll: true }); }
