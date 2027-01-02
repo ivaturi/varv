@@ -1,6 +1,7 @@
 # Learning log
 
 - **2027-01-02, notes on a run.** Tried: notes and shoes behind the pencil only, since 0.24.0. Learned: they were missed, and an icon doesn't say that something is written there. What you wrote yourself belongs on the page, and only changing it is a tap away. Next: see if the notes get longer or shorter.
+- **2027-01-02, looking back on a plan.** Tried: the plan page for a finished plan too. Learned: it only reached eight weeks back, and a plan that was put away could only be brought back. Looking back needs a page of its own, with all weeks and nothing to change. Next: see if it gets opened after a race.
 - **2027-01-02, the month on the timeline.** Tried: the month's name only beside its latest run. Learned: a month with many runs fills the screen and its name is gone, so it now stays at the top. Next: see whether the year above it is still needed.
 - **2027-01-02, from the timeline to the week.** Tried: the next run on the timeline opened its own page. Learned: a planned run belongs in its week, so the tap goes there with the run open. Next: see whether home's run should do the same.
 - **2027-01-02, one list.** Tried: eight times in two columns. Learned: hard to read, since the eye has to find the right column first. One list with slightly lower rows still fits on one screen. Next: nothing, unless it feels long.
