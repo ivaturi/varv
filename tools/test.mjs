@@ -127,5 +127,7 @@ const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), ver
 assert.deepEqual([...new Set(text("index.html").match(/\?v=[\d.]+/g))], [`?v=${version}`]);
 assert.equal(text("CHANGELOG.md").match(/^## (\S+) · /m)[1], version);
 new Function(text("js/app.js")); // a slip in the screens would otherwise pass and leave the page empty
+// Pace zones come from the easy and the tempo pace, always from slow to fast, and not from a guess
+{ const z = Plan.paceZones({ paces: { easy: 400, tempo: 300 } }); assert.deepEqual(z, [350, 313, 272, 227]); assert.deepEqual([500, 350, 349, 300, 250, 200].map(s => Plan.zoneOfPace(s, z)), [0, 0, 1, 2, 3, 4]); assert.equal(Plan.PACES.length, 5); for (const p of [{ guess: true, paces: { easy: 400, tempo: 300 } }, { paces: { easy: 300, tempo: 300 } }, {}, undefined]) assert.equal(Plan.paceZones(p), null); assert.deepEqual([90, 110, 111, 171].map(b => Plan.zoneOfHeart(b, [110, 130, 150, 170])), [0, 0, 1, 4]); }
 for (const f of ["index.html", "js/plan.js", "js/guide.js", "js/store.js", "js/app.js", "js/chart.js", "js/hills.js", "js/wrapped.js", "js/quotes.js", "README.md", "CHANGELOG.md", "docs/vision.md", "docs/ideas.md", "docs/learning-log.md"]) assert.doesNotMatch(text(f), /göteborg|varvet|midnatt|activities\/\d|2:15|github_pat_\w/i, f + " says nothing personal");
 console.log("All good.");

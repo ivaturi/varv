@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.34.0 · Zones (2027-01-02)
+
+What we're testing: whether the colors show at a glance if an easy run was easy.
+
+**What's new for you**
+- On a run's page, each bar has the color of its pace zone, and the heart rate line the color of its heart rate zone, from green for easy to red for hard. The numbers beside the line are where your watch's zones end. Put a finger on a km to read its zones.
+- "All graphs", under the graph, opens one page with your minutes in each zone of heart rate and pace, your VO2 max, and how you moved.
+
+Known gaps: the watch makes no VO2 max on a treadmill, so those runs show the last one. The watch has no pace zones, so Varv makes them from your plan's easy and tempo paces. A run without the watch has no heart rate zones.
+
 ## 0.33.1 · More distances (2027-01-02)
 
 What we're testing: whether the short distances get used, for strides or on a treadmill.

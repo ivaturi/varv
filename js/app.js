@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.33.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.34.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -537,12 +537,12 @@
   const AGAINST = "varv.against"; let against = localStorage.getItem(AGAINST) === "on";
   const plannedAs = (x, d) => { const plan = Plan.tune(Store.plan(), Store.runs().filter(r => r.day < x.day), r => (d.ticks[r.id] || d.ticks[r.day])?.feel || 0); return { x, blocks: guideFor(x, plan).blocks(x.kind, x) }; };
   function ranScreen(d, run, x) {
-    const t = titled(run, d, x), key = d.key(run), got = d.ticks[key] || {}, graph = Ran.graph(run, { say: pace, grade: gradePace(d.plan), plan: x && plannedAs(x, d), against }), out = garminOf(run) || stravaOf(run), icon = (k, href, label, more = "") => `<a href="${esc(href)}" aria-label="${label}" title="${label}"${more}>${drawn(k)}</a>`;
+    const t = titled(run, d, x), key = d.key(run), got = d.ticks[key] || {}, graph = Ran.graph(run, { say: pace, paces: Plan.paceZones(d.plan), plan: x && plannedAs(x, d), against }), out = garminOf(run) || stravaOf(run), icon = (k, href, label, more = "") => `<a href="${esc(href)}" aria-label="${label}" title="${label}"${more}>${drawn(k)}</a>`;
     // It asks one thing at a time, and only about the last few days: which run it was, then how hard it felt
     const ask = x && !got.run && couldBe(d, x.day).length > 1 ? which(d, x.day) : lately(run.day) && !got.feel ? `<h3>how hard did it feel?</h3>${feels(key, got)}` : "";
     app.innerHTML = `${back()}<h1 class="heading">${esc(t.name || t.far)}${t.kind ? ` <span>${t.kind}</span>` : ""}</h1><p class="sub">${[dated(run), t.name && t.far, clock(run.s), !graph && pace(run.s / run.km) + " /km", !graph && run.hr && "heart " + run.hr].filter(Boolean).join(", ")}</p>${graph && Ran.hasPlan() ? `<button class="against" data-against aria-pressed="${against}"><i></i>plan</button>` : ""}
-      ${graph}${sentence(run, d, x)}${ask ? `<div class="${x ? tone(x) : "k-easy"}">${ask}</div>` : ""}
-      <nav class="foot few" aria-label="this run"><div>${icon("pencil", "#yours-" + run.id, "your notes")}${Ran.moves(run).length ? icon("trends", "#graphs-" + run.id, "how you moved") : ""}${out ? icon("page", out, garminOf(run) ? "open on garmin" : "open on strava", ' target="_blank" rel="noopener"') : ""}</div></nav>`;
+      ${graph}${Ran.detailed(run, Plan.paceZones(d.plan)) ? `<a class="more-graphs" href="#graphs-${esc(run.id)}">all graphs <i>›</i></a>` : ""}${sentence(run, d, x)}${ask ? `<div class="${x ? tone(x) : "k-easy"}">${ask}</div>` : ""}
+      <nav class="foot few" aria-label="this run"><div>${icon("pencil", "#yours-" + run.id, "your notes")}${out ? icon("page", out, garminOf(run) ? "open on garmin" : "open on strava", ' target="_blank" rel="noopener"') : ""}</div></nav>`;
   }
   // A page that belongs to a run, with the way back to it
   function ofRun(id, show) {
@@ -551,7 +551,7 @@
     const key = d.key(run), x = key === id ? undefined : planned(d, key);
     show(d, run, x, `<header class="top"><a href="#${x ? "run" : "log"}-${esc(key)}">‹ run</a></header>`, `${esc(titled(run, d, x).all)}, ${dated(run)}`, key);
   }
-  const movedScreen = id => ofRun(id, (d, run, x, top, about) => { const say = remarks(run, d.plan, kindOf(run, d, x)), t = say.steps || say.bounce || say.ground; app.innerHTML = `${top}<h1 class="heading">how you moved</h1><p class="sub">${about}</p>${Ran.moved(run)}${t ? `<p class="word">${t}</p>` : ""}`; });
+  const movedScreen = id => ofRun(id, (d, run, x, top, about) => { const own = remarks(run, d.plan, kindOf(run, d, x)), t = own.steps || own.bounce || own.ground; app.innerHTML = `${top}<h1 class="heading">all graphs</h1><p class="sub">${about}</p>${Ran.zones(run, { say: pace, paces: Plan.paceZones(d.plan), all: Store.runs(), when: dm, month: day => say(day, { month: "short" }) })}${Ran.moved(run)}${t ? `<p class="word">${t}</p>` : ""}`; });
   const coachScreen = id => ofRun(id, (d, run, x, top, about) => {
     const c = d.coach.runs[id], part = (t, text, open) => `<details name="coach"${open ? " open" : ""}><summary>${esc(t)}</summary><p>${esc(text)}</p></details>`;
     if (!c) return location.replace("#log-" + id);

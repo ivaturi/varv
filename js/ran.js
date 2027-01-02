@@ -62,21 +62,46 @@ const Ran = (() => {
   }
   const at = (l, x) => l.reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a);
 
-  // The run page: pace in bars with its numbers on the left, heart rate as a line with its own on the right, and the hills under them
+  // Each of the five zones has its own color, from easy to hard, for pace and for heart rate alike
+  const tint = i => Chart.shade(i / 4);
+  // Colors a line by the zone it is in: the color changes at the height where a zone ends
+  function zoned(id, tops, Y, H) {
+    const at = [H, ...tops.map(Y), 0]; let out = "";
+    for (let i = 4; i >= 0; i--) if (at[i] - at[i + 1] > .01) out += [at[i + 1], at[i]].map(y => `<stop offset="${(y / H).toFixed(4)}" style="stop-color:${tint(i)}"/>`).join("");
+    return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="${r1(H)}">${out}</linearGradient></defs>`;
+  }
+
+  // The run page: pace in bars with its numbers on the left, heart rate as a line with its own on the right, and the hills under them. Both are colored by zone.
   const paint = {
     run(c, W, i) {
       const H = Math.max(120, Math.min(210, innerHeight - (c.hills ? 560 : 490))), on = c.bars[i], x0 = 38, x1 = W - (c.heart.length ? 40 : c.hills ? 44 : 0), X = k => x0 + k / c.km * (x1 - x0), top = 28, low = top + H + 8, whole = c.bars.filter(b => !b.bit);
       const plan = c.against ? c.plan : [], P = scale([...whole.map(b => b.pace), ...plan.map(b => b.sec)], top, H, { down: true, few: 60, steps: [10, 15, 30, 60, 120, 240], most: 4 }), h = c.heart.length > 1 && scale(c.heart.map(p => p[1]), top, H, { few: 30, steps: [5, 10, 20, 50], most: 4 });
+      // The numbers beside the heart rate are where its zones end, so that a color means something
+      const ends = h && c.tops ? c.tops.filter(t => h.Y(t) > top + 1 && h.Y(t) < top + H - 1) : [], beats = h && (ends.length > 1 ? ends : h.marks);
       const mid = on && X((on.from + on.to) / 2), beat = on && h && at(c.heart, (on.from + on.to) / 2)[1], hill = c.hills && c.hills.h, lo = hill && Math.min(...hill), hi = hill && Math.max(...hill), y2 = low + 58, Z = v => y2 - 4 - (v - lo) / Math.max(20, hi - lo) * 40, up = on && hill && hill[Math.round((on.from + on.to) / 2 / c.km * (hill.length - 1))], end = hill ? y2 : low;
       // Beside your pace stands the planned one: for the km under your finger, for the hard part of a run in blocks, or for all of it
       const hard = plan.length && c.hard ? plan.filter(b => b.main) : [], over_ = hard.length ? hard : plan, sum = (l, f) => l.reduce((a, b) => a + f(b), 0), part = (b, q) => Math.max(0, Math.min(b.to, q.to) - Math.max(b.from, q.from));
       const own = on ? on.pace : hard.length ? sum(c.bars, b => sum(hard, q => part(b, q)) * b.pace) / sum(hard, q => q.to - q.from) : c.pace, aim = on ? plan.find(q => (on.from + on.to) / 2 >= q.from && (on.from + on.to) / 2 < q.to)?.sec : over_.length && sum(over_, q => (q.to - q.from) * q.sec) / sum(over_, q => q.to - q.from);
       return [end + 20, `<text x="0" y="12"><tspan class="strong">${c.say(own)}</tspan><tspan dx="5">${!on && hard.length ? "hard part" : "pace"}</tspan>${aim ? `<tspan dx="10" class="strong aim">${c.say(aim)}</tspan><tspan dx="5">planned</tspan>` : ""}</text>${h ? `<text x="${W}" y="12" text-anchor="end">heart<tspan dx="5" class="strong">${Math.round(on ? beat : c.beat)}</tspan></text>` : ""}
-        ${P.marks.map(v => word(0, P.Y(v) + 4, c.say(v))).join("")}${h ? h.marks.map(v => word(W, h.Y(v) + 4, v, { to: "end" })).join("") : ""}
-        ${c.bars.map(b => bar(X(b.from), X(b.to), P.Y(b.pace), low, `fill:${c.grade ? Chart.shade(c.grade(b.pace)) : SOFT};opacity:${on ? b === on ? 1 : .22 : .42}`)).join("")}${plan.length ? `<path class="aimed" d="${plan.map(q => `M${r1(X(q.from) + 2)} ${r1(P.Y(q.sec))}H${r1(X(q.to) - 2)}`).join("")}"/>` : ""}
+        ${P.marks.map(v => word(0, P.Y(v) + 4, c.say(v))).join("")}${h ? beats.map(v => word(W, h.Y(v) + 4, v, { to: "end" })).join("") : ""}
+        ${c.bars.map(b => bar(X(b.from), X(b.to), P.Y(b.pace), low, `fill:${c.paces ? tint(Plan.zoneOfPace(b.pace, c.paces)) : SOFT};opacity:${on ? b === on ? .8 : .18 : .36}`)).join("")}${plan.length ? `<path class="aimed" d="${plan.map(q => `M${r1(X(q.from) + 2)} ${r1(P.Y(q.sec))}H${r1(X(q.to) - 2)}`).join("")}"/>` : ""}
         ${hill ? `<path class="land" d="M${x0} ${y2}${hill.map((v, n) => `L${r1(X(n / (hill.length - 1) * c.km))} ${r1(Z(v))}`).join("")}L${r1(x1)} ${y2}Z"/>${word(W, y2 - 4, on ? `${Math.round(up)} m` : `↑ ${c.hills.up}`, { to: "end", ...(on && { color: INK, bold: true }) })}` : ""}
-        ${h ? line(c.heart, X, h.Y, x0, x1, `color-mix(in srgb, ${INK} 72%, var(--paper))`) : ""}
-        ${on ? finger(mid, top - 6, end) + dot(mid, P.Y(on.pace)) + (h ? dot(mid, h.Y(beat)) : "") + (hill ? dot(mid, Z(up)) : "") : ""}${foot(c, X, end + 15, W, on)}`];
+        ${h && c.tops ? zoned("beats", c.tops, h.Y, low) + line(c.heart, X, h.Y, x0, x1, "url(#beats)").replace('class="line"', 'class="line beats"') : h ? line(c.heart, X, h.Y, x0, x1, `color-mix(in srgb, ${INK} 72%, var(--paper))`) : ""}
+        ${on ? finger(mid, top - 6, end) + dot(mid, P.Y(on.pace)) + (h ? dot(mid, h.Y(beat)) : "") + (hill ? dot(mid, Z(up)) : "") : ""}${foot(c, X, end + 15, W, on && { ...on, name: [on.name, c.paces && Plan.PACES[Plan.zoneOfPace(on.pace, c.paces)], beat && c.tops && `zone ${Plan.zoneOfHeart(Math.round(beat), c.tops) + 1}`].filter(Boolean).join(", ") })}`];
+    },
+    // Minutes in each of the five zones
+    zones(c, W) {
+      const H = 64, w = W / 5, most = Math.max(...c.list), first = c.list.indexOf(most), low = 40 + H;
+      return [low + 38, `<text x="0" y="12" class="strong">${c.title}</text>` + c.list.map((s, i) => {
+        const x = i * w + w / 2, h = Math.max(2, s / most * H), big = i === first, m = Math.round(s / 60);
+        return `<rect x="${r1(i * w + 2)}" y="${r1(low - h)}" width="${r1(w - 4)}" height="${r1(h)}" rx="${Math.min(3, h / 2)}" style="fill:${tint(i)};opacity:${big ? .8 : .4}"/>${word(x, low - h - 7, big ? `${m} min` : m, { to: "middle", ...(big && { color: INK, bold: true }) })}${word(x, low + 17, c.names[i], { to: "middle", color: INK })}${word(x, low + 32, c.ends[i], { to: "middle" })}`;
+      }).join("")];
+    },
+    // VO2 max after each run that has one, up to this run
+    vo2(c, W) {
+      const H = 56, top = 27, x0 = 36, low = top + H, s = scale(c.list.map(r => r.vo2), top, H, { few: 2, steps: [1, 2, 5, 10] }), t = r => +Plan.at(r.day), a = t(c.list[0]), b = t(c.list.at(-1)), X = r => b > a ? x0 + 6 + (t(r) - a) / (b - a) * (W - x0 - 12) : W - 6, color = "var(--m-steps)", p = c.list.map(r => [X(r), s.Y(r.vo2)]);
+      return [low + 20, `<text x="0" y="12" class="strong" style="fill:${color}">vo2 max</text><text x="${W}" y="12" text-anchor="end"><tspan class="strong">${c.list.at(-1).vo2.toFixed(1)}</tspan>${c.old ? `<tspan dx="4">on ${c.old}</tspan>` : ""}</text>${s.marks.map(m => `<path class="rule" d="M${x0} ${r1(s.Y(m))}H${W}"/>` + word(0, s.Y(m) + 4, m)).join("")}
+        ${p.length > 1 ? `<path class="line" d="M${p.map(q => q.map(r1).join(" ")).join("L")}" style="stroke:${color}"/>` : ""}${p.map((q, i) => i === p.length - 1 ? dot(...q) : `<circle class="past" cx="${r1(q[0])}" cy="${r1(q[1])}" r="2.5" style="fill:${color}"/>`).join("")}${b > a ? word(x0, low + 15, c.from) : ""}${word(W, low + 15, c.to, { to: "end" })}`];
     },
     // How you moved: each measurement with a tone of its own. The bar is the average for the km, and the line is what happened within it.
     moved(c, W, i) {
@@ -139,15 +164,30 @@ const Ran = (() => {
   }
   const wide = () => { const a = document.getElementById("app"), s = getComputedStyle(a); return a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
   const svg = (c, W, i) => { const [h, inside] = paint[c.as](c, W, i); return `<svg width="${W}" height="${Math.round(h)}" viewBox="0 0 ${W} ${Math.round(h)}" aria-hidden="true">${inside}</svg>`; };
-  function put(c, label) { kept[c.as] = c; return `<div class="chart ran-graph" data-ran="${c.as}" role="img" aria-label="${esc(label)}">${svg(c, wide())}</div>`; }
+  function put(c, label) { const key = c.as + (c.key || ""); kept[key] = c; return `<div class="chart ran-graph${c.bars ? "" : " still"}" data-ran="${key}" role="img" aria-label="${esc(label)}">${svg(c, wide())}</div>`; }
 
-  // say(seconds): a pace in words. grade(seconds): how hard it is, from 0 to 1.
+  // say(seconds): a pace in words. paces: where the pace zones end.
   // plan: the blocks it was planned as, with the day's own sizes. They lie over the bars once you ask for them.
-  function graph(run, { say, grade, plan, against }) {
+  function graph(run, { say, paces, plan, against }) {
     const l = bars(run); if (!l.length || !(run.km > 0)) return "";
     const heart = l.length > 7 ? l.filter(b => b.heart).map(b => [(b.from + b.to) / 2, b.heart]) : fine(run, 2, l, "heart"), p = l.map(b => b.pace);
-    return put({ as: "run", plan: plan ? follow(plan.blocks, l, run.km, plan.x) : [], hard: !!plan && (!!plan.x.reps || plan.x.kind === "test"), against, bars: l, km: run.km, heart: heart.length > 1 ? heart : [], hills: !run.tread && run.hills?.h?.length > 1 ? run.hills : null, pace: run.s / run.km, beat: run.hr || heart.reduce((a, x) => a + x[1], 0) / (heart.length || 1), say, grade }, `pace from ${say(Math.max(...p))} to ${say(Math.min(...p))} per km${run.hr ? `, heart rate ${run.hr} on average` : ""}`);
+    return put({ as: "run", plan: plan ? follow(plan.blocks, l, run.km, plan.x) : [], hard: !!plan && (!!plan.x.reps || plan.x.kind === "test"), against, bars: l, km: run.km, heart: heart.length > 1 ? heart : [], hills: !run.tread && run.hills?.h?.length > 1 ? run.hills : null, pace: run.s / run.km, beat: run.hr || heart.reduce((a, x) => a + x[1], 0) / (heart.length || 1), say, paces, tops: run.zones?.top }, `pace from ${say(Math.max(...p))} to ${say(Math.min(...p))} per km${run.hr ? `, heart rate ${run.hr} on average` : ""}`);
   }
+  // Seconds in each pace zone, from the watch's finer data, or else km by km. The distance is the run's own.
+  function paced(run, paces) {
+    const t = (run.track || []).length > 2 ? run.track : bars(run).map(b => [(b.to - b.from) * 1000, (b.to - b.from) * b.pace]), sum = t.reduce((a, x) => a + x[0], 0), out = [0, 0, 0, 0, 0];
+    if (paces && sum > 0) for (const [m, s] of t) if (m > 0 && s > 0) out[Plan.zoneOfPace(s / (m / sum * run.km), paces)] += s;
+    return out.some(Boolean) ? out : null;
+  }
+  // Time in the zones of heart rate and of pace, and VO2 max. Nothing for what the run doesn't have.
+  // all: every run, for the VO2 max before this one. when(day): a date in words, and month(day) a month.
+  function zones(run, { say, paces, all, when, month }) {
+    const z = run.zones, p = paced(run, paces), told = l => l.map(s => Math.round(s / 60)).join(", "), v = all.filter(r => r.vo2 > 0 && (r.day < run.day || r.id === run.id)).sort((a, b) => a.day < b.day ? -1 : 1), last = v.at(-1);
+    return (z?.s.some(Boolean) ? put({ as: "zones", key: "heart", title: "heart rate", list: z.s, names: [1, 2, 3, 4, 5].map(n => "zone " + n), ends: [...z.top.map(t => "to " + t), "over " + z.top[3]] }, `minutes in heart rate zones 1 to 5: ${told(z.s)}`) : "")
+      + (p ? put({ as: "zones", key: "pace", title: "pace", list: p, names: Plan.PACES, ends: [...paces.map(s => say(s) + "+"), "faster"] }, `minutes at each pace, ${Plan.PACES.join(", ")}: ${told(p)}`) : "")
+      + (last ? put({ as: "vo2", list: v, old: last.id === run.id ? "" : when(last.day), from: month(v[0].day), to: month(last.day) }, `VO2 max ${last.vo2}`) : "");
+  }
+  const detailed = (run, paces) => !!(moves(run).length || run.zones || paced(run, paces));
   // Indoors the distance is only a guess until you say what the treadmill said, and so would the stride be
   function moves(run) {
     // Bars and line come from the same data, since the watch counts the steps of a lap a little differently than along the way
@@ -176,7 +216,7 @@ const Ran = (() => {
 
   // A finger reads the bar it is on. Only the drawing inside changes, never the box that the finger is on, or the phone would lose the touch.
   function read(e) {
-    const box = e.target.closest?.("[data-ran]"), c = box && kept[box.dataset.ran]; if (!c) return;
+    const box = e.target.closest?.("[data-ran]"), c = box && kept[box.dataset.ran]; if (!c?.bars) return;
     const W = wide(), x0 = c.as === "planned" ? 0 : c.as === "moved" ? 36 : 38, x1 = c.as === "run" ? W - (c.heart.length ? 40 : c.hills ? 44 : 0) : /^(moved|planned)$/.test(c.as) ? W : W - 38, k = (e.clientX - box.getBoundingClientRect().left - x0) / (x1 - x0) * c.km, n = c.bars.findIndex(b => k < b.to), i = n < 0 ? c.bars.length - 1 : n;
     if (box.dataset.on !== String(i)) for (const b of beside(c)) { b.dataset.on = i; b.innerHTML = svg(kept[b.dataset.ran], W, i); }
   }
@@ -186,7 +226,7 @@ const Ran = (() => {
   // Shows the plan over the run that is on the page, or takes it away
   const against = on => { const box = document.querySelector("[data-ran=run]"); if (box) { kept.run.against = on; rest(box); } }, hasPlan = () => !!kept.run?.plan.length;
   addEventListener("pointerdown", read); addEventListener("pointermove", read);
-  document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && !box.contains(e.relatedTarget)) beside(kept[box.dataset.ran]).forEach(rest); });
+  document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && kept[box.dataset.ran]?.bars && !box.contains(e.relatedTarget)) beside(kept[box.dataset.ran]).forEach(rest); });
   addEventListener("resize", () => document.querySelectorAll("[data-ran]").forEach(rest));
-  return { graph, moved, moves, trends, planned, against, hasPlan };
+  return { graph, moved, moves, zones, detailed, trends, planned, against, hasPlan };
 })();
