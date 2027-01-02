@@ -643,7 +643,7 @@
     box.setAttribute("aria-valuenow", Math.round(X(secs) / W * 100)); box.setAttribute("aria-valuetext", `${pace(secs)} per km, ${kph(secs)} kph`);
     // Up to a km every second counts, and over 100 m half of one. Two columns, read downwards: the short ones, then the long ones.
     const brief = k => secs * k < 60 ? `${Math.round(secs * k * 2) / 2} sec` : pace(secs * k);
-    $(".takes").innerHTML = [["100 m", .1], ["500 m", .5], ["1 km", 1], ["5 km", 5], ["10 km", 10], ["15 km", 15], ["half<i> marathon</i>", 21.0975], ["marathon", 42.195]].map(([t, k]) => `<p><span>${t}</span><b>${k > 1 ? hours(secs * k) : brief(k)}</b></p>`).join("");
+    $(".takes").innerHTML = [["100 m", .1], ["500 m", .5], ["1 km", 1], ["5 km", 5], ["10 km", 10], ["15 km", 15], ["21.1 km", 21.0975], ["42.2 km", 42.195]].map(([t, k]) => `<p><span>${t}</span><b>${k > 1 ? hours(secs * k) : brief(k)}</b></p>`).join("");
   }
   const toPace = s => { s = Math.round(s / 5) * 5; if (s !== secs) { secs = s; drawPace(); } };
   app.addEventListener("pointerdown", e => { const box = e.target.closest(".pace-line"); if (!box || !e.target.closest("svg, .pace-line")) return; const pick = e => toPace(paceOf(e.clientX - box.getBoundingClientRect().left)), stop = () => { box.onpointermove = null; }; pick(e); box.setPointerCapture?.(e.pointerId); box.onpointermove = pick; box.onpointerup = box.onpointercancel = stop; });
