@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.34.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.35.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -521,7 +521,7 @@
     return `<h3>what did the treadmill say?</h3>${run.fixed ? "" : `<p class="src" style="margin:.2rem 0 0">Indoors your watch only guesses the distance.</p>`}<form id="tread" data-id="${esc(run.id)}" data-s="${run.s}"><label><input id="tread-km" inputmode="decimal" autocomplete="off" value="${run.fixed ? +run.km.toFixed(2) : ""}" placeholder="–">km</label><span>or</span><label><input id="tread-kph" inputmode="decimal" autocomplete="off" value="${run.fixed ? kph(run.s / run.km) : ""}" placeholder="–">kph</label><button>save</button></form>`;
   }
   const kindOf = (run, d, x) => run.name ? "race" : x?.kind || (WORKOUT.test(d.ticks[d.key(run)]?.note ?? run.words ?? "") ? "tempo" : "easy");
-  // A run that was done: its name, one line about it, its graph and one sentence. What you can add, the other graphs and Garmin are a tap away, in the row at the foot.
+  // A run that was done: its name, one line about it, its graph, one sentence, your notes and the shoes. Changing those, the other graphs and Garmin are a tap away, in the row at the foot.
   const planned = (d, key) => d.days.find(y => y.day === key);
   const titled = (run, d, x) => { const name = run.name || (x && ["race", "test"].includes(x.kind) ? nameOf(x, d.plan) : ""), far = `${+run.km.toFixed(1)} km`, kind = name ? "" : x ? x.kind : Plan.kindOf(d.ticks[d.key(run)]?.note ?? run.words); return { name, far, kind, all: name || far + (kind ? " " + kind : "") }; };
   const dated = run => `${dm(run.day)} ${run.day.slice(0, 4)}`;
@@ -536,12 +536,17 @@
   // What a run was planned as. A plan that learns your paces had only the runs before it to go by, so it's asked as it was that day.
   const AGAINST = "varv.against"; let against = localStorage.getItem(AGAINST) === "on";
   const plannedAs = (x, d) => { const plan = Plan.tune(Store.plan(), Store.runs().filter(r => r.day < x.day), r => (d.ticks[r.id] || d.ticks[r.day])?.feel || 0); return { x, blocks: guideFor(x, plan).blocks(x.kind, x) }; };
+  // Your notes, whole, and the shoes. A tap opens the page where you change them.
+  function told(run, d, got) {
+    const note = (got.note ?? run.words ?? "").trim(), shoe = d.shoes[Plan.shoeOf(run, got, d.shoes)]?.name, row = (k, v) => v ? `<span>${k}</span><span>${esc(v)}</span>` : "";
+    return note || shoe ? `<a class="yours" href="#yours-${esc(run.id)}">${row("notes", note)}${row("shoes", shoe)}</a>` : "";
+  }
   function ranScreen(d, run, x) {
     const t = titled(run, d, x), key = d.key(run), got = d.ticks[key] || {}, graph = Ran.graph(run, { say: pace, paces: Plan.paceZones(d.plan), plan: x && plannedAs(x, d), against }), out = garminOf(run) || stravaOf(run), icon = (k, href, label, more = "") => `<a href="${esc(href)}" aria-label="${label}" title="${label}"${more}>${drawn(k)}</a>`;
     // It asks one thing at a time, and only about the last few days: which run it was, then how hard it felt
     const ask = x && !got.run && couldBe(d, x.day).length > 1 ? which(d, x.day) : lately(run.day) && !got.feel ? `<h3>how hard did it feel?</h3>${feels(key, got)}` : "";
     app.innerHTML = `${back()}<h1 class="heading">${esc(t.name || t.far)}${t.kind ? ` <span>${t.kind}</span>` : ""}</h1><p class="sub">${[dated(run), t.name && t.far, clock(run.s), !graph && pace(run.s / run.km) + " /km", !graph && run.hr && "heart " + run.hr].filter(Boolean).join(", ")}</p>${graph && Ran.hasPlan() ? `<button class="against" data-against aria-pressed="${against}"><i></i>plan</button>` : ""}
-      ${graph}${Ran.detailed(run, Plan.paceZones(d.plan)) ? `<a class="more-graphs" href="#graphs-${esc(run.id)}">all graphs <i>›</i></a>` : ""}${sentence(run, d, x)}${ask ? `<div class="${x ? tone(x) : "k-easy"}">${ask}</div>` : ""}
+      ${graph}${Ran.detailed(run, Plan.paceZones(d.plan)) ? `<a class="more-graphs" href="#graphs-${esc(run.id)}">all graphs <i>›</i></a>` : ""}${sentence(run, d, x)}${told(run, d, got)}${ask ? `<div class="${x ? tone(x) : "k-easy"}">${ask}</div>` : ""}
       <nav class="foot few" aria-label="this run"><div>${icon("pencil", "#yours-" + run.id, "your notes")}${out ? icon("page", out, garminOf(run) ? "open on garmin" : "open on strava", ' target="_blank" rel="noopener"') : ""}</div></nav>`;
   }
   // A page that belongs to a run, with the way back to it

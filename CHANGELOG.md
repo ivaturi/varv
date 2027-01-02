@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.0 · Your notes on the run (2027-01-02)
+
+What we're testing: whether a run says more with your own words under its graph.
+
+**What's new for you**
+- A run's page shows your notes and your shoes again, under the graph. Tap them to change either one.
+
+Known gaps: a long note makes the page scroll. A run without notes shows only the shoes.
+
 ## 0.34.0 · Zones (2027-01-02)
 
 What we're testing: whether the colors show at a glance if an easy run was easy.
