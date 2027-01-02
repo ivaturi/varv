@@ -1,5 +1,6 @@
 # Learning log
 
+- **2027-01-02, one list.** Tried: eight times in two columns. Learned: hard to read, since the eye has to find the right column first. One list with slightly lower rows still fits on one screen. Next: nothing, unless it feels long.
 - **2027-01-02, times for a pace.** Tried: eight distances in one list. Learned: two columns keep them on one screen, short ones on the left. 4:08 for 500 m and 2:54 for a half marathon looked alike, so hours need their h. Next: see which distances get looked up.
 - **2027-01-02, a run against its plan.** Tried: a dotted line, a soft band, and bars that start at the plan. Learned: a thin dotted line is enough, and only when asked for, so the run stays the first thing you see. Next: see if it gets turned on, and left on.
 - **2027-01-02, done runs in the plan.** Tried: full color for a run you've done. Learned: a plan is about what's ahead, so what's done has to step back there. The color says what kind of run it is, so the next run keeps it in full. Next: see if the week is understood at a glance.

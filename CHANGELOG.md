@@ -9,6 +9,14 @@ What we're testing: whether the colors show at a glance if an easy run was easy.
 - "All graphs", under the graph, opens one page with your minutes in each zone of heart rate and pace, your VO2 max, and how you moved.
 
 Known gaps: the watch makes no VO2 max on a treadmill, so those runs show the last one. The watch has no pace zones, so Varv makes them from your plan's easy and tempo paces. A run without the watch has no heart rate zones.
+## 0.33.2 · One list of distances (2027-01-02)
+
+What we're testing: whether one list is quicker to read than two columns.
+
+**What's new for you**
+- The distances on the pace page run from top to bottom in one list, from 100 m to 42.2 km, and meet their times in the middle.
+
+Known gaps: on small phones the list scrolls.
 
 ## 0.33.1 · More distances (2027-01-02)
 

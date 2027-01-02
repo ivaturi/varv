@@ -641,7 +641,7 @@
     own.forEach(([n, q, c], i) => { const lean = near(i) ? "end" : near(i - 1) ? "start" : "middle"; s += `<text class="own" x="${(X(q) + { end: 6, start: -6, middle: 0 }[lean]).toFixed(1)}" y="${y - 19}" text-anchor="${lean}" style="fill:color-mix(in srgb, var(--${c}) 65%, var(--ink))">${n}</text><path d="M${X(q).toFixed(1)} ${y - 13}v6" style="stroke:var(--${c});opacity:.6"/>`; });
     box.innerHTML = `<div class="both-ways"><p><b>${pace(secs)}</b><span>per km</span></p><p><b>${kph(secs)}</b><span>kph on a treadmill</span></p></div><svg width="${W}" height="${y + 44 - 84}" viewBox="0 84 ${W} ${y + 44 - 84}" aria-hidden="true">${s}<rect x="0" y="${y}" width="${W}" height="6" rx="3" fill="url(#effort)" opacity=".5"/><circle cx="${X(secs).toFixed(1)}" cy="${y + 3}" r="11"/></svg>`;
     box.setAttribute("aria-valuenow", Math.round(X(secs) / W * 100)); box.setAttribute("aria-valuetext", `${pace(secs)} per km, ${kph(secs)} kph`);
-    // Up to a km every second counts, and over 100 m half of one. Two columns, read downwards: the short ones, then the long ones.
+    // Up to a km every second counts, and over 100 m half of one.
     const brief = k => secs * k < 60 ? `${Math.round(secs * k * 2) / 2} sec` : pace(secs * k);
     $(".takes").innerHTML = [["100 m", .1], ["500 m", .5], ["1 km", 1], ["5 km", 5], ["10 km", 10], ["15 km", 15], ["21.1 km", 21.0975], ["42.2 km", 42.195]].map(([t, k]) => `<p><span>${t}</span><b>${k > 1 ? hours(secs * k) : brief(k)}</b></p>`).join("");
   }
