@@ -677,7 +677,7 @@
     const got = d.done[day];
     if (got?.run) return ranScreen(d, got.run, x);
     const guide = guideFor(x, d.plan), past = day < d.now, more = (t, c) => `<a class="${c}" href="#why-${day}">${t} <span>›</span></a>`;
-    app.innerHTML = `${back()}<h1 class="heading">${titleOf(x, d.plan)}</h1><p class="sub">${day === d.now ? "today" : day === plus(d.now, 1) ? "tomorrow" : `${wd(day)} ${dm(day)}`}${got ? ", done" : ""}</p>
+    app.innerHTML = `${back()}<h1 class="heading">${titleOf(x, d.plan)}</h1><p class="sub">${day === d.now ? "today" : day === plus(d.now, 1) ? "tomorrow" : `${wd(day)} ${dm(day)}`}${got ? ", done" : day >= d.now && guide.partsOf(x.kind, x) ? ", only this run" : ""}</p>
       ${got ? "" : ahead(x, d.plan, guide, day <= d.now, day >= d.now && { day, back: x.own && mended(x) ? "undo my change" : "" }) + (noteOn(x) ? `<h3 class="note-on">your note</h3><p class="noted">${noteOn(x)}</p>` : "") + more(guide.kinds[x.kind].quick(x).cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " "), "cue")}
       <div class="${tone(x)}">${day <= d.now ? which(d, day) : ""}</div>
       ${got ? yours(d, day, null, tone(x)) : ""}
@@ -863,10 +863,10 @@
   function kindScreen(id, whole) {
     const plan = thePlan(), fresh_ = id === "new", K = fresh_ ? draft ||= { name: "", ...FIRST } : theKinds()[id];
     if (!K || !plan) return location.replace("#guide");
-    const x = sample(id), guide = guideFor(x, plan), k = guide.kinds[x.kind], q = k.quick(), fixed = ["race", "test"].includes(id), yoursIs = `yours, ${EFFORT[K.base]} effort`;
+    const x = sample(id), guide = guideFor(x, plan), k = guide.kinds[x.kind], q = k.quick(), fixed = ["race", "test"].includes(id), yoursIs = `yours, ${EFFORT[K.base]} effort`, reach_ = `every coming ${K.mine || ["easy", "long", "tempo"].includes(id) ? K.name + " run" : "run of this kind"}`; // what a change here applies to
     if (whole === true) { app.innerHTML = `<header class="top"><a href="#kind-${id}">‹ ${K.name}</a></header><h1 class="heading">${K.name}</h1><p class="sub">${K.mine ? yoursIs : k.line}</p>${deep(x.kind, x.parts ? { parts: x.parts } : null, guide)}`; return; }
     const head = fresh_ ? `${nameField(K.name)}`
-      : `<div class="named-event">${revising && !fixed ? nameField(K.name) : `<h1 class="heading">${K.name}</h1>`}<button class="pencil" data-revise aria-label="${fixed ? "delete" : "rename or delete"}" aria-pressed="${revising}">${drawn("pencil")}</button></div>${revising ? `<p class="manage"><button data-delete-kind="${id}">${K.gone ? "" : "delete"}</button></p>` : `<p class="sub">${K.mine ? yoursIs : `${k.line}${k.not ? ", not in the plan" : ""}`}</p>`}`;
+      : `<div class="named-event">${revising && !fixed ? nameField(K.name) : `<h1 class="heading">${K.name}</h1>`}<button class="pencil" data-revise aria-label="${fixed ? "delete" : "rename or delete"}" aria-pressed="${revising}">${drawn("pencil")}</button></div>${revising ? `<p class="manage"><button data-delete-kind="${id}">${K.gone ? "" : "delete"}</button></p>` : `<p class="sub">${fixed ? k.line : reach_}</p>`}`
     app.innerHTML = `<header class="top"><a href="#guide">‹ runs</a></header>${head}<p class="warn" role="status"></p>${ahead(x, plan, guide, false, { kind: id, back: !K.mine && !fresh_ && (K.parts || K.pace) ? "back to varv's own" : "" })}${noteField(id, K.note)}${fresh_ ? `<div class="${tone(x)}"><button class="do" data-keep-kind><span>keep it</span></button></div>` : `<a class="cue" href="#how-${id}">${q.cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " ")} <span>›</span></a>`}`;
   }
   // Saves a name as soon as you leave its field. An empty one, or one that another kind has, changes nothing.

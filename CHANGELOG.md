@@ -6,6 +6,7 @@ What we're testing: whether a change to a kind of run reaches everywhere you exp
 
 **What's new for you**
 - When you change a kind of run, every coming run of that kind in your plan changes with it. Before, only the days you picked afterwards did.
+- The line under the title says what you're changing: "only this run" on a day, or "every coming easy run" in runs.
 - A day whose sentence you changed yourself stays as you set it, and finished runs stay as they were.
 
 Known gaps: a tempo of your own goes before the plan's growing number of blocks.
