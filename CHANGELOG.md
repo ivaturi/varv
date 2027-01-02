@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.33.3 · From the timeline to the week (2027-01-02)
+
+What we're testing: whether seeing the next run in its week beats seeing it alone.
+
+**What's new for you**
+- Tap the next planned run in the timeline, and the plan opens on its week with that run showing. The way back goes to the timeline.
+- In stats, a week across two months reads "29 nov to 5 dec", so it fits on the narrowest phones.
+
+Known gaps: the run's own page is one tap further, on its name under the week.
+
 ## 0.33.2 · One list of distances (2027-01-02)
 
 What we're testing: whether one list is quicker to read than two columns.
