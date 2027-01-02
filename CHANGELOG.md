@@ -1,15 +1,17 @@
 # Changelog
 
-## 0.44.0 · Pyramids (2027-01-02)
+## 0.44.0 · One sentence (2027-01-02)
 
-What we're testing: whether the sentence can hold any run you want to do.
+What we're testing: whether one sentence is all it takes to make a run of your own.
 
 **What's new for you**
-- The hard blocks of a run can differ in length: "Then run hard for 1, 2, 3, 2 and 1 min." Tap the times or the length of the blocks, then "different lengths". It starts as a pyramid.
-- Tap a block to change it, add one after it or remove it. "All the same" goes back to blocks of one length.
-- It works for every run with hard blocks, yours and Varv's, in runs and for one run in the plan.
+- Every run you make starts as the same sentence: "Warm up with a walk for 5 min, then 4 times: run at medium effort for 3 min, walk for 90 sec. Then cool down for 5 min." Tap any blank to change it.
+- The effort is low, medium or high. Each has its own pace, which you can change too. Between the rounds you walk or jog.
+- There are no shapes to pick from first any more. With "once" instead of 4 times, it's a run at one effort.
+- The rounds can differ in length, like a pyramid: tap how long they are, then "different lengths". From there you can add one or remove one.
+- Varv's tempo and intervals read the same way, but keep their own effort.
 
-Known gaps: strides are still all the same length, and so are the breaks between blocks.
+Known gaps: easy, long and strides keep their own sentences, since how far you run is up to the plan. The breaks between the rounds all have the same length.
 
 ## 0.43.0 · The same height (2027-01-02)
 

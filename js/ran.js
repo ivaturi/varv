@@ -217,7 +217,7 @@ const Ran = (() => {
   function graph(run, { say, paces, plan, against }) {
     const l = bars(run); if (!l.length || !(run.km > 0)) return "";
     const heart = l.length > 7 ? l.filter(b => b.heart).map(b => [(b.from + b.to) / 2, b.heart]) : fine(run, 2, l, "heart"), p = l.map(b => b.pace);
-    return put({ as: "run", plan: plan ? follow(plan.blocks, l, run.km, plan.x) : [], hard: !!plan && (!!plan.x.reps || !!plan.x.parts?.n || plan.x.kind === "test"), against, bars: l, km: run.km, heart: heart.length > 1 ? heart : [], hills: !run.tread && run.hills?.h?.length > 1 ? run.hills : null, pace: run.s / run.km, beat: run.hr || heart.reduce((a, x) => a + x[1], 0) / (heart.length || 1), say, paces, tops: run.zones?.top }, `pace from ${say(Math.max(...p))} to ${say(Math.min(...p))} per km${run.hr ? `, heart rate ${run.hr} on average` : ""}`);
+    return put({ as: "run", plan: plan ? follow(plan.blocks, l, run.km, plan.x) : [], hard: !!plan && plan.x.kind !== "easy" && (!!plan.x.reps || !!plan.x.parts?.n || plan.x.kind === "test"), against, bars: l, km: run.km, heart: heart.length > 1 ? heart : [], hills: !run.tread && run.hills?.h?.length > 1 ? run.hills : null, pace: run.s / run.km, beat: run.hr || heart.reduce((a, x) => a + x[1], 0) / (heart.length || 1), say, paces, tops: run.zones?.top }, `pace from ${say(Math.max(...p))} to ${say(Math.min(...p))} per km${run.hr ? `, heart rate ${run.hr} on average` : ""}`);
   }
   // Seconds in each pace zone, from the watch's finer data, or else km by km. The distance is the run's own.
   function paced(run, paces) {

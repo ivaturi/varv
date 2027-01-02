@@ -38,9 +38,10 @@
   // What you said a finished run was, as a planned run would say it. was: what the plan had.
   const saidToBe = id => { const k = theKinds()[id]; return k && { kind: k.base, ...(k.mine && { as: k.id }), ...(k.pace && { pace: k.pace }) }; };
   const retold = (x, id) => { const k = saidToBe(id), { day, week, km, min, after } = x; return !k || x.kind === "race" || k.kind === x.kind && k.as === x.as ? x : { day, week, km, ...(min && { min }), ...(after && { after }), ...k, was: x }; };
+  const EFFORT = { easy: "low", tempo: "medium", intervals: "high" }; // how hard the rounds of a run are, by what it works like
   const sets = x => `${x.reps[0]} × ${x.reps[1]} ${x.unit || "min"}`; // the blocks of a run: 4 × 3 min, or 5 × 800 m
   const nameOf = (x, plan) => x.kind === "race" ? plan.race.name : x.kind === "test" ? "10 km test" : x.reps ? `${sets(x)} ${label(x)}` : `${label(x)} ${x.min ? x.min + " min" : x.km + " km"}`;
-  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.parts?.each ? `${Plan.row(x.parts.each)} hard.` : x.reps ? x.parts ? `${x.reps[0]} times ${x.reps[1]} ${x.unit} hard.` : `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.parts?.on ? `Jog ${Plan.amount(x.parts.on)}, walk ${Plan.amount(x.parts.off)}, and repeat.` : x.min && !(x.walk || x.week <= plan.walkWeeks && x.kind === "easy") ? "However far you get is fine." : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
+  const line = (x, plan) => x.kind === "race" ? "Hold back for 5 km." : x.kind === "test" ? "As hard as you can hold evenly." : x.parts?.n ? `${x.parts.each ? Plan.row(x.parts.each) : `${x.reps[0]} times ${x.reps[1]} ${x.unit}`} at ${EFFORT[x.kind]} effort.` : x.reps ? `${x.reps[0]} times ${x.reps[1]} minutes hard.` : x.parts?.on ? `Jog ${Plan.amount(x.parts.on)}, walk ${Plan.amount(x.parts.off)}, and repeat.` : x.min && !(x.walk || x.week <= plan.walkWeeks && x.kind === "easy") ? "However far you get is fine." : x.walk ? `Jog ${x.walk[0]} min, walk ${x.walk[1]}, and repeat.` : x.week <= plan.walkWeeks && x.kind === "easy" ? plan.guess ? "Jog 5 min, walk 1, and repeat." : "Jog 5, walk 1. Slow enough to talk." : plan.guess ? "Walk whenever you want to. It still counts." : "Slow enough to talk.";
   const noteOn = x => esc(theKinds()[x.as || x.kind]?.note || "").replace(/\n/g, "<br>"), grow = f => { f.style.height = "auto"; f.style.height = f.scrollHeight + 1 + "px"; };
   // What the coach said to do on this run, after the one before
   const tip = (d, x) => esc(Object.values(d.coach.runs).filter(n => n.for === x.day && n.day < x.day).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.cue || "");
@@ -180,7 +181,7 @@
   // A run as it is kept. What its km are follows from its minutes, or from its parts when it has a number of blocks.
   function sized(x, plan) {
     const { kind, km, min, reps, pace, walk, as } = x, parts = x.parts || (walk ? Guide(plan).partsOf(kind, x) : null), more = { ...(parts && { parts }), ...(pace && { pace }), ...(as && { as }) };
-    if (parts?.n) return { kind, km: Math.round(guideFor(x, plan).blocks(kind, x).reduce((a, b) => a + b.far, 0) * 10) / 10, ...more };
+    if (parts?.n) return { kind, km: Math.round(guideFor(x, plan).blocks(kind, x).filter((b, i, l) => !(b.walk && (!i || i === l.length - 1))).reduce((a, b) => a + b.far, 0) * 10) / 10, ...more };
     return { kind, ...(reps ? { reps } : min ? { min, km: Math.round(min * 60 / (pace || aim({ kind }, plan)) * 10) / 10 } : { km }), ...more };
   }
   const alter = (x, d, more) => Store.setRun(x.day, sized({ ...x, ...more }, d.plan), true);
@@ -681,7 +682,7 @@
   }
   const titleOf = (x, plan) => x.kind === "race" ? `${esc(plan.race.name)}<span> ${plan.race.km} km</span>` : x.kind === "test" ? "10 km<span> test</span>" : `${x.reps ? sets(x) : x.min ? x.min + " min" : x.km + " km"}<span> ${label(x)}</span>`;
   // Whether a run's own parts or pace are other than its kind has them
-  const mended = x => { const k = theKinds()[x.as || x.kind] || {}; return JSON.stringify([x.parts, x.pace]) !== JSON.stringify([k.parts, k.pace]); };
+  const mended = x => { const k = theKinds()[x.as || x.kind] || {}; return !!x.as && x.kind !== k.base || JSON.stringify([x.parts, x.pace]) !== JSON.stringify([k.parts, k.pace]); };
   // The run as a picture, and its steps in three or four lines. What repeats stands out.
   // own: whose intervals a tap changes, { day } for one run or { kind } in the guide, and what the way back is called, if there is one.
   function ahead(x, plan, guide, due, own) {
@@ -697,21 +698,24 @@
   const nth = () => /^each\d/.test(part) ? Number(part.slice(4)) : -1; // which of the blocks, when they differ
   function said(x, guide, own) {
     const p = guide.partsOf(x.kind, x), fast = x.kind === "strides", G = guide.guess && !x.pace, sz = x.min ? x.min + " min" : x.km + " km", whole = own?.kind; // the guide doesn't say how long a run is
-    const w = (k, t) => own ? `<button data-part="${k}" aria-pressed="${part === k}">${t}</button>` : `<b>${t}</b>`, len = k => w(k, Plan.amount(p[k])), at_ = G ? "" : ` at ${w("pace", pace(guide.paceOf(x.kind, "on", p)))}`;
+    const w = (k, t) => own ? `<button data-part="${k}" aria-pressed="${part === k}">${t}</button>` : `<b>${t}</b>`, len = k => w(k, Plan.amount(p[k])), way = k => w(k + "-way", p[k].walk ? "walk" : "jog"), set = own?.kind === "new" || x.as, // only your own kinds have an effort to choose
+       at_ = G ? "" : ` at ${w("pace", pace(guide.paceOf(x.kind, "on", p)))}`;
     const text = fast ? `Run easy first. Then ${w("n", p.n)} times ${len("on")} fast, with ${len("off")} of walking between.`
-      : p.n ? `Jog ${len("warm")}. Then ${p.each ? `run hard for ${Plan.row(p.each, (t, i) => w("each" + i, t))}${at_}` : `${w("n", p.n)} times ${len("on")}${G ? " hard" : at_}`}, with ${len("off")} easy between. Jog ${len("cool")} home.`
+      : p.n ? `Warm up with a ${way("warm")} for ${len("warm")}, then ${p.each ? "" : `${w("n", p.n > 1 ? p.n + " times" : "once")}: `}run at ${w("pace", EFFORT[x.kind])} effort for ${p.each ? `${Plan.row(p.each, (t, i) => w("each" + i, t))}, with a ${way("off")} for ${len("off")} after each` : `${len("on")}${p.n > 1 ? `, ${way("off")} for ${len("off")}` : ""}`}. Then cool down for ${len("cool")}.`
       : `Walk ${len("warm")}. ${p.on && p.first ? `Jog the first ${len("first")} slowly. ` : ""}Then jog ${p.on ? `${len("on")}${at_} and walk ${len("off")}, ${whole ? "again and again" : `until ${w("size", sz)}`}` : `${whole ? "" : w("size", sz)}${at_}, ${w("on", "without walks")}`}. Walk ${len("cool")} home.`;
-    const to = own ? own.day ? ` data-of="${own.day}"` : ` data-of="${own.kind}"` : "", chosen = own && (part === "size" ? !whole : part === "pace" ? !G : part === "n" ? p.n : part === "on" || p[part] || p.each?.[nth()]);
-    return `<div class="in-words ${tone(x)}"${to}><p>${text.replace(/(<button[^>]*>[^<]*<\/button>)([,.])/g, '<span class="with-comma">$1$2</span>')}</p>${chosen ? turning(x, guide, p) : ""}${own?.back ? `<button class="quiet" data-own-back>${own.back}</button>` : ""}</div>`;
+    const to = own ? own.day ? ` data-of="${own.day}"` : ` data-of="${own.kind}"` : "", chosen = own && (part === "size" ? !whole : part === "pace" ? !G || p.n && set : part.endsWith("-way") ? p.n : part === "n" ? p.n : part === "on" || p[part] || p.each?.[nth()]);
+    return `<div class="in-words ${tone(x)}"${to}><p>${text.replace(/(<button[^>]*>[^<]*<\/button>)([,.])/g, '<span class="with-comma">$1$2</span>')}</p>${chosen ? turning(x, guide, p, set) : ""}${own?.back ? `<button class="quiet" data-own-back>${own.back}</button>` : ""}</div>`;
   }
   const byTime = (on, none) => `<span class="by-what">${[...(none ? [["none", "no walks"]] : []), ["s", "time"], ["m", "distance"]].map(([k, t]) => `<button data-unit="${k}" aria-pressed="${k === on}">${t}</button>`).join("")}</span>`;
   const turner = (label, v, more) => `<div class="this turn">${label}${v ? `<span class="amount"><button data-nudge="-1"${more} aria-label="less">−</button><b>${v}</b><button data-nudge="1"${more} aria-label="more">+</button></span>` : ""}</div>`;
-  function turning(x, guide, p) {
+  function turning(x, guide, p, set) {
     const paceRow = s => turner("<span>pace</span>", pace(s), ` data-pace="1"`);
     const i = nth(), piece = (k, t) => `<button data-piece="${k}">${t}</button>`, differ = p.n && x.kind !== "strides" ? `<div class="pieces">${piece("differ", "different lengths")}</div>` : "";
     if (i >= 0) return turner(byTime(p.each[i].m >= 0 ? "m" : "s"), Plan.amount(p.each[i]), "") + `<div class="pieces">${p.each.length < 15 ? piece("add", "add one") : ""}${p.each.length > 2 ? piece("remove", "remove") : ""}${piece("same", "all the same")}</div>`;
     if (part === "n") return turner("<span>times</span>", p.n, "") + differ;
-    if (part === "pace") return paceRow(guide.paceOf(x.kind, "on", p));
+    const among = (k, l, on) => `<div class="this turn"><span class="by-what">${l.map(([v, t]) => `<button data-${k}="${v}" aria-pressed="${v === on}">${t}</button>`).join("")}</span></div>`;
+    if (part === "pace") return (p.n && set ? among("effort", Object.entries(EFFORT), x.kind) : "") + (guide.guess ? "" : paceRow(guide.paceOf(x.kind, "on", p)));
+    if (part.endsWith("-way")) return among("way", [["walk", "walk"], ["jog", "jog"]], p[part.slice(0, -4)].walk ? "walk" : "jog");
     if (part === "size") return turner(byTime(x.min ? "s" : "m"), x.min ? x.min + " min" : x.km + " km", "");
     const a = p[part], s = a && (PACED[part] && p.n || part === "first") && !guide.guess ? guide.paceOf(x.kind, part, p) : 0;
     return turner(byTime(!a ? "none" : a.m >= 0 ? "m" : "s", part === "on" && !p.n), a && Plan.amount(a), "") + (s ? paceRow(s) : "") + (part === "on" ? differ : "");
@@ -728,8 +732,11 @@
     const v = m * sec / 1000, r = v < 120 ? 15 : v < 600 ? 30 : 60; return { s: m ? Math.max(r, Math.round(v / r) * r) : 0, ...rest };
   }
   // One tap under the sentence, as what changes in the run
-  function retell(x, guide, { by, unit, paced, piece }) {
+  function retell(x, guide, { by, unit, paced, piece, way, effort }) {
     const p = guide.partsOf(x.kind, x), put = a => ({ parts: { ...p, [part]: a } }), sec = k => guide.paceOf(x.kind, k, p), slower = s => step(s, -by, 5, 180, 900);
+    if (effort) return { kind: effort, pace: undefined, parts: p };
+    // You cool down the way you warm up
+    if (way) { const go = k => { const { walk, pace, ...a } = p[k]; return way === "walk" ? { ...a, walk: true } : a; }, k = part.slice(0, -4); return { parts: { ...p, [k]: go(k), ...(k === "warm" && { cool: go("cool") }) } }; }
     if (part === "pace") return { pace: slower(sec("on")) };
     // Blocks that differ start as a pyramid. A new one is like the one you're on, and comes after it.
     const i = nth(), each = l => ({ parts: { ...p, each: l, n: l.length, on: l[0] } });
@@ -747,7 +754,7 @@
   // In a few words, for under the week
   function madeOf(x, guide) {
     const p = guide.partsOf(x.kind, x), a = Plan.amount;
-    return p.each ? `${Plan.row(p.each)} hard` : p.n ? `${a(p.on)} hard, ${a(p.off)} easy` : p.on ? `jog ${a(p.on)}, walk ${a(p.off)}` : "without walks";
+    return p.n ? `${p.each ? Plan.row(p.each) : a(p.on)} at ${EFFORT[x.kind]} effort${p.each || p.n < 2 ? "" : `, ${p.off.walk ? "walk" : "jog"} ${a(p.off)}`}` : p.on ? `jog ${a(p.on)}, walk ${a(p.off)}` : "without walks";
   }
   // The long version: why, each step in full, and what to look out for
   function whyScreen(day) {
@@ -797,21 +804,20 @@
   app.addEventListener("keydown", e => { const by = { ArrowRight: -5, ArrowUp: -5, ArrowLeft: 5, ArrowDown: 5 }[e.key]; if (by && e.target.matches(".pace-line")) { e.preventDefault(); toPace(secs + by); } });
   // Making a kind of your own: its name, a shape to start from, and the sentence. What you have so far is kept until you leave the page.
   let draft = null;
-  const SHAPES = { "one pace": ["easy", { warm: { s: 300 }, on: null, cool: { s: 180 } }], "with walks": ["easy", { warm: { s: 300 }, on: { s: 300 }, off: { s: 60 }, cool: { s: 180 } }], "hard blocks": ["tempo", { warm: { s: 600 }, n: 4, on: { s: 180 }, off: { s: 90 }, cool: { s: 600 } }] };
-  const shaped_ = t => ({ base: SHAPES[t][0], parts: SHAPES[t][1] }), shapeOf = k => k.base === "tempo" ? "hard blocks" : k.parts.on ? "with walks" : "one pace";
+  // A new kind starts like this, and every part of its sentence can be changed
+  const FIRST = { base: "tempo", parts: { warm: { s: 300, walk: true }, n: 4, on: { s: 180 }, off: { s: 90, walk: true }, cool: { s: 300, walk: true } } };
   const nameField = v => `<input id="kind-name" class="heading" value="${esc(v)}" placeholder="name it" maxlength="20" autocomplete="off" autocapitalize="none" enterkeyhint="done" aria-label="its name">`;
   // Your note on a kind: what it's for, or how to run it. It also stands on a planned run of that kind.
   const noteField = (id, v) => `<h3 class="note-on"><label for="kind-note">your note</label></h3><textarea id="kind-note" data-on="${id}" rows="1" maxlength="500" placeholder="what it's for, or how to run it">${esc(v || "")}</textarea>`;
   const jot = f => { const id = f.dataset.on, note = f.value.trim() || undefined; if (id === "new") { if (draft) draft.note = note; } else if (note !== Store.kinds()[id]?.note) { Store.setKind(id, { note }); known = null; } };
   const taken = (name, id) => Object.values(theKinds()).some(k => k.id !== id && k.name.toLowerCase() === name.toLowerCase());
   function kindScreen(id, whole) {
-    const plan = thePlan(), fresh_ = id === "new", K = fresh_ ? draft ||= { name: "", ...shaped_("one pace") } : theKinds()[id];
+    const plan = thePlan(), fresh_ = id === "new", K = fresh_ ? draft ||= { name: "", ...FIRST } : theKinds()[id];
     if (!K || !plan) return location.replace("#guide");
-    const x = sample(id), guide = guideFor(x, plan), k = guide.kinds[x.kind], q = k.quick(), fixed = ["race", "test"].includes(id);
-    if (whole === true) { app.innerHTML = `<header class="top"><a href="#kind-${id}">‹ ${K.name}</a></header><h1 class="heading">${K.name}</h1><p class="sub">${k.line}</p>${deep(x.kind, x.parts ? { parts: x.parts } : null, guide)}`; return; }
-    const shape = name => { const [base, parts] = SHAPES[name], y = { ...SAMPLE[base], kind: base, parts }; return `<button data-shape="${name}" aria-pressed="${name === shapeOf(K)}">${picture(Guide(plan).blocks(base, name === shapeOf(K) ? x : y))}<span>${name}</span></button>`; };
-    const head = fresh_ ? `${nameField(K.name)}<div class="picks shapes">${Object.keys(SHAPES).map(shape).join("")}</div>`
-      : `<div class="named-event">${revising && !fixed ? nameField(K.name) : `<h1 class="heading">${K.name}</h1>`}<button class="pencil" data-revise aria-label="${fixed ? "delete" : "rename or delete"}" aria-pressed="${revising}">${drawn("pencil")}</button></div>${revising ? `<p class="manage"><button data-delete-kind="${id}">${K.gone ? "" : "delete"}</button></p>` : `<p class="sub">${K.mine ? `yours, ${shapeOf({ ...K, parts: K.parts || {} })}` : `${k.line}${k.not ? ", not in the plan" : ""}`}</p>`}`;
+    const x = sample(id), guide = guideFor(x, plan), k = guide.kinds[x.kind], q = k.quick(), fixed = ["race", "test"].includes(id), yoursIs = `yours, ${EFFORT[K.base]} effort`;
+    if (whole === true) { app.innerHTML = `<header class="top"><a href="#kind-${id}">‹ ${K.name}</a></header><h1 class="heading">${K.name}</h1><p class="sub">${K.mine ? yoursIs : k.line}</p>${deep(x.kind, x.parts ? { parts: x.parts } : null, guide)}`; return; }
+    const head = fresh_ ? `${nameField(K.name)}`
+      : `<div class="named-event">${revising && !fixed ? nameField(K.name) : `<h1 class="heading">${K.name}</h1>`}<button class="pencil" data-revise aria-label="${fixed ? "delete" : "rename or delete"}" aria-pressed="${revising}">${drawn("pencil")}</button></div>${revising ? `<p class="manage"><button data-delete-kind="${id}">${K.gone ? "" : "delete"}</button></p>` : `<p class="sub">${K.mine ? yoursIs : `${k.line}${k.not ? ", not in the plan" : ""}`}</p>`}`;
     app.innerHTML = `<header class="top"><a href="#guide">‹ runs</a></header>${head}<p class="warn" role="status"></p>${ahead(x, plan, guide, false, { kind: id, back: !K.mine && !fresh_ && (K.parts || K.pace) ? "back to varv's own" : "" })}${noteField(id, K.note)}${fresh_ ? `<div class="${tone(x)}"><button class="do" data-keep-kind><span>keep it</span></button></div>` : `<a class="cue" href="#how-${id}">${q.cue.replace(/<br>Heart rate.*/, "").replace(/<br>/g, " ")} <span>›</span></a>`}`;
   }
   // Saves a name as soon as you leave its field. An empty one, or one that another kind has, changes nothing.
@@ -995,18 +1001,17 @@
     else if (s.edit) { editing = editing === s.edit ? null : s.edit; sizing = 0; drawWeek(); refocus(`[data-edit="${s.edit}"]`); reach(true); }
     else if (s.turn) { toWeek(weeks_.i + Number(s.turn)); refocus(`[data-turn="${s.turn}"]`); }
     else if (s.kind) { setKind(editing, s.kind); route(true); refocus(`[data-kind=${s.kind}]`); reach(true); }
-    else if (s.shape) { const f = $("#kind-name"); draft = { ...draft, name: clean(f.value), pace: undefined, ...shaped_(s.shape) }; part = ""; route(true); refocus(`[data-shape="${s.shape}"]`); }
     else if ("keepKind" in s) { const f = $("#kind-name"); if (!rename(f)) return f.focus(); const { name, base, parts, pace } = draft, note = $("#kind-note").value.trim(); Store.setKind("o" + Date.now().toString(36), { name, base, parts, ...(pace && { pace }), ...(note && { note }) }); draft = null; location.hash = "#guide"; }
     else if (s.deleteKind) { Store.setKind(s.deleteKind, { gone: true }); location.hash = "#guide"; }
     else if (s.revive) { Store.setKind(s.revive, { gone: undefined }); route(true); }
     else if (s.as) { const t = Store.done()[s.day]?.kind, x = planned(all(), s.day), had = x?.was || x; Store.as(s.day, s.as === t || s.as === (had?.as || had?.kind) ? undefined : s.as); route(true); refocus(`[data-as="${s.as}"]`); }
     else if (s.part) { part = part === s.part ? "" : s.part; route(true); refocus(`[data-part=${s.part}]`); }
-    else if (s.nudge || s.unit || s.piece || "ownBack" in s) {
+    else if (s.nudge || s.unit || s.piece || s.way || s.effort || "ownBack" in s) {
       const of = b.closest("[data-of]").dataset.of, d = all(), day = d?.days.find(x => x.day === of), x = day || sample(of), plan = d?.plan || thePlan(), by = Number(s.nudge), guide = guideFor(x, plan);
-      if ("ownBack" in s) { part = ""; if (!day) Store.setKind(of, { parts: undefined, pace: undefined }); else { const was = shape(d).under.find(u => u.day === of), { parts, pace, reps, ...rest } = x, k = theKinds()[x.as || x.kind]; Store.setRun(of, !x.as && was?.kind === x.kind ? null : sized({ ...rest, ...(inBlocks(x.kind) && { reps: SAMPLE[x.kind].reps }), parts: k?.parts, pace: k?.pace }, plan), true); } route(true); return; }
+      if ("ownBack" in s) { part = ""; if (!day) Store.setKind(of, { parts: undefined, pace: undefined }); else { const was = shape(d).under.find(u => u.day === of), { parts, pace, reps, ...rest } = x, k = theKinds()[x.as || x.kind]; Store.setRun(of, !x.as && was?.kind === x.kind ? null : sized({ ...rest, ...(x.as && k && { kind: k.base }), ...(inBlocks(x.kind) && { reps: SAMPLE[x.kind].reps }), parts: k?.parts, pace: k?.pace }, plan), true); } route(true); return; }
       if (day && part === "size") { if (by) resize(x, d, by); else if ((s.unit === "s") !== !!x.min) otherSize(x, d); }
-      else { const more = retell(x, guide, { by, unit: s.unit, paced: s.pace, piece: s.piece }); if (day) alter(x, d, more); else { const { parts, pace } = { ...x, ...more }; if (of === "new") Object.assign(draft, { parts, pace }); else Store.setKind(of, { parts, pace }); } }
-      route(true); refocus(s.piece ? `[data-part=${part}]` : s.nudge ? `[data-nudge="${s.nudge}"]${s.pace ? "[data-pace]" : ":not([data-pace])"}` : `[data-unit=${s.unit}]`);
+      else { const more = retell(x, guide, { by, unit: s.unit, paced: s.pace, piece: s.piece, way: s.way, effort: s.effort }); if (day) alter(x, d, more); else { const { parts, pace } = { ...x, ...more }, now = { parts, pace, ...(more.kind && { base: more.kind }) }; if (of === "new") Object.assign(draft, now); else Store.setKind(of, now); } }
+      route(true); refocus(s.way ? `[data-way=${s.way}]` : s.effort ? `[data-effort=${s.effort}]` : s.piece ? `[data-part=${part}]` : s.nudge ? `[data-nudge="${s.nudge}"]${s.pace ? "[data-pace]" : ":not([data-pace])"}` : `[data-unit=${s.unit}]`);
     }
     else if (s.less || s.more || s.size) {
       const key = ["less", "more", "size"].find(k => s[k]), d = all(), x = d.days.find(x => x.day === s[key]);
@@ -1070,7 +1075,7 @@
   });
   addEventListener("keydown", e => { if (e.key === "Escape" && (editing || weighing)) { editing = weighing = null; route(true); } });
   addEventListener("input", e => { if (e.target.id === "kind-name" && draft) draft.name = e.target.value; if (e.target.id === "kind-note") { if (draft) draft.note = e.target.value; grow(e.target); } });
-  addEventListener("change", e => { if (e.target.id === "kind-name") rename(e.target); if (e.target.id === "kind-note") jot(e.target); });
+  addEventListener("change", e => { if (e.target.id === "kind-name") { if (draft) draft.name = clean(e.target.value); else rename(e.target); } if (e.target.id === "kind-note") jot(e.target); });
   // Leaving the app in the middle of a note keeps it
   document.addEventListener("visibilitychange", () => { const f = $("#kind-note"); if (document.hidden && f) jot(f); });
   addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "kind-name") { const f = e.target; e.preventDefault(); if (rename(f)) { f.blur(); if (revising) { revising = false; route(true); } } } });
