@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.41.0 · The whole run in graphs (2027-01-02)
+
+What we're testing: whether "all graphs" now holds everything you look for after a run.
+
+**What's new for you**
+- All graphs opens with pace, heart rate and elevation, each in a graph of its own and in the colors of its zones. Slide a finger over one to read that km in all three.
+
+Known gaps: a treadmill run has no elevation, and neither do runs from before the Garmin watch.
+
 ## 0.40.1 · A medal you have earned (2027-01-02)
 
 What we're testing: whether you see at a glance which events are behind you.

@@ -140,13 +140,20 @@ const Ran = (() => {
       return [low + 20, `<text x="0" y="12" class="strong" style="fill:${color}">vo2 max</text><text x="${W}" y="12" text-anchor="end"><tspan class="strong">${c.list.at(-1).vo2.toFixed(1)}</tspan>${c.old ? `<tspan dx="4">on ${c.old}</tspan>` : ""}</text>${s.marks.map(m => `<path class="rule" d="M${x0} ${r1(s.Y(m))}H${W}"/>` + word(0, s.Y(m) + 4, m)).join("")}
         ${p.length > 1 ? `<path class="line" d="M${p.map(q => q.map(r1).join(" ")).join("L")}" style="stroke:${color}"/>` : ""}${p.map((q, i) => i === p.length - 1 ? dot(...q) : `<circle class="past" cx="${r1(q[0])}" cy="${r1(q[1])}" r="2.5" style="fill:${color}"/>`).join("")}${b > a ? word(x0, low + 15, c.from) : ""}${word(W, low + 15, c.to, { to: "end" })}`];
     },
-    // How you moved: each measurement with a tone of its own. The bar is the average for the km, and the line is what happened within it.
+    // One graph for each measurement. The bar is the average for the km, and the line is what happened within it. How you moved has a tone for each, and pace and heart rate the colors of their zones.
     moved(c, W, i) {
       const on = c.bars[i], H = Math.max(50, Math.min(74, (innerHeight - 330) / c.rows.length - 41)), x0 = 36, X = k => x0 + k / c.km * (W - x0); let y = 0, out = "", dots = "";
       for (const q of c.rows) {
-        const top = y + 21, low = top + H, v = b => b[q.key], s = scale([...c.bars.filter(b => !b.bit && v(b) > 0).map(v), ...q.line.filter(p => p[0] < (c.bars.at(-1).bit ? c.bars.at(-1).from : c.km)).map(p => p[1])], top, H - 8, { few: q.few, steps: q.steps, most: H < 60 ? 2 : 3 }), color = `var(--m-${q.key})`;
-        out += `<text x="0" y="${r1(y + 12)}" class="strong" style="fill:${color}">${q.title}</text><text x="${W}" y="${r1(y + 12)}" text-anchor="end"><tspan class="strong">${on ? q.say(v(on)) : q.value}</tspan><tspan dx="4">${q.unit}</tspan></text>
-          ${s.marks.map(m => `<path class="rule" d="M${x0} ${r1(s.Y(m))}H${W}"/>` + word(0, s.Y(m) + 4, +m.toFixed(2))).join("")}${c.bars.filter(b => v(b) > 0).map(b => bar(X(b.from), X(b.to), s.Y(v(b)), low, `fill:${color};opacity:${on ? b === on ? .5 : .14 : .2}`)).join("")}${line(q.line, X, s.Y, x0, W, color)}`;
+        const top = y + 21, low = top + H, v = b => b[q.key], head = (value, unit, color) => `<text x="0" y="${r1(y + 12)}" class="strong" style="fill:${color}">${q.title}</text><text x="${W}" y="${r1(y + 12)}" text-anchor="end"><tspan class="strong">${value}</tspan><tspan dx="4">${unit}</tspan></text>`;
+        if (q.hills) {
+          const h = q.hills.h, s = scale(h, top, H - 8, { few: 20, steps: [5, 10, 20, 50, 100, 200], most: H < 60 ? 2 : 3 }), mid = on && (on.from + on.to) / 2, up = on && h[Math.round(mid / c.km * (h.length - 1))];
+          out += head(on ? Math.round(up) : `↑ ${q.hills.up}`, "m", INK) + `${s.marks.map(m => `<path class="rule" d="M${x0} ${r1(s.Y(m))}H${W}"/>` + word(0, s.Y(m) + 4, m)).join("")}<path class="land" d="M${x0} ${r1(low)}${h.map((m, n) => `L${r1(X(n / (h.length - 1) * c.km))} ${r1(s.Y(m))}`).join("")}L${W} ${r1(low)}Z"/>`;
+          if (on) dots += dot(X(mid), s.Y(up));
+          y = low + 20; continue;
+        }
+        const s = scale([...c.bars.filter(b => !b.bit && v(b) > 0).map(v), ...q.line.filter(p => p[0] < (c.bars.at(-1).bit ? c.bars.at(-1).from : c.km)).map(p => p[1])], top, H - 8, { down: q.down, few: q.few, steps: q.steps, most: H < 60 ? 2 : 3 }), color = q.zone ? INK : `var(--m-${q.key})`, fill = b => q.zone ? q.zone(v(b)) : color, full = q.zone ? [.8, .18, .36] : [.5, .14, .2];
+        out += `${head(on ? v(on) > 0 ? q.say(v(on)) : "–" : q.value, q.unit, color)}
+          ${s.marks.map(m => `<path class="rule" d="M${x0} ${r1(s.Y(m))}H${W}"/>` + word(0, s.Y(m) + 4, q.mark ? q.mark(m) : +m.toFixed(2))).join("")}${c.bars.filter(b => v(b) > 0).map(b => bar(X(b.from), X(b.to), s.Y(v(b)), low, `fill:${fill(b)};opacity:${on ? b === on ? full[0] : full[1] : full[2]}`)).join("")}${q.tops ? zoned("beats", q.tops, s.Y, low) : ""}${line(q.line, X, s.Y, x0, W, q.tops ? "url(#beats)" : q.zone ? `color-mix(in srgb, ${INK} 72%, var(--paper))` : color)}`;
         if (on && v(on) > 0) dots += dot(X((on.from + on.to) / 2), s.Y(v(on)));
         y = low + 20;
       }
@@ -220,8 +227,8 @@ const Ran = (() => {
   // all: every run, for the VO2 max before this one. when(day): a date in words, and month(day) a month.
   function zones(run, { say, paces, all, when, month }) {
     const z = run.zones, p = paced(run, paces), told = l => l.map(s => Math.round(s / 60)).join(", "), v = all.filter(r => r.vo2 > 0 && (r.day < run.day || r.id === run.id)).sort((a, b) => a.day < b.day ? -1 : 1), last = v.at(-1);
-    return (z?.s.some(Boolean) ? put({ as: "zones", key: "heart", title: "heart rate", list: z.s, names: [1, 2, 3, 4, 5].map(n => "zone " + n), ends: [...z.top.map(t => "to " + t), "over " + z.top[3]] }, `minutes in heart rate zones 1 to 5: ${told(z.s)}`) : "")
-      + (p ? put({ as: "zones", key: "pace", title: "pace", list: p, names: Plan.PACES, ends: [...paces.map(s => say(s) + "+"), "faster"] }, `minutes at each pace, ${Plan.PACES.join(", ")}: ${told(p)}`) : "")
+    return (z?.s.some(Boolean) ? put({ as: "zones", key: "heart", title: "heart rate zones", list: z.s, names: [1, 2, 3, 4, 5].map(n => "zone " + n), ends: [...z.top.map(t => "to " + t), "over " + z.top[3]] }, `minutes in heart rate zones 1 to 5: ${told(z.s)}`) : "")
+      + (p ? put({ as: "zones", key: "pace", title: "pace zones", list: p, names: Plan.PACES, ends: [...paces.map(s => say(s) + "+"), "faster"] }, `minutes at each pace, ${Plan.PACES.join(", ")}: ${told(p)}`) : "")
       + (last ? put({ as: "vo2", list: v, old: last.id === run.id ? "" : when(last.day), from: month(v[0].day), to: month(last.day) }, `VO2 max ${last.vo2}`) : "");
   }
   const detailed = (run, paces) => !!(moves(run).length || run.zones || paced(run, paces));
@@ -235,6 +242,15 @@ const Ran = (() => {
       some("stride") && !(run.tread && !run.fixed) && { key: "stride", title: "stride", unit: "m", value: (run.stride || run.km * 1000 / (run.s / 60 * run.spm)).toFixed(2), say: v => v.toFixed(2), line: fine(far, 1, l, "stride"), few: .15, steps: [.05, .1, .2, .5] },
       some("bounce") && { key: "bounce", title: "bounce", unit: "cm", value: run.bounce, say: v => v.toFixed(1), line: fine(run, 4, l, "bounce"), few: 2, steps: [1, 2, 5] },
       some("ground") && { key: "ground", title: "on the ground", unit: "ms", value: run.ground, say: Math.round, line: fine(run, 5, l, "ground"), few: 40, steps: [10, 20, 25, 50, 100] }].filter(Boolean).map(q => ({ ...q, bars: l }));
+  }
+  // The run itself, for the page with all graphs: pace, heart rate and elevation, each in a graph of its own
+  function went(run, { say, paces }) {
+    const l = bars(run); if (!l.length || !(run.km > 0)) return "";
+    const sum = (run.track || []).reduce((a, x) => a + x[0], 0), fast = { km: run.km, track: (run.track || []).map(x => [x[0], Math.min(900, x[1] / (x[0] / sum * run.km))]) }, tops = run.zones?.top;
+    const rows = [{ key: "pace", title: "pace", unit: "per km", value: say(run.s / run.km), say, mark: say, down: true, line: fine(fast, 1, l, "pace"), few: 60, steps: [10, 15, 30, 60, 120, 240], zone: v => paces ? tint(Plan.zoneOfPace(v, paces)) : SOFT },
+      l.some(b => b.heart) && { key: "heart", title: "heart rate", unit: "a minute", value: run.hr || Math.round(l.reduce((a, b) => a + b.heart, 0) / l.length), say: Math.round, line: fine(run, 2, l, "heart"), few: 30, steps: [5, 10, 20, 50], tops, zone: v => tops ? tint(Plan.zoneOfHeart(Math.round(v), tops)) : SOFT },
+      !run.tread && run.hills?.h?.length > 1 && { title: "elevation", value: run.hills.up, unit: "m up", hills: run.hills }].filter(Boolean);
+    return put({ as: "moved", key: "went", bars: l, km: run.km, rows }, rows.map(q => `${q.title} ${q.value} ${q.unit}`).join(", "));
   }
   function moved(run) { const rows = moves(run); return rows.length ? put({ as: "moved", bars: rows[0].bars, km: run.km, rows }, rows.map(q => `${q.title} ${q.value} ${q.unit}`).join(", ")) : ""; }
 
@@ -265,5 +281,5 @@ const Ran = (() => {
   addEventListener("pointerdown", read); addEventListener("pointermove", read);
   document.addEventListener("pointerout", e => { const box = e.target.closest?.("[data-ran]"); if (box && kept[box.dataset.ran]?.bars && !box.contains(e.relatedTarget)) beside(kept[box.dataset.ran]).forEach(rest); });
   addEventListener("resize", () => document.querySelectorAll("[data-ran]").forEach(rest));
-  return { sun, sky, height, road, graph, moved, moves, zones, detailed, trends, planned, against, hasPlan };
+  return { sun, sky, height, road, graph, went, moved, moves, zones, detailed, trends, planned, against, hasPlan };
 })();

@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.40.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.41.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -620,7 +620,7 @@
     const key = d.key(run), x = key === id ? undefined : planned(d, key);
     show(d, run, x, `<header class="top"><a href="#${x ? "run" : "log"}-${esc(key)}">‹ run</a></header>`, `${esc(titled(run, d, x).all)}, ${dated(run)}`, key);
   }
-  const movedScreen = id => ofRun(id, (d, run, x, top, about) => { const own = remarks(run, d.plan, kindOf(run, d, x)), t = own.steps || own.bounce || own.ground; app.innerHTML = `${top}<h1 class="heading">all graphs</h1><p class="sub">${about}</p>${Ran.zones(run, { say: pace, paces: Plan.paceZones(d.plan), all: Store.runs(), when: dm, month: day => say(day, { month: "short" }) })}${Ran.moved(run)}${t ? `<p class="word">${t}</p>` : ""}`; });
+  const movedScreen = id => ofRun(id, (d, run, x, top, about) => { const own = remarks(run, d.plan, kindOf(run, d, x)), t = own.steps || own.bounce || own.ground; app.innerHTML = `${top}<h1 class="heading">all graphs</h1><p class="sub">${about}</p>${Ran.went(run, { say: pace, paces: Plan.paceZones(d.plan) })}${Ran.zones(run, { say: pace, paces: Plan.paceZones(d.plan), all: Store.runs(), when: dm, month: day => say(day, { month: "short" }) })}${Ran.moved(run)}${t ? `<p class="word">${t}</p>` : ""}`; });
   const coachScreen = id => ofRun(id, (d, run, x, top, about) => {
     const c = d.coach.runs[id], part = (t, text, open) => `<details name="coach"${open ? " open" : ""}><summary>${esc(t)}</summary><p>${esc(text)}</p></details>`;
     if (!c) return location.replace("#log-" + id);
