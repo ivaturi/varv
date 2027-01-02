@@ -5,8 +5,8 @@
 What we're testing: whether the next run is enough of the plan on the timeline.
 
 **What's new for you**
-- The timeline shows your next planned run, small and gray, just above today. Tap it to open it, or tap "plan" beside it for the whole plan.
-- Every event has a small flag beside its name, the ones to come and the ones you've run.
+- The timeline shows your next planned run, small and gray on a dashed line, just above today. Tap it to open it, or tap "plan" beside it for the whole plan.
+- Every event has a small medal beside its name, the ones to come and the ones you've run.
 - Without a plan, nothing planned is shown.
 
 Known gaps: when the next run is an event, only the event is shown, without the link to the plan.
