@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.33.2 · One list of distances (2027-01-02)
+
+What we're testing: whether one list is quicker to read than two columns.
+
+**What's new for you**
+- The distances on the pace page run from top to bottom in one list, from 100 m to 42.2 km.
+
+Known gaps: on small phones the list scrolls.
+
 ## 0.33.1 · More distances (2027-01-02)
 
 What we're testing: whether the short distances get used, for strides or on a treadmill.
