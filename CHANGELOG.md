@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.42.0 · A year like a run (2027-01-02)
+
+What we're testing: whether the year in stats reads as easily as a run does.
+
+**What's new for you**
+- The year in stats is one graph now, drawn like a run's: distance in bars, and time as a smooth line over them, each with its own numbers at the side.
+- The reflection is still there, as a faint mirror of the bars.
+
+Known gaps: by week the line follows the weeks around it, so that it stays smooth. The time of the week you touch stands above the graph, as before.
+
 ## 0.41.0 · The whole run in graphs (2027-01-02)
 
 What we're testing: whether "all graphs" now holds everything you look for after a run.

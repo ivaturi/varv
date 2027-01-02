@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.41.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.42.0", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -450,15 +450,21 @@
     const parts = [], long = o => say(o.day, o.month ? { day: "numeric", month: "long" } : { day: "numeric" });
     if (yearBy === "months") for (let m = y + "-01"; m.startsWith(y); m = next(m, 1)) parts.push({ from: m + "-01", to: m + "-31", name: month(m + "-15"), month: m });
     else for (let a = y + "-01-01"; a.startsWith(y);) { const w = plus(a, 6 - (at(a).getDay() + 6) % 7), to = w.startsWith(y) ? w : y + "-12-31"; parts.push({ from: a, to, name: a === to ? long({ day: a, month: true }) : a.slice(0, 7) !== to.slice(0, 7) ? `${dm(a)} to ${dm(to)}` : `${long({ day: a })} to ${long({ day: to, month: true })}`, month: a.slice(0, 7) }); a = plus(to, 1); }
-    // Distance grows up and time grows down, each on its own scale
+    // As on the run page: distance in bars with its numbers on the left, time as a line with its own on the right. Both start at zero, and the line has a little more room, so that it runs over the bars. Under them the bars are mirrored, faintly.
     const big = v => { const m = Math.round(v / 60); return m < 60 ? `${m}<span>min</span>` : `${Math.floor(m / 60)}<span>h</span> ${String(m % 60).padStart(2, "0")}`; };
     const told = (l, name, rest) => { const km = sum(l, kmOf), t = l.reduce((a, y) => a + (y.run?.s || 0), 0); return { ...rest, name, km, t, big: `${km}<span>km</span>`, time: t ? big(t) : "", said: `${km} km${t ? `, ${hours(t)}` : ""}`, sub: l.length === 1 ? "1 run" : l.length ? l.length + " runs" : rest.later ? "no runs yet" : "no runs" }; };
     yearBars = parts.map(p => told(mine.filter(x => x.day >= p.from && x.day <= p.to), p.name, { month: p.month, later: p.from > now }));
     yearAll = told(mine, y === y_ ? "so far" : "all year", {});
     const key = y + yearBy; if (yearOn.key !== key) yearOn = { key, i: -1 };
-    const top = Math.max(1, ...yearBars.map(b => b.km)), low = Math.max(1, ...yearBars.map(b => b.t)), to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, bar = (v, of) => v ? `<i style="height:${v / of * 100}%"></i>` : "";
+    const top = Math.max(1, ...yearBars.map(b => b.km)),  to = (k, s) => k < first || k > last ? "" : `<a href="#year-${k}">${s}</a>`, bar = (v, of) => v ? `<i style="height:${v / of * 100}%"></i>` : "";
+    const KM = .82, TIME = .97, X = i => (i + .5) / yearBars.length * 100, marks = (most, steps, room, word) => { const s = steps.find(s => most / s < 4) || steps.at(-1), l = []; for (let v = s; v <= most / room * .94; v += s) l.push(`<small style="bottom:${v / most * room * 100}%">${word(v)}</small>`); return l.join(""); };
+    // Week by week the time jumps too much for a line, so there each week is calmed by the two before it and the two after. The card has the week's own.
+    const run_ = yearBars.filter(b => !b.later), calm = (b, i) => { if (yearBy === "months") return b.t; let t = 0, n = 0; for (let k = -2; k < 3; k++) if (run_[i + k]) { const w = 3 - Math.abs(k); t += run_[i + k].t * w; n += w; } return t / n; }, times = run_.map(calm), low = Math.max(1, ...times);
+    run_.forEach((b, i) => b.y = 100 - times[i] / low * TIME * 100);
+    const line = run_.map((b, i) => [X(i), b.y]), some = mine.some(x => x.run?.s);
+    const over = `<div class="over" aria-hidden="true">${some && line.length > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${Chart.curve(line)}"/></svg>` : ""}<u${some && line.length === 1 ? ` class="only" style="left:${line[0][0]}%;top:${line[0][1]}%"` : " hidden"}></u><div class="km">${mine.length ? marks(top, [1, 2, 5, 10, 20, 50, 100, 200], KM, v => v) : ""}</div><div class="h">${some ? marks(low / 3600, [.25, .5, 1, 2, 5, 10, 20, 50], TIME, v => v < 1 ? v * 60 + "m" : v + "h") : ""}</div></div>`;
     app.innerHTML = `<header class="top"><a href="#home">‹ home</a></header><div class="head"><h1 class="month">${y} <span>stats</span></h1><nav>${to(String(y - 1), "‹ " + (y - 1))}${to(String(+y + 1), +y + 1 + " ›")}</nav></div>${opener(y, now)}
-      <section class="span chart k-easy by-${yearBy}"><div class="read" aria-live="polite"></div><div class="key"><span>distance</span><span>time</span>${switches([["months", "weeks"]])}</div><div class="bars slide">${yearBars.map(b => `<a${b.later ? "" : ` href="#month-${b.month}"`} draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}"><span class="up">${bar(b.km, top) || (b.later ? "" : '<i class="rest"></i>')}</span><span class="down">${bar(b.t, low)}</span></a>`).join("")}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div></section>${foot("stats")}`;
+      <section class="span chart k-easy by-${yearBy}"><div class="read" aria-live="polite"></div><div class="key"><span>distance</span><span>time</span>${switches([["months", "weeks"]])}</div><div class="bars slide">${yearBars.map(b => `<a${b.later ? "" : ` href="#month-${b.month}"`} draggable="false" aria-label="${b.name}, ${b.said}, ${b.sub}"><span class="up">${bar(b.km, top / KM) || (b.later ? "" : '<i class="rest"></i>')}</span><span class="down">${bar(b.km, top / KM)}</span></a>`).join("")}${over}</div><div class="names" aria-hidden="true">${[..."jfmamjjasond"].map(c => `<span>${c}</span>`).join("")}</div></section>${foot("stats")}`;
     slider = { n: yearBars.length, read: readBar, on: () => yearOn.i, open: () => yearBars[yearOn.i]?.later === false ? "#month-" + yearBars[yearOn.i].month : "", twice: true };
     readBar(yearOn.i);
   }
@@ -472,6 +478,7 @@
     box.querySelector(".read").innerHTML = `<${t} class="tile"${open ? ` href="#month-${b.month}"` : ""}><p>${b.name}</p><p class="sub">${b.sub}</p><div><b>${b.big}</b>${b.time ? `<b class="time">${b.time}</b>` : ""}</div>${open ? `<i aria-hidden="true">→</i>` : ""}</${t}>`;
     box.classList.toggle("whole", i < 0);
     box.querySelectorAll(".bars a").forEach((a, k) => a.classList.toggle("on", k === i));
+    const dot = box.querySelector(".over u"); if (!dot.matches(".only")) { dot.hidden = !(b.t > 0 && i >= 0); dot.style.cssText = `left:${(i + .5) / yearBars.length * 100}%;top:${b.y}%`; }
     box.querySelectorAll(".names span").forEach((s, k) => s.classList.toggle("on", i >= 0 && k === Number(b.month.slice(5)) - 1));
   }
   const wholeYear = () => { if (yearOn.i >= 0 && $(".span")) readBar(-1); };
