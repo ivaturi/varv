@@ -1,6 +1,6 @@
 // The screens: home (the goal and one run), the timeline (one line with every run), stats (a year in one graph, and its months), a run, the kinds of runs and a pace to slide, and settings with its pages.
 (() => {
-  const VERSION = "0.34.1", app = document.getElementById("app"), $ = q => app.querySelector(q);
+  const VERSION = "0.34.2", app = document.getElementById("app"), $ = q => app.querySelector(q);
   const { at, iso, plus, pace, kph } = Plan, esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const figures = t => esc(t).replace(/\d[\d.:×]*/g, `<span class="num">$&</span>`); // the numbers in a title
   const say = (day, o) => at(day).toLocaleDateString("en-GB", o).toLowerCase(), wd = d => say(d, { weekday: "long" }), dm = d => say(d, { day: "numeric", month: "short" }), short = d => say(d, { weekday: "short" }) + " " + at(d).getDate(), month = d => say(d, { month: "long" });
@@ -301,14 +301,16 @@
       const { day, x, run, e } = y, up = rows[n - 1], next = rows[n + 1], first = !up || months(up) !== months(y), same = up?.day === day, [date, mon] = dm(day).split(" ");
       // A month without a run or an event is only a longer stretch of line
       const gap = next ? Math.min(3, Math.max(0, months(y) - months(next) - 1)) * (day > now ? 0 : 2.1) + (day <= now && !y.today && months(next) !== months(y) ? 1.25 : 0) : 0;
-      const when = `<span class="date"><b>${first ? mon : ""}</b><em>${same ? "" : date}</em></span>`, li = (is, inside) => `${up && up.day !== now && up.day.slice(0, 4) !== day.slice(0, 4) ? `<li class="year">${day.slice(0, 4)}</li>` : ""}<li class="${is}${day === now ? " now" : ""}" data-year="${day.slice(0, 4)}" style="--gap:${gap}rem${is === "ran" ? `;--w:${Math.min(20, kmOf(y) * .6).toFixed(1)}px` : ""}">${inside}</li>`;
+      const when = `<span class="date"><em>${same ? "" : date}</em></span>`, newYear = up && up.day !== now && up.day.slice(0, 4) !== day.slice(0, 4) ? `<ol><li class="year">${day.slice(0, 4)}</li></ol>` : "";
+      // Each month is a part of its own, so that its name can stay at the top until the last run of it has gone
+      const li = (is, inside) => `${first ? `${up ? "</ol></section>" : ""}${newYear}<section><h2>${mon}</h2><ol>` : ""}<li class="${is}${day === now ? " now" : ""}" data-year="${day.slice(0, 4)}" style="--gap:${gap}rem${is === "ran" ? `;--w:${Math.min(20, kmOf(y) * .6).toFixed(1)}px` : ""}">${inside}</li>`;
       if (y.soon) return li("soon", `<div>${when}<i></i><a href="#plan-run-${day}"><strong>${y.soon.min ? y.soon.min + " min" : +(+y.soon.km).toFixed(1) + " km"} <span>${y.soon.kind}</span></strong><small>${until(day)}</small></a><a class="all" href="#plan">plan <span>›</span></a></div>`);
       if (y.today) return li("here", `<div>${when}<i></i><strong>today</strong></div>`);
       if (e) return li(e.status === "in" ? "in" : "maybe", `<a href="#event-${esc(e.id)}">${when}<i></i><strong class="name">${drawn("medal")}${esc(e.name)}</strong><small>${e.day < now ? "connect your run" : until(e.day)}</small></a>`);
       const name = run?.name || (x && ["race", "test"].includes(x.kind) ? nameOf(x, plan) : ""), far = `${+kmOf(y).toFixed(1)} km`, kind = name ? "" : x ? x.kind : Plan.kindOf(d.ticks[d.key(run)]?.note ?? run.words);
       return li("ran", `<a href="#${x ? "run-" + day : "log-" + esc(run.id)}">${when}<svg viewBox="-1 -40 2 80" preserveAspectRatio="none" aria-hidden="true"><path d="${SWELL}"/></svg>${name ? `<strong class="name">${run?.name || x?.kind === "race" ? drawn("medal") : ""}${esc(name)}</strong>` : `<strong>${far}${kind ? ` <span>${kind}</span>` : ""}</strong>`}<small>${[name && far, ...(run ? [clock(run.s), pace(run.s / run.km) + " /km"] : ["done"])].filter(Boolean).join(", ")}</small></a>`);
     };
-    app.innerHTML = `<header class="top"><a href="#home">‹ home</a><span class="in-year" aria-hidden="true"></span></header><div class="named-event"><h1 class="heading">timeline</h1><a class="pencil" href="#event-new" aria-label="add an event">${drawn("plus")}</a></div><ol class="log">${rows.map(row).join("")}</ol>${done.length ? "" : `<p class="sub">Your runs gather here, one by one.</p>`}${foot("timeline")}`;
+    app.innerHTML = `<header class="top"><a href="#home">‹ home</a><span class="in-year" aria-hidden="true"></span></header><div class="named-event"><h1 class="heading">timeline</h1><a class="pencil" href="#event-new" aria-label="add an event">${drawn("plus")}</a></div><div class="log">${rows.map(row).join("")}</ol></section></div>${done.length ? "" : `<p class="sub">Your runs gather here, one by one.</p>`}${foot("timeline")}`;
   }
   // The year of the rows you're looking at, in the top line once the title has scrolled away
   const sayYear = () => { const say = $(".in-year"); if (!say) return; const edge = say.parentNode.getBoundingClientRect().bottom, rows = [...app.querySelectorAll(".log [data-year]")], row = rows.find(r => r.getBoundingClientRect().bottom > edge + 16) || rows.at(-1); say.classList.toggle("on", $(".heading").getBoundingClientRect().bottom < edge); if (say.textContent !== row.dataset.year) say.textContent = row.dataset.year; };
